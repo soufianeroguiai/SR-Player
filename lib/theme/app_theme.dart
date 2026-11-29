@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 class AppTheme {
   static const Color defaultSeed = Color(0xFF6750A4);
 
-  static ThemeData dark({Color seed = defaultSeed}) => _build(Brightness.dark, seed);
-  static ThemeData light({Color seed = defaultSeed}) => _build(Brightness.light, seed);
+  static ThemeData dark({Color seed = defaultSeed}) =>
+      _build(Brightness.dark, seed);
+  static ThemeData light({Color seed = defaultSeed}) =>
+      _build(Brightness.light, seed);
 
   static ThemeData _build(Brightness brightness, Color seed) {
     final cs = ColorScheme.fromSeed(
@@ -68,6 +70,7 @@ class AppTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: cs.surfaceContainerLow,
         modalBackgroundColor: cs.surfaceContainerLow,
+        dragHandleColor: cs.onSurfaceVariant,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
