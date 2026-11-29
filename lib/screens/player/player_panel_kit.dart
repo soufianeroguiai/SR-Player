@@ -17,6 +17,12 @@ class PlayerPalette {
   static Color? _seed;
   static ColorScheme? _scheme;
 
+  /// إعادة تعيين المخزّن الثابت (نادراً ما يُستخدم).
+  static void clearCache() {
+    _seed = null;
+    _scheme = null;
+  }
+
   static ColorScheme darkFor(Color seed) {
     if (_scheme == null || _seed != seed) {
       _seed = seed;
@@ -32,7 +38,6 @@ class PlayerPalette {
 }
 
 /// الإطار الخارجي للوحة: الرأس (أيقونة + عنوان + إغلاق) والخلفية.
-/// يوضع داخل AnimatedPositioned في PlayerScreen.
 class PanelFrame extends StatefulWidget {
   final bool open;
   final IconData icon;
@@ -208,7 +213,7 @@ class PanelSummaryCard extends StatelessWidget {
   }
 }
 
-/// قسم قابل للطي (بديل _IntegratedSectionTile بنفس الوسائط).
+/// قسم قابل للطي.
 class PanelSectionTile extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -334,7 +339,6 @@ class PanelSectionTile extends StatelessWidget {
   }
 }
 
-/// منزلق بسطر عنوان وقيمة (بديل _CompactSlider بنفس الوسائط).
 class PanelSlider extends StatelessWidget {
   final String label;
   final double value;
@@ -344,9 +348,16 @@ class PanelSlider extends StatelessWidget {
   final ColorScheme cs;
   final String Function(double)? display;
 
-  const PanelSlider(this.label, this.value, this.min, this.max, this.onChanged,
-      this.cs,
-      {super.key, this.display});
+  const PanelSlider({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+    required this.cs,
+    this.display,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -405,7 +416,7 @@ class PanelSlider extends StatelessWidget {
   }
 }
 
-/// زر أيقونة tonal بحجم لمس 48 مع ripple (بديل _QuickIconBtn).
+/// زر أيقونة tonal بحجم لمس 48 مع ripple.
 class PanelIconButton extends StatelessWidget {
   final IconData icon;
   final Color color;
@@ -435,8 +446,8 @@ class PanelIconButton extends StatelessWidget {
   }
 }
 
-/// صف إجراء سريع (بديل _QuickActionTile). عند تمرير لون غير الافتراضي
-/// (مثلاً الكهرماني للحالة المفعّلة) تُلوَّن أيقونته وخلفيتها.
+/// صف إجراء سريع. عند تمرير لون غير افتراضي
+/// (مثلاً الكهرماني للحالة المفعّلة) تُلوَّن أيقونته وخلفيته.
 class PanelActionTile extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -522,7 +533,9 @@ class PanelActionTile extends StatelessWidget {
   }
 }
 
-/// صف مفتاح تشغيل/إيقاف بعنوان ووصف (بديل SwitchListTile).
+/// صف مفتاح تشغيل/إيقاف بعنوان ووصف.
+/// GestureDetector واحد على كامل الصف يتولّى التغيير — منعاً
+/// للتطبيق المزدوج الذي كان يحصل عند وجود Inkwell + Switch سوياً.
 class PanelSwitchTile extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -545,37 +558,40 @@ class PanelSwitchTile extends StatelessWidget {
       child: Material(
         color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(16),
-        child: InkWell(
+        child: ClipRRect(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => onChanged(!value),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          color: cs.onSurface,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      if (subtitle != null && subtitle!.isNotEmpty)
+          child: GestureDetector(
+            onTap: () => onChanged(!value),
+            behavior: HitTestBehavior.deferToChild,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                         Text(
-                          subtitle!,
+                          title,
                           style: TextStyle(
-                              color: cs.onSurfaceVariant, fontSize: 11.5),
+                            color: cs.onSurface,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                    ],
+                        if (subtitle != null && subtitle!.isNotEmpty)
+                          Text(
+                            subtitle!,
+                            style: TextStyle(
+                                color: cs.onSurfaceVariant, fontSize: 11.5),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                Switch(value: value, onChanged: onChanged),
-              ],
+                  Switch.adaptive(value: value, onChanged: onChanged),
+                ],
+              ),
             ),
           ),
         ),
@@ -584,7 +600,17 @@ class PanelSwitchTile extends StatelessWidget {
   }
 }
 
-/// خيار قابل للاختيار داخل قسم (بديل _SimpleTile بنفس الوسائط الموضعية).
+class PanelDivider extends StatelessWidget {
+  final double height;
+  final Color? color;
+
+  const PanelDivider({super.key, this.height = 8, this.color});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(height: height);
+}
+
+/// خيار قابل للاختيار داخل قسم.
 class PanelOptionTile extends StatelessWidget {
   final IconData icon;
   final String title;

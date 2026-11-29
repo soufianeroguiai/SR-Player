@@ -245,8 +245,11 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
     final cs = Theme.of(context).colorScheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       // مستوى الصوت العادي: 0% إلى 100% فقط، مربوط مباشرة بـ player.setVolume.
-      PanelSlider(t.volumeLevel, widget.volumeLevel, 0.0, 1.0, widget.onVolumeChanged, cs,
-          display: (v) => '${(v * 100).round()}%'),
+      PanelSlider(
+        label: t.volumeLevel, value: widget.volumeLevel, min: 0.0, max: 1.0,
+        onChanged: widget.onVolumeChanged, cs,
+        display: (v) => '${(v * 100).round()}%',
+      ),
     ]);
   }
 
@@ -255,8 +258,11 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       // تعزيز الصوت: 100% إلى 300%، مستقل كليًا عن مستوى الصوت العادي،
       // ومطبّق كمرشح صوتي حقيقي (وليس عبر setVolume).
-      PanelSlider(t.audioBoostLabel, widget.audioBoost, 1.0, 3.0, widget.onAudioBoostChanged, cs,
-          display: (v) => '${(v * 100).round()}%'),
+      PanelSlider(
+        label: t.audioBoostLabel, value: widget.audioBoost, min: 1.0, max: 3.0,
+        onChanged: widget.onAudioBoostChanged, cs,
+        display: (v) => '${(v * 100).round()}%',
+      ),
     ]);
   }
 
@@ -357,8 +363,11 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      PanelSlider(t.audioDelay, widget.audioDelay, -500.0, 500.0, widget.onAudioDelayChanged, cs,
-          display: (v) => '${v > 0 ? '+' : ''}${v.toStringAsFixed(0)} ms'),
+      PanelSlider(
+        label: t.audioDelay, value: widget.audioDelay, min: -500.0, max: 500.0,
+        onChanged: widget.onAudioDelayChanged, cs,
+        display: (v) => '${v > 0 ? '+' : ''}${v.toStringAsFixed(0)} ms',
+      ),
       const SizedBox(height: 6),
       Text(t.audioDelayHelp, style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 11)),
       const SizedBox(height: 10),

@@ -286,8 +286,9 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
   Widget _buildAppearanceSection(
       SettingsProvider s, SubtitleSettings sub, ColorScheme cs, AppLocalizations t) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      PanelSlider(t.fontSize, sub.fontSize, 12, 80,
-          (v) => s.updateSubtitleSettings(sub.copyWith(fontSize: v)), cs),
+      PanelSlider(
+        label: t.fontSize, value: sub.fontSize, min: 12, max: 80,
+        onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(fontSize: v)), cs),,
       const SizedBox(height: 14),
       SizedBox(
         height: 40,
@@ -352,11 +353,9 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
             t: t),
         const SizedBox(height: 6),
         PanelSlider(
-            t.backgroundOpacity,
-            sub.bgOpacity,
-            0.1,
-            1.0,
-            (v) => s.updateSubtitleSettings(sub.copyWith(bgOpacity: v)),
+            label: t.backgroundOpacity, value: sub.bgOpacity,
+            min: 0.1, max: 1.0,
+            onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(bgOpacity: v)),
             cs,
             display: (v) => '${(v * 100).toInt()}%'),
       ],
@@ -377,20 +376,16 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
       SettingsProvider s, SubtitleSettings sub, ColorScheme cs, AppLocalizations t) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       PanelSlider(
-          t.bottomMargin,
-          sub.bottomMargin,
-          0,
-          300,
-          (v) => s.updateSubtitleSettings(sub.copyWith(bottomMargin: v)),
+          label: t.bottomMargin, value: sub.bottomMargin,
+          min: 0, max: 300,
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(bottomMargin: v)),
           cs,
           display: (v) => '${v.toInt()} px'),
       const SizedBox(height: 14),
       PanelSlider(
-          t.horizontalMargin,
-          sub.horizontalMargin,
-          0,
-          120,
-          (v) => s.updateSubtitleSettings(sub.copyWith(horizontalMargin: v)),
+          label: t.horizontalMargin, value: sub.horizontalMargin,
+          min: 0, max: 120,
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(horizontalMargin: v)),
           cs,
           display: (v) => '${v.toInt()} px'),
     ]);
@@ -399,11 +394,9 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
   Widget _buildSyncSection(ColorScheme cs, AppLocalizations t) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       PanelSlider(
-          t.subtitleDelay,
-          widget.subtitleSync,
-          -5.0,
-          5.0,
-          widget.onSyncChanged,
+          label: t.subtitleDelay, value: widget.subtitleSync,
+          min: -5.0, max: 5.0,
+          onChanged: widget.onSyncChanged,
           cs,
           display: (v) =>
               '${v > 0 ? '+' : ''}${v.toStringAsFixed(1)} s'),
