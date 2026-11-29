@@ -833,6 +833,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appTitle => 'SR Player';
 
   @override
+  String get continueWatching => 'متابعة المشاهدة';
+
+  @override
+  String get searchVideosHint => 'ابحث في الفيديوهات';
+
+  @override
   String get libraryTab => 'مكتبة';
 
   @override

@@ -7,6 +7,8 @@ import '../../models/video_item.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../widgets/video_card.dart';
+import '../../widgets/video_thumbnail_loader.dart';
+import '../../widgets/wavy_progress.dart';
 
 class LibraryTab extends StatelessWidget {
   final List<VideoItem> videos;
@@ -82,65 +84,94 @@ class LibraryTab extends StatelessWidget {
     final bool selectionMode = selectedVideos.isNotEmpty;
     final currentVideoPath = context.watch<PlayerProvider>().currentVideo?.path;
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(
-                  value: false,
-                  icon: const Icon(Symbols.video_library_rounded),
-                  label: Text(t.videosTab),
-                ),
-                ButtonSegment(
-                  value: true,
-                  icon: const Icon(Symbols.live_tv_rounded),
-                  label: Text(t.seriesTab),
-                ),
-              ],
-              selected: {seriesView},
-              onSelectionChanged: (selection) => onSeriesViewChanged(selection.first),
+    // بطاقة "متابعة المشاهدة": آخر فيديو فُتح وله موضع محفوظ.
+    final lib = context.watch<LibraryProvider>();
+    VideoItem? heroVideo;
+    Duration? heroPosition;
+    if (!selectionMode && !seriesView && lib.recentPaths.isNotEmpty) {
+      final path = lib.recentPaths.first;
+      final pos = lib.getCachedPosition(path);
+      final idx = lib.videos.indexWhere((v) => v.path == path);
+      if (pos != null && idx >= 0 && pos.inSeconds > 5) {
+        final v = lib.videos[idx];
+        if (v.duration.inSeconds == 0 ||
+            pos.inSeconds < v.duration.inSeconds - 10) {
+          heroVideo = v;
+          heroPosition = pos;
+        }
+      }
+    }
+
+    if (seriesView) {
+      return _buildSeriesList(context, selectionMode);
+    }
+
+    final hero = heroVideo != null
+        ? SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: _ContinueWatchingCard(
+                video: heroVideo,
+                position: heroPosition!,
+                onOpen: onOpen,
+                t: t,
+              ),
+            ),
+          )
+        : const SliverToBoxAdapter(child: SizedBox(height: 8));
+
+    return CustomScrollView(
+      slivers: [
+        hero,
+        if (gridView)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  childAspectRatio: 0.78,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10),
+              delegate: SliverChildBuilderDelegate(
+                (_, i) {
+                  final v = videos[i];
+                  return VideoGridCard(
+                    video: v,
+                    isSelected: selectedVideos.contains(v),
+                    isPlaying: v.path == currentVideoPath,
+                    onTap: selectionMode
+                        ? () => onSelectionToggle(v)
+                        : () => onOpen(v),
+                    onMoreTap: () => onMore(v),
+                    onLongPress: () => onSelectionToggle(v),
+                  );
+                },
+                childCount: videos.length,
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.only(top: 4, bottom: 90),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (_, i) {
+                  final v = videos[i];
+                  return VideoCard(
+                    video: v,
+                    isSelected: selectedVideos.contains(v),
+                    isPlaying: v.path == currentVideoPath,
+                    onTap: selectionMode
+                        ? () => onSelectionToggle(v)
+                        : () => onOpen(v),
+                    onMoreTap: () => onMore(v),
+                    onLongPress: () => onSelectionToggle(v),
+                  );
+                },
+                childCount: videos.length,
+              ),
             ),
           ),
-        ),
-        Expanded(
-          child: seriesView
-              ? _buildSeriesList(context, selectionMode)
-              : gridView
-                  ? GridView.builder(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2, childAspectRatio: 0.78, crossAxisSpacing: 10, mainAxisSpacing: 10),
-            itemCount: videos.length,
-            itemBuilder: (_, i) {
-              final v = videos[i];
-              return VideoGridCard(
-                video: v,
-                isSelected: selectedVideos.contains(v),
-                isPlaying: v.path == currentVideoPath,
-                onTap: selectionMode ? () => onSelectionToggle(v) : () => onOpen(v),
-                onMoreTap: () => onMore(v),
-                onLongPress: () => onSelectionToggle(v),
-              );
-            })
-        : ListView.builder(
-            padding: const EdgeInsets.only(top: 4, bottom: 90),
-            itemCount: videos.length,
-            itemBuilder: (_, i) {
-              final v = videos[i];
-              return VideoCard(
-                video: v,
-                isSelected: selectedVideos.contains(v),
-                isPlaying: v.path == currentVideoPath,
-                onTap: selectionMode ? () => onSelectionToggle(v) : () => onOpen(v),
-                onMoreTap: () => onMore(v),
-                onLongPress: () => onSelectionToggle(v),
-              );
-            }),
-        ),
       ],
     );
   }
@@ -516,6 +547,130 @@ class EmptyState extends StatelessWidget {
         const SizedBox(height: 6),
         Text(t.openFileHint, style: TextStyle(color: cs.onSurfaceVariant.withOpacity(0.6), fontSize: 13)),
       ]),
+    );
+  }
+}
+
+/// بطاقة متابعة المشاهدة (Material 3 Expressive): حاوية tertiary بحواف 28،
+/// صورة مصغّرة، زر تشغيل شبه مربع، وشريط تقدّم متموّج.
+class _ContinueWatchingCard extends StatelessWidget {
+  final VideoItem video;
+  final Duration position;
+  final void Function(VideoItem) onOpen;
+  final AppLocalizations t;
+
+  const _ContinueWatchingCard({
+    required this.video,
+    required this.position,
+    required this.onOpen,
+    required this.t,
+  });
+
+  String _fmt(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return h > 0 ? '$h:$m:$s' : '$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final total = video.duration;
+    final progress = total.inMilliseconds > 0
+        ? position.inMilliseconds / total.inMilliseconds
+        : null;
+    final subtitle = total.inMilliseconds > 0
+        ? '${_fmt(position)} / ${_fmt(total)}'
+        : t.resumeFrom(_fmt(position));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          child: Text(
+            t.continueWatching,
+            style: TextStyle(
+              color: cs.onSurface,
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        Material(
+          color: cs.tertiaryContainer,
+          borderRadius: BorderRadius.circular(28),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onOpen(video),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(22),
+                        child: SizedBox(
+                          width: 92,
+                          height: 80,
+                          child: VideoThumbnailLoader(
+                              video: video, width: 92, height: 80),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              video.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: cs.onTertiaryContainer,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              style: TextStyle(color: cs.tertiary, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: cs.tertiary,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(Symbols.play_arrow_rounded,
+                            color: cs.onTertiary, size: 26),
+                      ),
+                    ],
+                  ),
+                  if (progress != null) ...[
+                    const SizedBox(height: 10),
+                    WavyProgress(
+                      progress: progress,
+                      color: cs.tertiary,
+                      trackColor: cs.onTertiaryContainer.withValues(alpha: 0.25),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
     );
   }
 }

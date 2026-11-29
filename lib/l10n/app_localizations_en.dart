@@ -834,6 +834,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'SR Player';
 
   @override
+  String get continueWatching => 'Continue watching';
+
+  @override
+  String get searchVideosHint => 'Search videos';
+
+  @override
   String get libraryTab => 'Library';
 
   @override

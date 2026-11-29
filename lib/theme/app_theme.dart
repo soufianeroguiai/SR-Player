@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color defaultSeed = Color(0xFF1B6CA8);
+  static const Color defaultSeed = Color(0xFF6750A4);
 
   static ThemeData dark({Color seed = defaultSeed}) => _build(Brightness.dark, seed);
   static ThemeData light({Color seed = defaultSeed}) => _build(Brightness.light, seed);
@@ -35,10 +35,10 @@ class AppTheme {
       ),
 
       cardTheme: CardThemeData(
-        color: cs.surfaceContainerLow,
+        color: cs.surfaceContainerHigh,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(24),
         ),
         margin: EdgeInsets.zero,
       ),
@@ -57,12 +57,12 @@ class AppTheme {
       ),
 
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: cs.primaryContainer,
-        foregroundColor: cs.onPrimaryContainer,
+        backgroundColor: cs.tertiary,
+        foregroundColor: cs.onTertiary,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
         ),
-        elevation: 2,
+        elevation: 0,
       ),
 
       bottomSheetTheme: BottomSheetThemeData(

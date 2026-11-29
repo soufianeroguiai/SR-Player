@@ -27,6 +27,9 @@ class _PermissionGateState extends State<PermissionGate> {
 
     final mediaStatus = await Permission.videos.request();
     final storageStatus = await Permission.storage.request();
+    // إشعار الخدمة الأمامية (تشغيل الصوت بعد قفل الشاشة) يحتاج هذه الصلاحية
+    // على أندرويد 13+؛ لا تؤثر نتيجتها على دخول التطبيق.
+    await Permission.notification.request();
 
     // الودجت يمكن يكون تفك (unmounted) خلال انتظار طلب الصلاحية
     // (مثلاً المستخدم خرج من التطبيق قبل ما يجاوب على الطلب).

@@ -267,6 +267,8 @@
   "equalizerDialogTitle": "Graphic Equalizer",
   "applyButton": "Apply",
   "appTitle": "SR Player",
+  "continueWatching": "Continue watching",
+  "searchVideosHint": "Search videos",
   "libraryTab": "Library",
   "videosTab": "Videos",
   "seriesTab": "Series",

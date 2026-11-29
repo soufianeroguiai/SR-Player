@@ -36,7 +36,7 @@ class VideoCard extends StatelessWidget {
         child: Row(
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
               child: SizedBox(
                 width: 90, height: 64,
                 child: Stack(fit: StackFit.expand, children: [
@@ -125,7 +125,11 @@ class VideoGridCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AspectRatio(
+            Padding(
+              padding: const EdgeInsets.all(6),
+              child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: AspectRatio(
               aspectRatio: 16 / 9,
               child: Stack(fit: StackFit.expand, children: [
                 VideoThumbnailLoader(video: video, width: double.infinity, height: double.infinity),
@@ -134,8 +138,8 @@ class VideoGridCard extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.75),
-                      borderRadius: BorderRadius.circular(5),
+                      color: Colors.black.withOpacity(0.5),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(video.formattedDuration,
                         style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
@@ -165,9 +169,9 @@ class VideoGridCard extends StatelessWidget {
                     ),
                   ),
               ]),
-            ),
+            ))),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+              padding: const EdgeInsets.fromLTRB(10, 2, 4, 8),
               child: Row(children: [
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(video.name,

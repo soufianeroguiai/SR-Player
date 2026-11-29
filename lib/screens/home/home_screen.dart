@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -32,6 +33,7 @@ class _HomeScreenState extends State<HomeScreen>
   int _currentIndex = 0;
   String? _browsingFolder;
   bool _seriesView = false;
+  bool _favoritesOnly = false;
 
   late AnimationController _tuneController;
   late Animation<double> _tuneAnimation;
@@ -555,134 +557,318 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  /// شريط الأدوات العائم (Material 3 Expressive): كبسولة فيها الوجهات
+  /// (المختارة تتوسع بنص)، وبجانبها زر تشغيل آخر فيديو بشكل شبه مربع.
   Widget _buildFloatingNavBar() {
     final t = AppLocalizations.of(context)!;
     final tabs = _tabData(t);
     final cs = Theme.of(context).colorScheme;
-    final width = MediaQuery.of(context).size.width;
-    final totalWidth = width - 32;
-    final tabWidth = totalWidth / tabs.length;
-    final textDir = Directionality.of(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final showFab = _isFabVisible && _selectedVideos.isEmpty;
 
-    final double indicatorStart = textDir == TextDirection.rtl
-        ? (tabs.length - 1 - _currentIndex) * tabWidth + 6
-        : _currentIndex * tabWidth + 6;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Container(
-        height: 68,
-        decoration: BoxDecoration(
-          color: cs.surface.withValues(alpha: 0.95),
-          borderRadius: BorderRadius.circular(34),
-          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.4), width: 1),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 24,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(34),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 280),
-                curve: Curves.easeInOutCubic,
-                left: indicatorStart,
-                top: 8,
-                bottom: 8,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 280),
-                  curve: Curves.easeInOutCubic,
-                  width: tabWidth - 12,
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(26),
-                  ),
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Container(
+                height: 64,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(32),
                 ),
-              ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragUpdate: (details) {
-                  final offset = details.localPosition.dx;
-                  final newIndex = textDir == TextDirection.rtl
-                      ? ((totalWidth - offset) / tabWidth).floor().clamp(0, tabs.length - 1)
-                      : (offset / tabWidth).floor().clamp(0, tabs.length - 1);
-                  if (newIndex != _currentIndex && newIndex != 3) {
-                    setState(() => _currentIndex = newIndex);
-                  }
-                },
-                onHorizontalDragEnd: (details) {
-                  final offset = details.localPosition.dx;
-                  final finalIndex = textDir == TextDirection.rtl
-                      ? ((totalWidth - offset) / tabWidth).floor().clamp(0, tabs.length - 1)
-                      : (offset / tabWidth).floor().clamp(0, tabs.length - 1);
-                  if (finalIndex == 3) {
-                    Navigator.push(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final total = constraints.maxWidth;
+                    final selectedWidth = math.max(total * 0.36, 96.0);
+                    final otherWidth = (total - selectedWidth) / (tabs.length - 1);
+                    double widthOf(int i) =>
+                        i == _currentIndex ? selectedWidth : otherWidth;
+
+                    // الوجهة تحت الإصبع بحسب الأعراض الحالية (تراعي RTL).
+                    int indexAt(double dx) {
+                      final x = rtl ? total - dx : dx;
+                      var acc = 0.0;
+                      for (var i = 0; i < tabs.length; i++) {
+                        acc += widthOf(i);
+                        if (x < acc) return i;
+                      }
+                      return tabs.length - 1;
+                    }
+
+                    void openSettings() => Navigator.push(
                         context,
                         MaterialPageRoute(
                             builder: (_) => const SettingsScreen()));
-                  }
-                },
-                child: Row(
-                  children: List.generate(tabs.length, (index) {
-                    final tab = tabs[index];
-                    final isActive = _currentIndex == index;
-                    return Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          if (index == 3) {
-                            Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => const SettingsScreen()));
-                            return;
-                          }
-                          setState(() => _currentIndex = index);
-                        },
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            AnimatedScale(
-                              scale: isActive ? 1.18 : 1.0,
-                              duration: const Duration(milliseconds: 250),
-                              curve: Curves.easeOutBack,
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 200),
-                                transitionBuilder: (child, anim) =>
-                                    ScaleTransition(scale: anim, child: child),
-                                child: Icon(
-                                  isActive ? tab.active : tab.inactive,
-                                  key: ValueKey('icon_${index}_$isActive'),
-                                  color: isActive ? cs.primary : cs.onSurfaceVariant,
-                                  size: 24,
-                                ),
+
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragUpdate: (d) {
+                        final i = indexAt(d.localPosition.dx);
+                        if (i != _currentIndex && i != 3) {
+                          setState(() => _currentIndex = i);
+                        }
+                      },
+                      onHorizontalDragEnd: (d) {
+                        if (indexAt(d.localPosition.dx) == 3) openSettings();
+                      },
+                      child: Row(
+                        children: List.generate(tabs.length, (index) {
+                          final tab = tabs[index];
+                          final active = _currentIndex == index;
+                          return GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              if (index == 3) {
+                                openSettings();
+                                return;
+                              }
+                              setState(() => _currentIndex = index);
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 260),
+                              curve: Curves.easeOutCubic,
+                              width: widthOf(index),
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: active ? cs.primary : Colors.transparent,
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                              alignment: Alignment.center,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: active
+                                    ? Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(tab.active,
+                                              size: 21, color: cs.onPrimary),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            tab.label,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: cs.onPrimary,
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : Icon(tab.inactive,
+                                        size: 23, color: cs.onSurfaceVariant),
                               ),
                             ),
-                            const SizedBox(height: 3),
-                            AnimatedDefaultTextStyle(
-                              duration: const Duration(milliseconds: 200),
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
-                                color: isActive ? cs.primary : cs.onSurfaceVariant,
-                              ),
-                              child: Text(tab.label),
-                            ),
-                          ],
-                        ),
+                          );
+                        }),
                       ),
                     );
-                  }),
+                  },
+                ),
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: showFab
+                  ? Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 10),
+                      child: Material(
+                        color: cs.tertiary,
+                        borderRadius: BorderRadius.circular(20),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: _playLastVideo,
+                          child: SizedBox(
+                            width: 60,
+                            height: 60,
+                            child: Icon(Icons.play_arrow_rounded,
+                                size: 30, color: cs.onTertiary),
+                          ),
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _headerRoundBtn(ColorScheme cs, IconData icon, VoidCallback onTap,
+      {Key? key, bool active = false, String? tooltip}) {
+    return Tooltip(
+      message: tooltip ?? '',
+      child: Material(
+        key: key,
+        color: active ? cs.primaryContainer : cs.secondaryContainer,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Icon(icon,
+                size: 22,
+                color: active ? cs.onPrimaryContainer : cs.onSecondaryContainer),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _filterChip(ColorScheme cs, String label, bool selected, VoidCallback onTap) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? cs.primary : Colors.transparent,
+          // الشكل يتحول من كبسولة إلى شبه مربع عند الاختيار (Expressive)
+          borderRadius: BorderRadius.circular(selected ? 11 : 18),
+          border: Border.all(
+              color: selected ? Colors.transparent : cs.outlineVariant),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected ? cs.onPrimary : cs.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// رأس الصفحة (Material 3 Expressive): عنوان كبير، شريط بحث كبسولي،
+  /// ورقائق تصفية (في تبويب المكتبة فقط).
+  Widget _buildExpressiveHeader(ColorScheme cs, AppLocalizations t, LibraryProvider lib) {
+    final titles = [t.libraryTab, t.myFilesTab, t.recentTab];
+    final title = _currentIndex < titles.length ? titles[_currentIndex] : t.appTitle;
+    final showChips = _currentIndex == 0 && _browsingFolder == null;
+
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: cs.onSurface,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w500,
+                      height: 1.1,
+                    ),
+                  ),
+                ),
+                AnimatedBuilder(
+                  animation: _collectionsAnimation,
+                  builder: (context, child) => Transform.scale(
+                    scale: 1.0 + (_collectionsAnimation.value * 0.12),
+                    child: _headerRoundBtn(
+                      cs,
+                      _collectionsOpen
+                          ? Icons.collections_bookmark
+                          : Icons.collections_bookmark_outlined,
+                      _onCollectionsPressed,
+                      key: _collectionsKey,
+                      active: _collectionsOpen,
+                      tooltip: t.collectionsTooltip,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                AnimatedBuilder(
+                  animation: _tuneAnimation,
+                  builder: (context, child) => Transform.rotate(
+                    angle: _tuneAnimation.value * 2 * 3.14159,
+                    child: _headerRoundBtn(cs, Icons.tune_rounded, _onTunePressed,
+                        tooltip: t.viewOptionsTooltip),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Material(
+              color: cs.surfaceContainerHigh,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () async {
+                  await _searchController.forward();
+                  await _searchController.reverse();
+                  if (!mounted) return;
+                  showSearch(
+                      context: context,
+                      delegate: VideoSearchDelegate(lib.videos, _openPlayer, t));
+                },
+                child: Container(
+                  height: 52,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Row(
+                    children: [
+                      Icon(Icons.search_rounded, color: cs.onSurfaceVariant),
+                      const SizedBox(width: 12),
+                      Text(
+                        t.searchVideosHint,
+                        style: TextStyle(color: cs.onSurfaceVariant, fontSize: 14),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (showChips) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _filterChip(cs, t.videosTab, !_seriesView && !_favoritesOnly, () {
+                        setState(() {
+                          _seriesView = false;
+                          _favoritesOnly = false;
+                        });
+                      }),
+                      const SizedBox(width: 8),
+                      _filterChip(cs, t.seriesTab, _seriesView, () {
+                        setState(() {
+                          _seriesView = true;
+                          _favoritesOnly = false;
+                        });
+                      }),
+                      const SizedBox(width: 8),
+                      _filterChip(cs, t.favoritesLabel, _favoritesOnly, () {
+                        setState(() {
+                          _seriesView = false;
+                          _favoritesOnly = true;
+                        });
+                      }),
+                    ],
+                  ),
                 ),
               ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -722,68 +908,10 @@ class _HomeScreenState extends State<HomeScreen>
       },
       child: Scaffold(
       extendBody: true,
-      appBar: isSelectionMode
-          ? _buildSelectionAppBar()
-          : AppBar(
-              title: Text(t.appTitle),
-              centerTitle: false,
-              titleTextStyle: TextStyle(
-                  color: cs.onSurface,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 22),
-              actions: [
-                AnimatedBuilder(
-                  animation: _collectionsAnimation,
-                  builder: (context, child) {
-                    return Transform.scale(
-                      scale: 1.0 + (_collectionsAnimation.value * 0.12),
-                      child: IconButton(
-                        key: _collectionsKey,
-                        icon: Icon(
-                          _collectionsOpen
-                              ? Icons.collections_bookmark
-                              : Icons.collections_bookmark_outlined,
-                          color: _collectionsOpen ? cs.primary : null,
-                        ),
-                        onPressed: _onCollectionsPressed,
-                        tooltip: t.collectionsTooltip,
-                      ),
-                    );
-                  },
-                ),
-                AnimatedBuilder(
-                  animation: _tuneAnimation,
-                  builder: (context, child) => Transform.rotate(
-                    angle: _tuneAnimation.value * 2 * 3.14159,
-                    child: IconButton(
-                      icon: const Icon(Icons.tune_rounded),
-                      onPressed: _onTunePressed,
-                      tooltip: t.viewOptionsTooltip,
-                    ),
-                  ),
-                ),
-                AnimatedBuilder(
-                  animation: _searchAnimation,
-                  builder: (context, child) => Transform.scale(
-                    scale: _searchAnimation.value,
-                    child: child,
-                  ),
-                  child: IconButton(
-                    icon: const Icon(Icons.search_rounded),
-                    onPressed: () async {
-                      await _searchController.forward();
-                      await _searchController.reverse();
-                      if (!mounted) return;
-                      showSearch(
-                          context: context,
-                          delegate: VideoSearchDelegate(lib.videos, _openPlayer, t));
-                    },
-                    tooltip: t.searchTooltip,
-                  ),
-                ),
-              ],
-            ),
-      body: NotificationListener<ScrollUpdateNotification>(
+      appBar: isSelectionMode ? _buildSelectionAppBar() : null,
+      body: Column(children: [
+      if (!isSelectionMode) _buildExpressiveHeader(cs, t, lib),
+      Expanded(child: NotificationListener<ScrollUpdateNotification>(
         onNotification: (notification) {
           if (notification.dragDetails != null) {
             _onScrollUpdate(notification.dragDetails!.delta.dy);
@@ -801,7 +929,9 @@ class _HomeScreenState extends State<HomeScreen>
               RefreshIndicator(
                 onRefresh: _refreshLibrary,
                 child: LibraryTab(
-                  videos: _sorted(lib.videos),
+                  videos: _sorted(_favoritesOnly
+                      ? lib.videos.where((v) => lib.isFavorite(v.path)).toList()
+                      : lib.videos),
                   gridView: settings.libraryGridView,
                   onOpen: _openPlayer,
                   onMore: _buildVideoOptionsSheet,
@@ -833,26 +963,9 @@ class _HomeScreenState extends State<HomeScreen>
             ],
           ),
         ),
-      ),
+      )),
+      ]),
       bottomNavigationBar: _buildFloatingNavBar(),
-      floatingActionButton: !isSelectionMode
-          ? AnimatedOpacity(
-              opacity: _isFabVisible ? 1.0 : 0.0,
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
-              child: AnimatedScale(
-                scale: _isFabVisible ? 1.0 : 0.7,
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOut,
-                child: FloatingActionButton(
-                  onPressed: _isFabVisible ? _playLastVideo : null,
-                  backgroundColor: cs.primary,
-                  shape: const CircleBorder(),
-                  child: const Icon(Icons.play_arrow_rounded, color: Colors.white),
-                ),
-              ),
-            )
-          : null,
       ),
     );
   }

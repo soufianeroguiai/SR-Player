@@ -1702,6 +1702,18 @@ abstract class AppLocalizations {
   /// **'SR Player'**
   String get appTitle;
 
+  /// No description provided for @continueWatching.
+  ///
+  /// In ar, this message translates to:
+  /// **'متابعة المشاهدة'**
+  String get continueWatching;
+
+  /// No description provided for @searchVideosHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث في الفيديوهات'**
+  String get searchVideosHint;
+
   /// No description provided for @libraryTab.
   ///
   /// In ar, this message translates to:

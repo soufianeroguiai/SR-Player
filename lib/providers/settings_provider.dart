@@ -341,7 +341,7 @@ class SettingsProvider extends ChangeNotifier {
   bool _recentGridView = false;
   bool get recentGridView => _recentGridView;
 
-  int _themeSeedColorValue = 0xFF1B6CA8;
+  int _themeSeedColorValue = 0xFF6750A4;
   Color get themeSeedColor => Color(_themeSeedColorValue);
 
   bool _silentResume = false;
@@ -462,7 +462,7 @@ class SettingsProvider extends ChangeNotifier {
     _libraryGridView = p.getBool('libraryGridView') ?? false;
     _foldersGridView = p.getBool('foldersGridView') ?? false;
     _recentGridView = p.getBool('recentGridView') ?? false;
-    _themeSeedColorValue = p.getInt('themeSeedColorValue') ?? 0xFF1B6CA8;
+    _themeSeedColorValue = p.getInt('themeSeedColorValue') ?? 0xFF6750A4;
     _silentResume = p.getBool('silentResume') ?? false;
     _autoPipOnBackground = p.getBool('autoPipOnBackground') ?? false;
     _smartRotationEnabled = p.getBool('smartRotationEnabled') ?? true;
@@ -649,7 +649,7 @@ class SettingsProvider extends ChangeNotifier {
     _libraryGridView = false;
     _foldersGridView = false;
     _recentGridView = false;
-    _themeSeedColorValue = 0xFF1B6CA8;
+    _themeSeedColorValue = 0xFF6750A4;
     _silentResume = false;
     _autoPipOnBackground = false;
     _smartRotationEnabled = true;
