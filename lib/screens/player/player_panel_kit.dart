@@ -440,6 +440,8 @@ class PanelIconButton extends StatelessWidget {
 class PanelActionTile extends StatelessWidget {
   final IconData icon;
   final String title;
+  final String? subtitle;
+  final bool showChevron;
   final Color? iconColor;
   final VoidCallback onTap;
 
@@ -447,6 +449,8 @@ class PanelActionTile extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
+    this.subtitle,
+    this.showChevron = false,
     this.iconColor,
     required this.onTap,
   });
@@ -484,17 +488,94 @@ class PanelActionTile extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        color: cs.onSurface,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            color: cs.onSurface,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        if (subtitle != null && subtitle!.isNotEmpty)
+                          Text(
+                            subtitle!,
+                            style: TextStyle(
+                                color: cs.onSurfaceVariant, fontSize: 11.5),
+                          ),
+                      ],
                     ),
                   ),
+                  if (showChevron)
+                    Icon(Symbols.chevron_right_rounded,
+                        size: 22, color: cs.onSurfaceVariant),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// صف مفتاح تشغيل/إيقاف بعنوان ووصف (بديل SwitchListTile).
+class PanelSwitchTile extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const PanelSwitchTile({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => onChanged(!value),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          color: cs.onSurface,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (subtitle != null && subtitle!.isNotEmpty)
+                        Text(
+                          subtitle!,
+                          style: TextStyle(
+                              color: cs.onSurfaceVariant, fontSize: 11.5),
+                        ),
+                    ],
+                  ),
+                ),
+                Switch(value: value, onChanged: onChanged),
+              ],
             ),
           ),
         ),

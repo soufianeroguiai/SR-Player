@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:media_kit/media_kit.dart';
@@ -259,75 +260,90 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
     ]);
   }
 
+  /// كسب كل نطاق للبريست الفعّال (أو القيم اليدوية عند "مخصص")، 10 نطاقات.
+  List<double> _gainsFor(SettingsProvider s) {
+    final src = s.equalizerPreset == 'custom'
+        ? s.equalizerBands
+        : (PlayerControlService.equalizerPresets[s.equalizerPreset] ??
+            PlayerControlService.equalizerPresets['off']!);
+    return List<double>.generate(10, (i) => i < src.length ? src[i] : 0.0);
+  }
+
+  static const List<String> _eqPresets = [
+    'off', 'rock', 'pop', 'movie', 'classical', 'jazz', 'speech', 'custom'
+  ];
+
   Widget _buildEqualizerSection(ColorScheme cs, SettingsProvider s, AppLocalizations t) {
-    final presets = ['off', 'rock', 'pop', 'movie', 'classical', 'jazz', 'speech', 'custom'];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: presets.map((p) {
-            final selected = s.equalizerPreset == p;
-            return ChoiceChip(
-              label: Text(_presetName(p, t), style: TextStyle(fontSize: 11, color: selected ? Colors.black : Colors.white70)),
-              selected: selected,
-              selectedColor: cs.primary,
-              backgroundColor: Colors.white.withOpacity(0.08),
-              onSelected: (_) {
-                s.setEqualizerPreset(p);
-                widget.onAudioFilterSettingsChanged();
-              },
-            );
-          }).toList(),
+      // منحنى مصغّر يعرض شكل المعادل الحالي
+      Container(
+        height: 64,
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: CustomPaint(
+            size: Size.infinite,
+            painter: _EqCurvePainter(
+              gains: _gainsFor(s),
+              color: cs.primary,
+              baseline: cs.onSurface.withValues(alpha: 0.2),
+            ),
+          ),
         ),
       ),
-      const Divider(height: 1, color: Colors.white12),
-      SwitchListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        title: Text(t.bassBoostLabel, style: const TextStyle(color: Colors.white, fontSize: 13)),
-        subtitle: Text(t.bassBoostDesc, style: const TextStyle(color: Colors.white38, fontSize: 11)),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: _eqPresets.map((p) {
+          return ChoiceChip(
+            label: Text(_presetName(p, t), style: const TextStyle(fontSize: 12)),
+            selected: s.equalizerPreset == p,
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            onSelected: (_) {
+              s.setEqualizerPreset(p);
+              widget.onAudioFilterSettingsChanged();
+            },
+          );
+        }).toList(),
+      ),
+      const SizedBox(height: 10),
+      PanelSwitchTile(
+        title: t.bassBoostLabel,
+        subtitle: t.bassBoostDesc,
         value: s.bassBoost,
         onChanged: (v) {
           s.setBassBoost(v);
           widget.onAudioFilterSettingsChanged();
         },
-        activeColor: cs.primary,
       ),
-      const Divider(height: 1, color: Colors.white12),
-      SwitchListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        title: Text(t.trebleBoostLabel, style: const TextStyle(color: Colors.white, fontSize: 13)),
-        subtitle: Text(t.trebleBoostDesc, style: const TextStyle(color: Colors.white38, fontSize: 11)),
+      PanelSwitchTile(
+        title: t.trebleBoostLabel,
+        subtitle: t.trebleBoostDesc,
         value: s.surroundSound,
         onChanged: (v) {
           s.setSurroundSound(v);
           widget.onAudioFilterSettingsChanged();
         },
-        activeColor: cs.primary,
       ),
-      const Divider(height: 1, color: Colors.white12),
-      SwitchListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        title: Text(t.normalizeVolumeLabel, style: const TextStyle(color: Colors.white, fontSize: 13)),
-        subtitle: Text(t.normalizeVolumeDesc, style: const TextStyle(color: Colors.white38, fontSize: 11)),
+      PanelSwitchTile(
+        title: t.normalizeVolumeLabel,
+        subtitle: t.normalizeVolumeDesc,
         value: s.normalizeVolume,
         onChanged: (v) {
           s.setNormalizeVolume(v);
           widget.onAudioFilterSettingsChanged();
         },
-        activeColor: cs.primary,
       ),
-      const Divider(height: 1, color: Colors.white12),
-      ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        title: Text(t.openGraphicEqualizer, style: const TextStyle(color: Colors.white, fontSize: 13)),
-        subtitle: Text(t.bands10, style: const TextStyle(color: Colors.white38, fontSize: 11)),
-        trailing: const Icon(Symbols.chevron_right_rounded, color: Colors.white54, size: 20),
+      PanelActionTile(
+        icon: Symbols.equalizer_rounded,
+        title: t.openGraphicEqualizer,
+        subtitle: t.bands10,
+        showChevron: true,
         onTap: () => _openGraphicEqualizerPanel(context, s, t),
       ),
     ]);
@@ -488,72 +504,176 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
 
   // المعادل الرسومي دابا Bottom Sheet بدل AlertDialog: 10 سلايدرز داخل
   // Dialog كتضيق بزاف على الهاتف، والـ Sheet كيعطيهم مساحة كاملة.
+  /// المعادل الرسومي: 10 منزلقات عمودية متجاورة (كما في المعادلات الكلاسيكية).
+  /// لا يُحفَظ شيء إلا عند الضغط على "تطبيق"؛ الإلغاء يترك الإعدادات كما هي.
   void _openGraphicEqualizerPanel(BuildContext context, SettingsProvider s, AppLocalizations t) {
-    final List<int> bandFrequencies = [60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000];
-    // bands خاصها تتبنى مرة وحدة برا الـ builder المتكرر، وإلا كترجع
-    // للقيمة الأصلية بعد كل سحبة (بحال المشكل السابق فـ AlertDialog).
-    final bands = List<double>.from(s.equalizerBands);
+    const freqLabels = ['60', '170', '310', '600', '1k', '3k', '6k', '12k', '14k', '16k'];
+    final scheme = PlayerPalette.darkFor(s.themeSeedColor);
+    // الحالة تُبنى مرة واحدة خارج الـ builder المتكرر، وإلا ترجع القيم
+    // للأصل بعد كل سحبة.
+    var presetName = s.equalizerPreset;
+    final bands = _gainsFor(s);
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1C1C1E),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final cs = Theme.of(context).colorScheme;
-          return DraggableScrollableSheet(
-            initialChildSize: 0.75,
-            minChildSize: 0.4,
-            maxChildSize: 0.95,
-            expand: false,
-            builder: (ctx, scrollController) => Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Column(children: [
-                Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
-                const SizedBox(height: 12),
-                Text(t.graphicEqualizerPanelTitle, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: ListView(
-                    controller: scrollController,
-                    children: [
-                      for (int i = 0; i < bands.length; i++)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: PanelSlider('${bandFrequencies[i]} Hz', bands[i], -20, 20, (v) {
-                            bands[i] = v;
-                            // أي تعديل يدوي كيحوّل البريست تلقائياً لـ "مخصص".
-                            if (s.equalizerPreset != 'custom') s.setEqualizerPreset('custom');
-                            setSheetState(() {});
-                          }, cs, display: (v) => '${v.toStringAsFixed(1)} dB'),
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: scheme.surfaceContainer,
+      constraints: const BoxConstraints(maxWidth: 900),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => Theme(
+        data: Theme.of(context).copyWith(colorScheme: scheme),
+        child: StatefulBuilder(
+          builder: (ctx, setSheet) {
+            final height = math.min(420.0, MediaQuery.of(ctx).size.height * 0.88);
+            return SizedBox(
+              height: height,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                child: Column(
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        t.graphicEqualizerPanelTitle,
+                        style: TextStyle(
+                          color: scheme.onSurface,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
                         ),
-                    ],
-                  ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: _eqPresets.map((p) {
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text(_presetName(p, t),
+                                  style: const TextStyle(fontSize: 12)),
+                              selected: presetName == p,
+                              showCheckmark: false,
+                              visualDensity: VisualDensity.compact,
+                              onSelected: (_) {
+                                if (p != 'custom') {
+                                  final g = PlayerControlService.equalizerPresets[p] ??
+                                      PlayerControlService.equalizerPresets['off']!;
+                                  for (var i = 0; i < bands.length; i++) {
+                                    bands[i] = i < g.length ? g[i] : 0.0;
+                                  }
+                                }
+                                presetName = p;
+                                setSheet(() {});
+                              },
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          children: List.generate(bands.length, (i) {
+                            final v = bands[i];
+                            return Expanded(
+                              child: Column(
+                                children: [
+                                  Text(
+                                    '${v > 0 ? '+' : ''}${v.toStringAsFixed(1)}',
+                                    style: TextStyle(
+                                      color: v.abs() < 0.05
+                                          ? scheme.onSurfaceVariant
+                                          : scheme.primary,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: RotatedBox(
+                                      quarterTurns: 3,
+                                      child: SliderTheme(
+                                        data: SliderTheme.of(ctx).copyWith(
+                                          trackHeight: 6,
+                                          thumbShape: const RoundSliderThumbShape(
+                                              enabledThumbRadius: 8,
+                                              elevation: 0,
+                                              pressedElevation: 0),
+                                          overlayShape: const RoundSliderOverlayShape(
+                                              overlayRadius: 16),
+                                          activeTrackColor: scheme.primary,
+                                          inactiveTrackColor:
+                                              scheme.onSurface.withValues(alpha: 0.14),
+                                          thumbColor: scheme.primary,
+                                          overlayColor:
+                                              scheme.primary.withValues(alpha: 0.16),
+                                        ),
+                                        child: Slider(
+                                          value: v.clamp(-20.0, 20.0).toDouble(),
+                                          min: -20,
+                                          max: 20,
+                                          divisions: 80,
+                                          onChanged: (nv) {
+                                            bands[i] = nv;
+                                            // أي تعديل يدوي يحوّل البريست إلى "مخصص".
+                                            presetName = 'custom';
+                                            setSheet(() {});
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    freqLabels[i],
+                                    style: TextStyle(
+                                        color: scheme.onSurfaceVariant, fontSize: 11),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: Text(t.cancel),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () {
+                            if (presetName == 'custom') {
+                              s.setEqualizerBands(List<double>.from(bands));
+                            }
+                            s.setEqualizerPreset(presetName);
+                            widget.onAudioFilterSettingsChanged();
+                            Navigator.pop(ctx);
+                          },
+                          child: Text(t.apply),
+                        ),
+                      ),
+                    ]),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: Text(t.cancel),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        s.setEqualizerBands(bands);
-                        widget.onAudioFilterSettingsChanged();
-                        Navigator.pop(ctx);
-                      },
-                      child: Text(t.apply),
-                    ),
-                  ),
-                ]),
-              ]),
-            ),
-          );
-        },
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -580,3 +700,65 @@ class _DelayStepButton extends StatelessWidget {
   }
 }
 
+/// منحنى مصغّر لمعادل الصوت: خط ناعم يمر بنقاط الكسب العشرة.
+class _EqCurvePainter extends CustomPainter {
+  final List<double> gains;
+  final Color color;
+  final Color baseline;
+  const _EqCurvePainter(
+      {required this.gains, required this.color, required this.baseline});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = gains.length;
+    if (n < 2) return;
+    const range = 12.0;
+    final w = size.width;
+    final h = size.height;
+    final pts = <Offset>[
+      for (var i = 0; i < n; i++)
+        Offset(
+          w * (i + 0.5) / n,
+          h / 2 - (gains[i].clamp(-range, range) / range) * (h / 2 - 8),
+        ),
+    ];
+
+    canvas.drawLine(Offset(0, h / 2), Offset(w, h / 2),
+        Paint()..color = baseline..strokeWidth = 1);
+
+    final path = Path()..moveTo(pts.first.dx, pts.first.dy);
+    for (var i = 0; i < n - 1; i++) {
+      final p0 = pts[i == 0 ? 0 : i - 1];
+      final p1 = pts[i];
+      final p2 = pts[i + 1];
+      final p3 = pts[i + 2 < n ? i + 2 : n - 1];
+      path.cubicTo(
+        p1.dx + (p2.dx - p0.dx) / 6, p1.dy + (p2.dy - p0.dy) / 6,
+        p2.dx - (p3.dx - p1.dx) / 6, p2.dy - (p3.dy - p1.dy) / 6,
+        p2.dx, p2.dy,
+      );
+    }
+
+    final fill = Path.from(path)
+      ..lineTo(pts.last.dx, h / 2)
+      ..lineTo(pts.first.dx, h / 2)
+      ..close();
+    canvas.drawPath(fill, Paint()..color = color.withValues(alpha: 0.18));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    final dot = Paint()..color = color;
+    for (final p in pts) {
+      canvas.drawCircle(p, 2.5, dot);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EqCurvePainter old) => true;
+}
