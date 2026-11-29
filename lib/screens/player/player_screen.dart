@@ -27,6 +27,7 @@ import '../../services/video_layout_calculator.dart';
 import '../../l10n/app_localizations.dart';
 import '../info_screen.dart';
 import 'player_controls.dart';
+import 'player_panel_kit.dart';
 import 'player_audio_panel.dart';
 import 'player_subtitle_panel.dart';
 import 'player_settings_panel.dart';
@@ -64,6 +65,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   StreamSubscription<AccelerometerEvent>? _sensorSubscription;
   StreamSubscription<int>? _volumeKeySub;
   bool _hasPlayedOnce = false;
+  ActiveMenu _lastMenu = ActiveMenu.settings;
   bool _lastPlaying = false;
   double? _brightnessBeforePause;
 
@@ -1020,10 +1022,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   Widget _buildSidePanel() {
     final t = AppLocalizations.of(context)!;
-    const double panelWidth = 340.0;
+    const double panelWidth = 356.0;
+    if (_state.currentMenu != ActiveMenu.none) _lastMenu = _state.currentMenu;
+    final frameMenu = _lastMenu;
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
+      curve: Curves.easeOutCubic,
       top: 0,
       bottom: 0,
       right: _state.currentMenu != ActiveMenu.none ? 0 : -panelWidth,
@@ -1032,53 +1036,24 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         child: SafeArea(
           child: Directionality(
             textDirection: TextDirection.ltr,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.65),
-                    borderRadius: BorderRadius.circular(15),
-                    border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.1), width: 1),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        _state.currentMenu == ActiveMenu.subtitles
-                            ? t.subtitleSettings
-                            : _state.currentMenu == ActiveMenu.audio
-                                ? t.audioSettings
-                                : t.more,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold),
-                      ),
-                      GestureDetector(
-                        onTap: () {
-                          _state.currentMenu = ActiveMenu.none;
-                          _state.notifyListeners();
-                          _service.scheduleHide();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.1),
-                              shape: BoxShape.circle),
-                          child: const Icon(Symbols.close_rounded,
-                              color: Colors.white, size: 20),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: _state.currentMenu == ActiveMenu.subtitles
+            child: PanelFrame(
+              open: _state.currentMenu != ActiveMenu.none,
+              icon: frameMenu == ActiveMenu.subtitles
+                  ? Symbols.subtitles_rounded
+                  : frameMenu == ActiveMenu.audio
+                      ? Symbols.graphic_eq_rounded
+                      : Symbols.tune_rounded,
+              title: frameMenu == ActiveMenu.subtitles
+                  ? t.subtitleSettings
+                  : frameMenu == ActiveMenu.audio
+                      ? t.audioSettings
+                      : t.more,
+              onClose: () {
+                _state.currentMenu = ActiveMenu.none;
+                _state.notifyListeners();
+                _service.scheduleHide();
+              },
+              child: _state.currentMenu == ActiveMenu.subtitles
                       ? SubtitleAppearancePanel(
                           subtitleTracks: _state.subtitleTracks,
                           currentSubtitleTrack: _player.state.track.subtitle,
@@ -1192,8 +1167,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                           _currentVideo.path, d),
                                 )
                               : const SizedBox.shrink(),
-                ),
-              ],
             ),
           ),
         ),
@@ -1650,35 +1623,16 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             final provider = context.read<PlayerProvider>();
                             provider.closePlayer();
                           },
-                          onAudioMenu: () {
-                            _state.currentMenu =
-                                _state.currentMenu == ActiveMenu.audio
-                                    ? ActiveMenu.none
-                                    : ActiveMenu.audio;
-                            _state.showQuickActions = false;
-                            _state.notifyListeners();
+                          onPip: () {
+                            final provider = context.read<PlayerProvider>();
+                            provider.minimizeAndStartPipIfNeeded();
                           },
-                          onSubtitleMenu: () {
-                            _state.currentMenu =
-                                _state.currentMenu == ActiveMenu.subtitles
-                                    ? ActiveMenu.none
-                                    : ActiveMenu.subtitles;
-                            _state.showQuickActions = false;
-                            _state.notifyListeners();
-                          },
+                          onToggleLock: _toggleLock,
                           onQuickActions: () {
                             _state.showQuickActions =
                                 !_state.showQuickActions;
                             _state.notifyListeners();
                           },
-                          onSettingsMenu: () {
-                            _state.currentMenu = ActiveMenu.settings;
-                            _state.notifyListeners();
-                          },
-                          isAudioActive:
-                              _state.currentMenu == ActiveMenu.audio,
-                          isSubtitleActive:
-                              _state.currentMenu == ActiveMenu.subtitles,
                           isQuickActionsActive: _state.showQuickActions,
                           quickActionWidgets: _state.showQuickActions
                               ? [
@@ -1801,6 +1755,54 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       ),
                     ),
                     Positioned(
+                      top: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: RepaintBoundary(
+                        child: SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(0, 64, 10, 88),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: PlayerSideRail(
+                                  isAudioActive:
+                                      _state.currentMenu == ActiveMenu.audio,
+                                  isSubtitleActive:
+                                      _state.currentMenu == ActiveMenu.subtitles,
+                                  fitMode: _state.fitMode,
+                                  speed: _state.speed,
+                                  onFit: _toggleFit,
+                                  onSpeed: _showSpeedPicker,
+                                  onAudio: () {
+                            _state.currentMenu =
+                                _state.currentMenu == ActiveMenu.audio
+                                    ? ActiveMenu.none
+                                    : ActiveMenu.audio;
+                            _state.showQuickActions = false;
+                            _state.notifyListeners();
+                          },
+                                  onSubtitle: () {
+                            _state.currentMenu =
+                                _state.currentMenu == ActiveMenu.subtitles
+                                    ? ActiveMenu.none
+                                    : ActiveMenu.subtitles;
+                            _state.showQuickActions = false;
+                            _state.notifyListeners();
+                          },
+                                  onSettings: () {
+                            _state.currentMenu = ActiveMenu.settings;
+                            _state.notifyListeners();
+                          },
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
                       bottom: 0,
                       left: 0,
                       right: 0,
@@ -1812,7 +1814,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               milliseconds: (v *
                                       _state.duration.inMilliseconds)
                                   .toInt())),
-                          primaryColor: cs.primary,
                           isPlaying: _state.isPlaying,
                           onPlayPause: () => _state.isPlaying
                               ? _player.pause()
@@ -1827,13 +1828,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                 Duration(seconds: s.doubleTapSeekSeconds);
                             _player
                                 .seek(t > _state.duration ? _state.duration : t);
-                          },
-                          onToggleFit: _toggleFit,
-                          fitMode: _state.fitMode,
-                          onToggleLock: _toggleLock,
-                          onPip: () {
-                            final provider = context.read<PlayerProvider>();
-                            provider.minimizeAndStartPipIfNeeded();
                           },
                           chapters: _state.chapters,
                           onPrevious: _service.playPrevious,

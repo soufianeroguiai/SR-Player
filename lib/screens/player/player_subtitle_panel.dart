@@ -7,6 +7,7 @@ import '../../providers/settings_provider.dart';
 import '../../models/subtitle_settings.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/online_subtitle_service.dart';
+import 'player_panel_kit.dart';
 
 class SubtitleAppearancePanel extends StatefulWidget {
   final List<SubtitleTrack> subtitleTracks;
@@ -146,57 +147,21 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
     return Directionality(
       textDirection: Directionality.of(context),
       child: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
         children: [
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.6),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.08)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Symbols.subtitles_rounded,
-                      size: 18, color: Colors.white70),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(t.subtitleLabel,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold)),
-                      if (widget.showSubtitles &&
-                          widget.currentSubtitleTrack != null)
-                        Text(activeSubtitleName,
-                            style:
-                                TextStyle(color: cs.primary, fontSize: 11)),
-                    ],
-                  ),
-                ),
-                Switch(
-                  value: widget.showSubtitles,
-                  onChanged: widget.onToggleSubtitles,
-                  activeColor: cs.primary,
-                ),
-              ],
+          PanelSummaryCard(
+            icon: Symbols.subtitles_rounded,
+            title: t.subtitleLabel,
+            subtitle: (widget.showSubtitles && widget.currentSubtitleTrack != null)
+                ? activeSubtitleName
+                : null,
+            trailing: Switch(
+              value: widget.showSubtitles,
+              onChanged: widget.onToggleSubtitles,
             ),
           ),
           if (widget.subtitleTracks.isNotEmpty) ...[
-            _IntegratedSectionTile(
+            PanelSectionTile(
               icon: Symbols.video_file_rounded,
               title: t.embeddedSubtitles,
               subtitle:
@@ -206,7 +171,7 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
               child: _buildEmbeddedTracksSection(cs, t),
             ),
           ],
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.folder_open_rounded,
             title: t.externalSubtitles,
             subtitle:
@@ -215,7 +180,7 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
             onTap: () => _toggleSection(2),
             child: _buildExternalSubtitleSection(t),
           ),
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.palette_rounded,
             title: t.appearance,
             subtitle: '${sub.fontSize.toInt()}px',
@@ -223,7 +188,7 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
             onTap: () => _toggleSection(3),
             child: _buildAppearanceSection(s, sub, cs, t),
           ),
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.open_with_rounded,
             title: t.position,
             subtitle:
@@ -232,7 +197,7 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
             onTap: () => _toggleSection(7),
             child: _buildPositionSection(s, sub, cs, t),
           ),
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.timeline_rounded,
             title: t.sync,
             subtitle:
@@ -241,7 +206,7 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
             onTap: () => _toggleSection(4),
             child: _buildSyncSection(cs, t),
           ),
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.text_fields_rounded,
             title: t.encoding,
             subtitle: s.subtitleEncoding,
@@ -249,7 +214,7 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
             onTap: () => _toggleSection(5),
             child: _buildEncodingSection(s),
           ),
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.tune_rounded,
             title: t.advancedOptions,
             subtitle: '',
@@ -321,7 +286,7 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
   Widget _buildAppearanceSection(
       SettingsProvider s, SubtitleSettings sub, ColorScheme cs, AppLocalizations t) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _CompactSlider(t.fontSize, sub.fontSize, 12, 80,
+      PanelSlider(t.fontSize, sub.fontSize, 12, 80,
           (v) => s.updateSubtitleSettings(sub.copyWith(fontSize: v)), cs),
       const SizedBox(height: 14),
       SizedBox(
@@ -386,7 +351,7 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
                 s.updateSubtitleSettings(sub.copyWith(bgColor: c)),
             t: t),
         const SizedBox(height: 6),
-        _CompactSlider(
+        PanelSlider(
             t.backgroundOpacity,
             sub.bgOpacity,
             0.1,
@@ -411,7 +376,7 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
   Widget _buildPositionSection(
       SettingsProvider s, SubtitleSettings sub, ColorScheme cs, AppLocalizations t) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _CompactSlider(
+      PanelSlider(
           t.bottomMargin,
           sub.bottomMargin,
           0,
@@ -420,7 +385,7 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
           cs,
           display: (v) => '${v.toInt()} px'),
       const SizedBox(height: 14),
-      _CompactSlider(
+      PanelSlider(
           t.horizontalMargin,
           sub.horizontalMargin,
           0,
@@ -433,7 +398,7 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
 
   Widget _buildSyncSection(ColorScheme cs, AppLocalizations t) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _CompactSlider(
+      PanelSlider(
           t.subtitleDelay,
           widget.subtitleSync,
           -5.0,
@@ -483,150 +448,6 @@ class _SubtitleAppearancePanelState extends State<SubtitleAppearancePanel> {
       value: s.rememberPosition,
       onChanged: s.setRememberPosition,
       activeColor: Theme.of(context).colorScheme.primary,
-    );
-  }
-}
-
-class _IntegratedSectionTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool isOpen;
-  final VoidCallback onTap;
-  final Widget child;
-
-  const _IntegratedSectionTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.isOpen,
-    required this.onTap,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: isOpen
-            ? Colors.black.withValues(alpha: 0.8)
-            : Colors.black.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-            color: isOpen
-                ? cs.primary.withValues(alpha: 0.6)
-                : Colors.white.withValues(alpha: 0.08),
-            width: isOpen ? 1.5 : 1.0),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withValues(alpha: 0.2),
-              blurRadius: 8,
-              offset: const Offset(0, 4)),
-        ],
-      ),
-      child: Column(children: [
-        InkWell(
-          borderRadius: isOpen
-              ? const BorderRadius.vertical(top: Radius.circular(14))
-              : BorderRadius.circular(14),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(children: [
-              Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                      color: isOpen
-                          ? cs.primary.withValues(alpha: 0.2)
-                          : Colors.white.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(8)),
-                  child: Icon(icon,
-                      size: 18,
-                      color: isOpen ? cs.primary : Colors.white70)),
-              const SizedBox(width: 12),
-              Expanded(
-                  child: Text(title,
-                      style: TextStyle(
-                          color: isOpen ? Colors.white : Colors.white70,
-                          fontSize: 14,
-                          fontWeight: isOpen
-                              ? FontWeight.bold
-                              : FontWeight.w600))),
-              if (subtitle.isNotEmpty) ...[
-                Text(subtitle,
-                    style: const TextStyle(
-                        color: Colors.white38, fontSize: 12)),
-                const SizedBox(width: 8),
-              ],
-              Icon(
-                  isOpen
-                      ? Symbols.expand_less_rounded
-                      : Symbols.expand_more_rounded,
-                  color: isOpen ? cs.primary : Colors.white54,
-                  size: 22),
-            ]),
-          ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeInOut,
-          alignment: Alignment.topCenter,
-          child: isOpen
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  child: child)
-              : const SizedBox.shrink(),
-        ),
-      ]),
-    );
-  }
-}
-
-class _CompactSlider extends StatelessWidget {
-  final String label;
-  final double value;
-  final double min;
-  final double max;
-  final ValueChanged<double> onChanged;
-  final ColorScheme cs;
-  final String Function(double)? display;
-
-  const _CompactSlider(this.label, this.value, this.min, this.max,
-      this.onChanged, this.cs,
-      {this.display});
-
-  @override
-  Widget build(BuildContext context) {
-    final displayed = display != null ? display!(value) : value.toStringAsFixed(1);
-    return Row(
-      children: [
-        SizedBox(
-            width: 80,
-            child: Text(label,
-                style: const TextStyle(color: Colors.white70, fontSize: 12))),
-        Expanded(
-          child: SliderTheme(
-            data: SliderThemeData(
-                trackHeight: 3,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                activeTrackColor: cs.primary,
-                inactiveTrackColor: Colors.white24,
-                thumbColor: cs.primary),
-            child: Slider(
-                value: value, min: min, max: max, onChanged: onChanged),
-          ),
-        ),
-        SizedBox(
-            width: 50,
-            child: Text(displayed,
-                style: TextStyle(
-                    color: cs.primary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold),
-                textAlign: TextAlign.left)),
-      ],
     );
   }
 }

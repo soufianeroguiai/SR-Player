@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/player_control_service.dart';
 import '../../l10n/app_localizations.dart';
+import 'player_panel_kit.dart';
 
 class AudioSettingsPanel extends StatefulWidget {
   final Player player;
@@ -51,7 +52,10 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
       if (_openSections.contains(index)) {
         _openSections.remove(index);
       } else {
-        _openSections.add(index);
+        // قسم واحد مفتوح فقط فكل مرة (أوضح وأقصر على الشاشة الأفقية).
+        _openSections
+          ..clear()
+          ..add(index);
       }
     });
   }
@@ -72,51 +76,23 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
       // شاشة المشغل — كيتبدل النص المترجم فقط، والتخطيط/الأيقونات ما كيتحركوش.
       textDirection: TextDirection.ltr,
       child: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
         children: [
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.6),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withOpacity(0.08)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Symbols.audiotrack_rounded, size: 18, color: Colors.white70),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(t.audioLabel, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-                      if (widget.currentAudioTrack != null)
-                        Text(activeAudioName, style: TextStyle(color: cs.primary, fontSize: 11)),
-                    ],
-                  ),
-                ),
-                // زر كتم واحد فقط، مربوط بآلية service.toggleMute الصحيحة
-                // (كتحتفظ بمستوى الصوت السابق وترجعه بالضبط عند الإلغاء).
-                _QuickIconBtn(
-                  icon: isMuted ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
-                  color: isMuted ? Colors.redAccent : Colors.white70,
-                  onTap: widget.service.toggleMute,
-                ),
-              ],
+          PanelSummaryCard(
+            icon: Symbols.audiotrack_rounded,
+            title: t.audioLabel,
+            subtitle: widget.currentAudioTrack != null ? activeAudioName : null,
+            // زر كتم واحد فقط، مربوط بآلية service.toggleMute الصحيحة
+            // (كتحتفظ بمستوى الصوت السابق وترجعه بالضبط عند الإلغاء).
+            trailing: PanelIconButton(
+              icon: isMuted ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
+              color: isMuted ? Colors.redAccent : cs.onSurfaceVariant,
+              onTap: widget.service.toggleMute,
             ),
           ),
 
           if (widget.audioTracks.isNotEmpty) ...[
-            _IntegratedSectionTile(
+            PanelSectionTile(
               icon: Symbols.audiotrack_rounded,
               title: t.audioTracks,
               subtitle: t.audioTracksCount(widget.audioTracks.length),
@@ -126,7 +102,7 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             ),
           ],
 
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.volume_up_rounded,
             title: t.volumeLevel,
             subtitle: '${(widget.volumeLevel * 100).round()}%',
@@ -135,7 +111,7 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             child: _buildVolumeSection(t),
           ),
 
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.trending_up_rounded,
             title: t.audioBoostLabel,
             subtitle: '${(widget.audioBoost * 100).round()}%',
@@ -144,7 +120,7 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             child: _buildAudioBoostSection(t),
           ),
 
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.equalizer_rounded,
             title: t.equalizerLabel,
             subtitle: s.equalizerPreset == 'custom' ? t.presetCustom : _presetName(s.equalizerPreset, t),
@@ -153,7 +129,7 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             child: _buildEqualizerSection(cs, s, t),
           ),
 
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.timeline_rounded,
             title: t.audioSyncLabel,
             subtitle: '${widget.audioDelay > 0 ? '+' : ''}${widget.audioDelay.toStringAsFixed(0)} ms',
@@ -162,7 +138,7 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             child: _buildAudioSyncSection(t),
           ),
 
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.speaker_group_rounded,
             title: t.outputSectionLabel,
             subtitle: _outputName(s.audioOutputMode, t),
@@ -171,7 +147,7 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             child: _buildOutputSection(cs, s, t),
           ),
 
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.translate_rounded,
             title: t.preferredAudioSectionLabel,
             subtitle: _langName(s.preferredAudioLanguage, t),
@@ -180,7 +156,7 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             child: _buildLanguageSection(cs, s, t),
           ),
 
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.tune_rounded,
             title: t.playbackSectionLabel,
             subtitle: '',
@@ -189,7 +165,7 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             child: _buildPlaybackSection(cs, s, t),
           ),
 
-          _IntegratedSectionTile(
+          PanelSectionTile(
             icon: Symbols.info_rounded,
             title: t.audioInfo,
             subtitle: '',
@@ -268,7 +244,7 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
     final cs = Theme.of(context).colorScheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       // مستوى الصوت العادي: 0% إلى 100% فقط، مربوط مباشرة بـ player.setVolume.
-      _CompactSlider(t.volumeLevel, widget.volumeLevel, 0.0, 1.0, widget.onVolumeChanged, cs,
+      PanelSlider(t.volumeLevel, widget.volumeLevel, 0.0, 1.0, widget.onVolumeChanged, cs,
           display: (v) => '${(v * 100).round()}%'),
     ]);
   }
@@ -278,7 +254,7 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       // تعزيز الصوت: 100% إلى 300%، مستقل كليًا عن مستوى الصوت العادي،
       // ومطبّق كمرشح صوتي حقيقي (وليس عبر setVolume).
-      _CompactSlider(t.audioBoostLabel, widget.audioBoost, 1.0, 3.0, widget.onAudioBoostChanged, cs,
+      PanelSlider(t.audioBoostLabel, widget.audioBoost, 1.0, 3.0, widget.onAudioBoostChanged, cs,
           display: (v) => '${(v * 100).round()}%'),
     ]);
   }
@@ -365,7 +341,7 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _CompactSlider(t.audioDelay, widget.audioDelay, -500.0, 500.0, widget.onAudioDelayChanged, cs,
+      PanelSlider(t.audioDelay, widget.audioDelay, -500.0, 500.0, widget.onAudioDelayChanged, cs,
           display: (v) => '${v > 0 ? '+' : ''}${v.toStringAsFixed(0)} ms'),
       const SizedBox(height: 6),
       Text(t.audioDelayHelp, style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 11)),
@@ -544,7 +520,7 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
                       for (int i = 0; i < bands.length; i++)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: _CompactSlider('${bandFrequencies[i]} Hz', bands[i], -20, 20, (v) {
+                          child: PanelSlider('${bandFrequencies[i]} Hz', bands[i], -20, 20, (v) {
                             bands[i] = v;
                             // أي تعديل يدوي كيحوّل البريست تلقائياً لـ "مخصص".
                             if (s.equalizerPreset != 'custom') s.setEqualizerPreset('custom');
@@ -583,84 +559,6 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
   }
 }
 
-class _IntegratedSectionTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool isOpen;
-  final VoidCallback onTap;
-  final Widget child;
-  const _IntegratedSectionTile({required this.icon, required this.title, required this.subtitle, required this.isOpen, required this.onTap, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: isOpen ? Colors.black.withOpacity(0.8) : Colors.black.withOpacity(0.6),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: isOpen ? cs.primary.withOpacity(0.6) : Colors.white.withOpacity(0.08), width: isOpen ? 1.5 : 1.0),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 8, offset: const Offset(0, 4))],
-      ),
-      child: Column(children: [
-        InkWell(
-          borderRadius: isOpen ? const BorderRadius.vertical(top: Radius.circular(14)) : BorderRadius.circular(14),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(children: [
-              Container(padding: const EdgeInsets.all(6), decoration: BoxDecoration(color: isOpen ? cs.primary.withOpacity(0.2) : Colors.white.withOpacity(0.05), borderRadius: BorderRadius.circular(8)),
-                child: Icon(icon, size: 18, color: isOpen ? cs.primary : Colors.white70)),
-              const SizedBox(width: 12),
-              Expanded(child: Text(title, style: TextStyle(color: isOpen ? Colors.white : Colors.white70, fontSize: 14, fontWeight: isOpen ? FontWeight.bold : FontWeight.w600))),
-              if (subtitle.isNotEmpty) ...[
-                Text(subtitle, style: const TextStyle(color: Colors.white38, fontSize: 12)),
-                const SizedBox(width: 8),
-              ],
-              Icon(isOpen ? Symbols.expand_less_rounded : Symbols.expand_more_rounded, color: isOpen ? cs.primary : Colors.white54, size: 22),
-            ]),
-          ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeInOut,
-          alignment: Alignment.topCenter,
-          child: isOpen ? Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: child) : const SizedBox.shrink(),
-        ),
-      ]),
-    );
-  }
-}
-
-class _CompactSlider extends StatelessWidget {
-  final String label;
-  final double value;
-  final double min;
-  final double max;
-  final ValueChanged<double> onChanged;
-  final ColorScheme cs;
-  final String Function(double)? display;
-  const _CompactSlider(this.label, this.value, this.min, this.max, this.onChanged, this.cs, {this.display});
-
-  @override
-  Widget build(BuildContext context) {
-    final displayed = display != null ? display!(value) : value.toStringAsFixed(1);
-    return Row(
-      children: [
-        SizedBox(width: 80, child: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12))),
-        Expanded(
-          child: SliderTheme(
-            data: SliderThemeData(trackHeight: 3, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6), activeTrackColor: cs.primary, inactiveTrackColor: Colors.white24, thumbColor: cs.primary),
-            child: Slider(value: value.clamp(min, max), min: min, max: max, onChanged: onChanged),
-          ),
-        ),
-        SizedBox(width: 50, child: Text(displayed, style: TextStyle(color: cs.primary, fontSize: 11, fontWeight: FontWeight.bold), textAlign: TextAlign.left)),
-      ],
-    );
-  }
-}
-
 class _DelayStepButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
@@ -682,24 +580,3 @@ class _DelayStepButton extends StatelessWidget {
   }
 }
 
-class _QuickIconBtn extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-  const _QuickIconBtn({required this.icon, required this.color, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(icon, color: color, size: 22),
-      ),
-    );
-  }
-}

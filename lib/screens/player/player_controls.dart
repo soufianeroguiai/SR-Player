@@ -1,18 +1,115 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../services/pip_service.dart';
 import 'player_fit_mode.dart';
+import 'player_panel_kit.dart';
+
+/// واجهة تحكم "الكبسولة العائمة": كبسولات زجاجية صغيرة (عنوان، إجراءات،
+/// شريط جانبي، ودك سفلي) بدل الأشرطة الكاملة، مع شريط تقدّم متموّج.
+/// ألوانها من لون البذرة (Material You) بنسخة داكنة.
+
+/// كبسولة زجاجية: خلفية داكنة شبه شفافة مع blur خفيف. اجعل [blurSigma] = 0
+/// لتعطيل الـ blur كلياً إذا ظهر بطء على جهاز ضعيف.
+class GlassCapsule extends StatelessWidget {
+  static const double blurSigma = 6;
+
+  final Widget child;
+  final double radius;
+  final double? height;
+  final EdgeInsetsGeometry padding;
+
+  const GlassCapsule({
+    super.key,
+    required this.child,
+    this.radius = 22,
+    this.height,
+    this.padding = EdgeInsets.zero,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = PlayerPalette.of(context);
+    final body = Container(
+      height: height,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(
+            cs.primary.withValues(alpha: 0.06), const Color(0xFF16161B))
+            .withValues(alpha: 0.68),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+            color: Colors.white.withValues(alpha: 0.14), width: 0.8),
+      ),
+      child: child,
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: blurSigma > 0
+          ? BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+              child: body,
+            )
+          : body,
+    );
+  }
+}
+
+/// زر دائري داخل الكبسولات (مع ripple وحالة "نشط" tonal).
+class _CapBtn extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool active;
+  final double size;
+  final double iconSize;
+  final String? tooltip;
+
+  const _CapBtn({
+    required this.icon,
+    required this.onTap,
+    this.active = false,
+    this.size = 40,
+    this.iconSize = 22,
+    this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = PlayerPalette.of(context);
+    Widget btn = Material(
+      color: active ? cs.primaryContainer : Colors.transparent,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Icon(
+            icon,
+            size: iconSize,
+            color: active
+                ? cs.onPrimaryContainer
+                : Colors.white.withValues(alpha: 0.92),
+          ),
+        ),
+      ),
+    );
+    if (tooltip != null) btn = Tooltip(message: tooltip!, child: btn);
+    return btn;
+  }
+}
+
+// ───────────────────────── الشريط العلوي ─────────────────────────
 
 class PlayerTopBar extends StatelessWidget {
   final String videoName;
   final VoidCallback onBack;
-  final VoidCallback onAudioMenu;
-  final VoidCallback onSubtitleMenu;
   final VoidCallback onQuickActions;
-  final VoidCallback onSettingsMenu;
-  final bool isAudioActive;
-  final bool isSubtitleActive;
+  final VoidCallback onPip;
+  final VoidCallback onToggleLock;
   final bool isQuickActionsActive;
   final List<Widget> quickActionWidgets;
   final bool showClock;
@@ -20,98 +117,207 @@ class PlayerTopBar extends StatelessWidget {
 
   const PlayerTopBar({
     super.key,
-    this.showClock = false,
-    this.showBattery = false,
     required this.videoName,
     required this.onBack,
-    required this.onAudioMenu,
-    required this.onSubtitleMenu,
     required this.onQuickActions,
-    required this.onSettingsMenu,
-    this.isAudioActive = false,
-    this.isSubtitleActive = false,
+    required this.onPip,
+    required this.onToggleLock,
     this.isQuickActionsActive = false,
     this.quickActionWidgets = const [],
+    this.showClock = false,
+    this.showBattery = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.black.withOpacity(0.75), Colors.transparent],
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+        child: Row(
+          children: [
+            GlassCapsule(
+              radius: 24,
+              height: 48,
+              padding: const EdgeInsets.fromLTRB(4, 0, 16, 0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _CapBtn(
+                    icon: Symbols.arrow_back_rounded,
+                    onTap: onBack,
+                    size: 40,
+                  ),
+                  const SizedBox(width: 6),
+                  _VideoTitleWidget(
+                      videoName: videoName, screenWidth: screenWidth),
+                ],
+              ),
+            ),
+            const Spacer(),
+            GlassCapsule(
+              radius: 24,
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showClock || showBattery)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: _StatusInfo(
+                          showClock: showClock, showBattery: showBattery),
+                    ),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.centerRight,
+                    child: isQuickActionsActive
+                        ? Container(
+                            constraints:
+                                BoxConstraints(maxWidth: screenWidth * 0.4),
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              physics: const BouncingScrollPhysics(),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: quickActionWidgets,
+                              ),
+                            ),
+                          )
+                        : const SizedBox(width: 0, height: 40),
+                  ),
+                  _CapBtn(
+                    icon: isQuickActionsActive
+                        ? Symbols.keyboard_arrow_right_rounded
+                        : Symbols.keyboard_arrow_left_rounded,
+                    active: isQuickActionsActive,
+                    onTap: onQuickActions,
+                  ),
+                  _CapBtn(
+                    icon: Symbols.picture_in_picture_rounded,
+                    iconSize: 21,
+                    onTap: onPip,
+                  ),
+                  _CapBtn(
+                    icon: Symbols.lock_rounded,
+                    iconSize: 21,
+                    onTap: onToggleLock,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
-      child: SafeArea(
-        bottom: false,
-        child: Row(children: [
-          IconButton(
-            icon: const Icon(Symbols.arrow_back_rounded, color: Colors.white),
-            onPressed: onBack,
-          ),
+    );
+  }
+}
 
-          _VideoTitleWidget(
-            videoName: videoName,
-            screenWidth: screenWidth,
-          ),
+// ───────────────────────── الشريط الجانبي ─────────────────────────
 
-          const Spacer(),
+/// كبسولة عمودية على الحافة اليمنى: الصوت، الترجمة، السرعة، الملاءمة، المزيد.
+class PlayerSideRail extends StatelessWidget {
+  final VoidCallback onAudio;
+  final VoidCallback onSubtitle;
+  final VoidCallback onSpeed;
+  final VoidCallback onFit;
+  final VoidCallback onSettings;
+  final bool isAudioActive;
+  final bool isSubtitleActive;
+  final VideoFitMode fitMode;
+  final double speed;
 
-          if (showClock || showBattery)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: _StatusInfo(showClock: showClock, showBattery: showBattery),
-            ),
+  const PlayerSideRail({
+    super.key,
+    required this.onAudio,
+    required this.onSubtitle,
+    required this.onSpeed,
+    required this.onFit,
+    required this.onSettings,
+    required this.isAudioActive,
+    required this.isSubtitleActive,
+    required this.fitMode,
+    required this.speed,
+  });
 
-          _AnimatedIconBtn(
-            icon: isQuickActionsActive 
-                ? Symbols.keyboard_arrow_right_rounded 
-                : Symbols.keyboard_arrow_left_rounded,
-            color: isQuickActionsActive ? Colors.amberAccent : Colors.white70,
-            onTap: onQuickActions,
-          ),
-
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.centerLeft,
-            child: isQuickActionsActive
-                ? Container(
-                    constraints: BoxConstraints(maxWidth: screenWidth * 0.45),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min, 
-                        children: quickActionWidgets,
-                      ),
-                    ),
-                  )
-                : const SizedBox(height: 48, width: 0),
-          ),
-
-          _AnimatedIconBtn(
+  @override
+  Widget build(BuildContext context) {
+    final speedChanged = (speed - 1.0).abs() > 0.001;
+    return GlassCapsule(
+      radius: 28,
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _CapBtn(
             icon: Symbols.graphic_eq_rounded,
-            color: isAudioActive ? Colors.amberAccent : Colors.white70,
-            onTap: onAudioMenu,
+            active: isAudioActive,
+            onTap: onAudio,
+            size: 44,
           ),
+          _CapBtn(
+            icon: isSubtitleActive
+                ? Symbols.closed_caption_rounded
+                : Symbols.closed_caption_off_rounded,
+            active: isSubtitleActive,
+            onTap: onSubtitle,
+            size: 44,
+          ),
+          _SpeedBtn(speed: speed, highlighted: speedChanged, onTap: onSpeed),
+          _CapBtn(icon: modeIcon(fitMode), onTap: onFit, size: 44),
+          _CapBtn(icon: Symbols.more_vert_rounded, onTap: onSettings, size: 44),
+        ],
+      ),
+    );
+  }
+}
 
-          _AnimatedIconBtn(
-            icon: isSubtitleActive ? Symbols.closed_caption_rounded : Symbols.closed_caption_off_rounded,
-            color: isSubtitleActive ? Colors.amberAccent : Colors.white60,
-            onTap: onSubtitleMenu,
-          ),
+class _SpeedBtn extends StatelessWidget {
+  final double speed;
+  final bool highlighted;
+  final VoidCallback onTap;
+  const _SpeedBtn(
+      {required this.speed, required this.highlighted, required this.onTap});
 
-          _AnimatedIconBtn(
-            icon: Symbols.more_vert_rounded,
-            color: Colors.white70,
-            onTap: onSettingsMenu,
+  @override
+  Widget build(BuildContext context) {
+    final cs = PlayerPalette.of(context);
+    final label = speed == speed.roundToDouble()
+        ? '${speed.toInt()}x'
+        : '${speed.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '')}x';
+    return Material(
+      color: highlighted ? cs.primaryContainer : Colors.transparent,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Symbols.speed_rounded,
+                  size: 19,
+                  color: highlighted
+                      ? cs.onPrimaryContainer
+                      : Colors.white.withValues(alpha: 0.92)),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  height: 1.0,
+                  fontWeight: FontWeight.w600,
+                  color: highlighted
+                      ? cs.onPrimaryContainer
+                      : Colors.white.withValues(alpha: 0.75),
+                ),
+              ),
+            ],
           ),
-        ]),
+        ),
       ),
     );
   }
@@ -327,87 +533,16 @@ class _MarqueeTextState extends State<_MarqueeText> with SingleTickerProviderSta
   }
 }
 
-class _AnimatedIconBtn extends StatefulWidget {
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _AnimatedIconBtn({required this.icon, required this.color, required this.onTap});
-
-  @override
-  State<_AnimatedIconBtn> createState() => _AnimatedIconBtnState();
-}
-
-class _AnimatedIconBtnState extends State<_AnimatedIconBtn>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _scaleAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 150),
-    );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.7).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _onTapDown(TapDownDetails details) {
-    _controller.forward();
-  }
-
-  void _onTapUp(TapUpDetails details) {
-    _controller.reverse();
-    widget.onTap();
-  }
-
-  void _onTapCancel() {
-    _controller.reverse();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: _onTapDown,
-      onTapUp: _onTapUp,
-      onTapCancel: _onTapCancel,
-      child: AnimatedBuilder(
-        animation: _scaleAnimation,
-        builder: (context, child) => Transform.scale(
-          scale: _scaleAnimation.value,
-          child: child,
-        ),
-        child: IconButton(
-          icon: Icon(widget.icon, color: widget.color, size: 24),
-          onPressed: null,
-        ),
-      ),
-    );
-  }
-}
+// ───────────────────────── الدوك السفلي ─────────────────────────
 
 class PlayerBottomBar extends StatefulWidget {
   final Duration position;
   final Duration duration;
   final ValueChanged<double> onSeek;
-  final Color primaryColor;
   final bool isPlaying;
   final VoidCallback onPlayPause;
   final VoidCallback onSkipBack;
   final VoidCallback onSkipForward;
-  final VoidCallback onToggleFit;
-  final VideoFitMode fitMode;
-  final VoidCallback onToggleLock;
-  final VoidCallback onPip;
   final List<({String title, Duration start})> chapters;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
@@ -423,15 +558,10 @@ class PlayerBottomBar extends StatefulWidget {
     required this.position,
     required this.duration,
     required this.onSeek,
-    required this.primaryColor,
     required this.isPlaying,
     required this.onPlayPause,
     required this.onSkipBack,
     required this.onSkipForward,
-    required this.onToggleFit,
-    required this.fitMode,
-    required this.onToggleLock,
-    required this.onPip,
     this.chapters = const [],
     this.onPrevious,
     this.onNext,
@@ -450,9 +580,12 @@ class PlayerBottomBar extends StatefulWidget {
 class _PlayerBottomBarState extends State<PlayerBottomBar> {
   bool _isSliding = false;
   double? _tempSliderValue;
+  int _seekToken = 0;
 
   String? get _currentChapter {
-    if (widget.chapters.isEmpty || widget.duration.inMilliseconds == 0) return null;
+    if (widget.chapters.isEmpty || widget.duration.inMilliseconds == 0) {
+      return null;
+    }
     String? name;
     for (final ch in widget.chapters) {
       if (widget.position >= ch.start) {
@@ -471,253 +604,222 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
     return h > 0 ? '$h:$m:$s' : '$m:$s';
   }
 
+  Future<void> _finishSeek(double v) async {
+    widget.onSeek(v);
+    // نُبقي القيمة المسحوبة قليلاً حتى يلحق المشغّل بالموضع الجديد
+    // (وإلا يقفز المؤشر للخلف لحظة ثم يعود).
+    final token = ++_seekToken;
+    setState(() => _tempSliderValue = v);
+    await Future.delayed(const Duration(milliseconds: 400));
+    if (mounted && token == _seekToken) {
+      setState(() {
+        _isSliding = false;
+        _tempSliderValue = null;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final progress = widget.duration.inMilliseconds > 0
-        ? (widget.position.inMilliseconds / widget.duration.inMilliseconds).clamp(0.0, 1.0)
+    final cs = PlayerPalette.of(context);
+    final totalMs = widget.duration.inMilliseconds;
+    final progress = totalMs > 0
+        ? (widget.position.inMilliseconds / totalMs).clamp(0.0, 1.0).toDouble()
         : 0.0;
+    final shown = _tempSliderValue ?? progress;
+    final dragPosition = Duration(milliseconds: (shown * totalMs).round());
+    final chapterRatios = totalMs > 0
+        ? widget.chapters
+            .map((c) => c.start.inMilliseconds / totalMs)
+            .where((r) => r > 0 && r < 1)
+            .toList()
+        : <double>[];
+    final chapterName = widget.showVideoTitle ? _currentChapter : null;
+    final highlightTime = _isSliding && widget.showSeekPreview;
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [Colors.black.withOpacity(0.85), Colors.transparent],
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (_currentChapter != null && widget.showVideoTitle)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  _currentChapter!,
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.75),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 560;
+            return GlassCapsule(
+              radius: 34,
+              padding: const EdgeInsets.fromLTRB(8, 8, 18, 8),
+              child: Row(
+                children: [
+                  if (wide && widget.onPrevious != null)
+                    _CapBtn(
+                        icon: Symbols.skip_previous_rounded,
+                        iconSize: 26,
+                        onTap: widget.onPrevious!),
+                  if (wide)
+                    _CapBtn(
+                        icon: Symbols.replay_10_rounded,
+                        iconSize: 26,
+                        onTap: widget.onSkipBack),
+                  _PlayButton(
+                    isPlaying: widget.isPlaying,
+                    onTap: widget.onPlayPause,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Row(children: [
-                if (widget.showElapsedTime)
-                  Text(_fmt(widget.position),
-                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      const double sliderPadding = 24.0;
-                      final double trackWidth = constraints.maxWidth - (sliderPadding * 2);
-
-                      return Stack(
-                        alignment: Alignment.center,
-                        clipBehavior: Clip.none,
-                        children: [
-                          SliderTheme(
-                            data: SliderThemeData(
-                              trackHeight: _isSliding ? 6 : 3,
-                              thumbShape: RoundSliderThumbShape(
-                                  enabledThumbRadius: _isSliding ? 10 : 6),
-                              overlayShape:
-                                  const RoundSliderOverlayShape(overlayRadius: 14),
-                              activeTrackColor: widget.primaryColor,
-                              inactiveTrackColor: Colors.white24,
-                              thumbColor: widget.primaryColor,
-                              overlayColor: widget.primaryColor.withOpacity(0.25),
-                            ),
-                            child: Slider(
-                              value: _tempSliderValue ?? progress,
-                              onChangeStart: (v) {
-                                setState(() {
-                                  _isSliding = true;
-                                  _tempSliderValue = v;
-                                });
-                              },
-                              onChanged: (v) {
-                                setState(() => _tempSliderValue = v);
-                              },
-                              onChangeEnd: (v) async {
-                                widget.onSeek(v);
-                                await Future.delayed(
-                                    const Duration(milliseconds: 400));
-                                if (mounted) {
-                                  setState(() {
-                                    _isSliding = false;
-                                    _tempSliderValue = null;
-                                  });
-                                }
-                              },
-                            ),
-                          ),
-
-                          // معاينة وقت التقديم أثناء سحب الشريط
-                          if (_isSliding &&
-                              widget.showSeekPreview &&
-                              _tempSliderValue != null &&
-                              widget.duration.inMilliseconds > 0)
-                            Positioned(
-                              left: (sliderPadding + _tempSliderValue! * trackWidth - 28)
-                                  .clamp(0.0, constraints.maxWidth - 56)
-                                  .toDouble(),
-                              bottom: 30,
-                              child: Container(
-                                width: 56,
-                                padding: const EdgeInsets.symmetric(vertical: 3),
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withOpacity(0.8),
-                                  borderRadius: BorderRadius.circular(6),
+                  if (wide)
+                    _CapBtn(
+                        icon: Symbols.forward_10_rounded,
+                        iconSize: 26,
+                        onTap: widget.onSkipForward),
+                  if (widget.onNext != null)
+                    _CapBtn(
+                        icon: Symbols.skip_next_rounded,
+                        iconSize: 26,
+                        onTap: widget.onNext!),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        WavySeekBar(
+                          value: shown,
+                          dragging: _isSliding,
+                          isPlaying: widget.isPlaying,
+                          chapterRatios: chapterRatios,
+                          activeColor: cs.primary,
+                          inactiveColor: Colors.white.withValues(alpha: 0.28),
+                          markColor: Colors.white.withValues(alpha: 0.9),
+                          onSeekStart: (v) {
+                            _seekToken++;
+                            setState(() {
+                              _isSliding = true;
+                              _tempSliderValue = v;
+                            });
+                          },
+                          onSeekUpdate: (v) =>
+                              setState(() => _tempSliderValue = v),
+                          onSeekEnd: _finishSeek,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: Row(
+                            children: [
+                              if (widget.showElapsedTime)
+                                _TimeLabel(
+                                  text: _fmt(_isSliding
+                                      ? dragPosition
+                                      : widget.position),
+                                  highlighted: highlightTime,
+                                  cs: cs,
                                 ),
-                                child: Text(
-                                  _fmt(Duration(
-                                      milliseconds: (_tempSliderValue! *
-                                              widget.duration.inMilliseconds)
-                                          .round())),
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                            ),
-
-                          if (widget.chapters.isNotEmpty && widget.duration.inMilliseconds > 0)
-                            Positioned.fill(
-                              child: Stack(
-                                alignment: Alignment.centerLeft,
-                                children: widget.chapters.map((ch) {
-                                  final ratio = ch.start.inMilliseconds /
-                                      widget.duration.inMilliseconds;
-                                  
-                                  final x = sliderPadding + (ratio * trackWidth);
-                                  final isCurrent = _currentChapter == ch.title;
-                                  final double dotSize = isCurrent ? 10 : 7;
-
-                                  return Positioned(
-                                    left: x - (dotSize / 2),
-                                    child: GestureDetector(
-                                      onTap: () => widget.onSeek(ratio),
-                                      child: Tooltip(
-                                        message: ch.title,
-                                        preferBelow: false,
-                                        child: AnimatedContainer(
-                                          duration: const Duration(milliseconds: 200),
-                                          width: dotSize,
-                                          height: dotSize,
-                                          decoration: BoxDecoration(
-                                            color: isCurrent
-                                                ? widget.primaryColor
-                                                : Colors.white.withOpacity(0.85),
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: isCurrent
-                                                  ? widget.primaryColor
-                                                      .withOpacity(0.4)
-                                                  : Colors.black38,
-                                              width: 1.5,
-                                            ),
-                                            boxShadow: isCurrent
-                                                ? [
-                                                    BoxShadow(
-                                                      color: widget.primaryColor
-                                                          .withOpacity(0.6),
-                                                      blurRadius: 6,
-                                                    )
-                                                  ]
-                                                : null,
-                                          ),
+                              Expanded(
+                                child: chapterName == null
+                                    ? const SizedBox.shrink()
+                                    : Text(
+                                        chapterName,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.7),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w500,
                                         ),
                                       ),
-                                    ),
-                                  );
-                                }).toList(),
                               ),
-                            ),
-                        ],
-                      );
-                    },
+                              if (widget.showRemainingTime)
+                                Text(
+                                  _fmt(widget.duration),
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.75),
+                                    fontSize: 12,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures()
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                
-                if (widget.showRemainingTime)
-                  Text(_fmt(widget.duration),
-                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
-              ]),
-            ),
-
-            SizedBox(
-              height: 52,
-              child: Row(children: [
-                _BottomBtn(icon: Symbols.lock_rounded, onTap: widget.onToggleLock, size: 22),
-                const Spacer(),
-                if (widget.onPrevious != null)
-                  _BottomBtn(icon: Symbols.skip_previous_rounded, onTap: widget.onPrevious!, size: 28),
-                const SizedBox(width: 12),
-                _BottomBtn(icon: Symbols.replay_10_rounded, onTap: widget.onSkipBack, size: 28),
-                const SizedBox(width: 8),
-                _PlayBtn(
-                  isPlaying: widget.isPlaying,
-                  onTap: widget.onPlayPause,
-                  color: widget.primaryColor,
-                ),
-                const SizedBox(width: 8),
-                _BottomBtn(icon: Symbols.forward_10_rounded, onTap: widget.onSkipForward, size: 28),
-                const SizedBox(width: 12),
-                if (widget.onNext != null)
-                  _BottomBtn(icon: Symbols.skip_next_rounded, onTap: widget.onNext!, size: 28),
-                const Spacer(),
-                _BottomBtn(icon: Symbols.picture_in_picture_rounded, onTap: widget.onPip, size: 22),
-                _BottomBtn(icon: modeIcon(widget.fitMode), onTap: widget.onToggleFit, size: 22),
-              ]),
-            ),
-          ]),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
   }
 }
 
-class _PlayBtn extends StatelessWidget {
-  final bool isPlaying;
-  final VoidCallback onTap;
-  final Color color;
-  
-  const _PlayBtn({
-    required this.isPlaying,
-    required this.onTap,
-    required this.color,
-  });
+class _TimeLabel extends StatelessWidget {
+  final String text;
+  final bool highlighted;
+  final ColorScheme cs;
+  const _TimeLabel(
+      {required this.text, required this.highlighted, required this.cs});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 64,
-        height: 64,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white70, width: 2),
-          color: Colors.transparent,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+      decoration: BoxDecoration(
+        color: highlighted ? cs.primary : Colors.transparent,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: highlighted
+              ? cs.onPrimary
+              : Colors.white.withValues(alpha: 0.75),
+          fontSize: 12,
+          fontWeight: highlighted ? FontWeight.w700 : FontWeight.w400,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          transitionBuilder: (child, animation) => 
-              ScaleTransition(scale: animation, child: child),
-          child: Icon(
-            isPlaying ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
-            key: ValueKey<bool>(isPlaying),
-            color: Colors.white70,
-            size: 32,
+      ),
+    );
+  }
+}
+
+/// زر التشغيل: يتحول شكله بين دائرة (متوقف) وشبه مربع (يعمل).
+class _PlayButton extends StatelessWidget {
+  final bool isPlaying;
+  final VoidCallback onTap;
+  const _PlayButton({required this.isPlaying, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = PlayerPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          color: cs.primary,
+          borderRadius: BorderRadius.circular(isPlaying ? 18 : 26),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(isPlaying ? 18 : 26),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              transitionBuilder: (child, animation) =>
+                  ScaleTransition(scale: animation, child: child),
+              child: Icon(
+                isPlaying ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
+                key: ValueKey<bool>(isPlaying),
+                color: cs.onPrimary,
+                size: 30,
+              ),
+            ),
           ),
         ),
       ),
@@ -725,22 +827,219 @@ class _PlayBtn extends StatelessWidget {
   }
 }
 
-class _BottomBtn extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-  final double size;
-  const _BottomBtn({required this.icon, required this.onTap, this.size = 24});
+// ───────────────────────── شريط التقدّم المتموّج ─────────────────────────
+
+/// شريط تقدّم متموّج (Material 3 Expressive): الجزء المشاهَد موجة تتحرك
+/// أثناء التشغيل وتستوي عند الإيقاف، والباقي خط مستقيم. المكوّن "متحكَّم
+/// به": الأب يمرّر [value] ويستقبل أحداث السحب والنقر.
+class WavySeekBar extends StatefulWidget {
+  final double value;
+  final bool dragging;
+  final bool isPlaying;
+  final List<double> chapterRatios;
+  final Color activeColor;
+  final Color inactiveColor;
+  final Color markColor;
+  final ValueChanged<double> onSeekStart;
+  final ValueChanged<double> onSeekUpdate;
+  final ValueChanged<double> onSeekEnd;
+
+  const WavySeekBar({
+    super.key,
+    required this.value,
+    required this.dragging,
+    required this.isPlaying,
+    required this.chapterRatios,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.markColor,
+    required this.onSeekStart,
+    required this.onSeekUpdate,
+    required this.onSeekEnd,
+  });
+
+  @override
+  State<WavySeekBar> createState() => _WavySeekBarState();
+}
+
+class _WavySeekBarState extends State<WavySeekBar>
+    with TickerProviderStateMixin {
+  late final AnimationController _phase;
+  late final AnimationController _amp;
+  double _dragValue = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _phase = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1600));
+    _amp = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 300),
+        value: widget.isPlaying ? 1 : 0);
+    if (widget.isPlaying) _phase.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant WavySeekBar old) {
+    super.didUpdateWidget(old);
+    if (old.isPlaying != widget.isPlaying) {
+      if (widget.isPlaying) {
+        _amp.forward();
+        _phase.repeat();
+      } else {
+        _amp.reverse();
+        _phase.stop();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _phase.dispose();
+    _amp.dispose();
+    super.dispose();
+  }
+
+  double _ratio(double dx, double width) =>
+      width <= 0 ? 0.0 : (dx / width).clamp(0.0, 1.0).toDouble();
+
+  // النقر قرب علامة فصل يقفز إليها مباشرة.
+  double _snap(double ratio, double width) {
+    for (final r in widget.chapterRatios) {
+      if ((r - ratio).abs() * width < 12) return r;
+    }
+    return ratio;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        child: Icon(icon, color: Colors.white70, size: size),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) =>
+              widget.onSeekEnd(_snap(_ratio(d.localPosition.dx, width), width)),
+          onHorizontalDragStart: (d) {
+            _dragValue = _ratio(d.localPosition.dx, width);
+            widget.onSeekStart(_dragValue);
+          },
+          onHorizontalDragUpdate: (d) {
+            _dragValue = _ratio(d.localPosition.dx, width);
+            widget.onSeekUpdate(_dragValue);
+          },
+          onHorizontalDragEnd: (_) => widget.onSeekEnd(_dragValue),
+          child: SizedBox(
+            height: 36,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _WavePainter(
+                repaint: Listenable.merge([_phase, _amp]),
+                phase: _phase,
+                amp: _amp,
+                value: widget.value,
+                dragging: widget.dragging,
+                chapterRatios: widget.chapterRatios,
+                activeColor: widget.activeColor,
+                inactiveColor: widget.inactiveColor,
+                markColor: widget.markColor,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
+}
+
+class _WavePainter extends CustomPainter {
+  final Animation<double> phase;
+  final Animation<double> amp;
+  final double value;
+  final bool dragging;
+  final List<double> chapterRatios;
+  final Color activeColor;
+  final Color inactiveColor;
+  final Color markColor;
+
+  _WavePainter({
+    required Listenable repaint,
+    required this.phase,
+    required this.amp,
+    required this.value,
+    required this.dragging,
+    required this.chapterRatios,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.markColor,
+  }) : super(repaint: repaint);
+
+  static const double _stroke = 4;
+  static const double _wavelength = 24;
+  static const double _gap = 6;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cy = size.height / 2;
+    final x = (value * size.width).clamp(0.0, size.width).toDouble();
+    final amplitude = 3.2 * amp.value * (dragging ? 0.5 : 1.0);
+
+    final inactive = Paint()
+      ..color = inactiveColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _stroke
+      ..strokeCap = StrokeCap.round;
+    final active = Paint()
+      ..color = activeColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _stroke
+      ..strokeCap = StrokeCap.round;
+
+    // الجزء المتبقي: خط مستقيم
+    final restStart = x + _gap;
+    final restEnd = size.width - _stroke / 2;
+    if (restStart < restEnd) {
+      canvas.drawLine(Offset(restStart, cy), Offset(restEnd, cy), inactive);
+    }
+
+    // الجزء المشاهَد: موجة
+    final waveEnd = x - _gap;
+    if (waveEnd > _stroke / 2) {
+      final path = Path()..moveTo(_stroke / 2, cy);
+      final shift = phase.value * 2 * math.pi;
+      for (double px = _stroke / 2; px <= waveEnd; px += 2) {
+        final y = cy + amplitude * math.sin(2 * math.pi * px / _wavelength - shift);
+        path.lineTo(px, y);
+      }
+      canvas.drawPath(path, active);
+    }
+
+    // علامات الفصول
+    final dot = Paint()..color = markColor;
+    for (final r in chapterRatios) {
+      final px = r * size.width;
+      if ((px - x).abs() < 9) continue;
+      canvas.drawCircle(Offset(px, cy), 2.4, dot);
+    }
+
+    // المقبض
+    final w = dragging ? 6.0 : 4.0;
+    final h = dragging ? 28.0 : 22.0;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(x, cy), width: w, height: h),
+        const Radius.circular(3),
+      ),
+      Paint()..color = activeColor,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _WavePainter old) =>
+      old.value != value ||
+      old.dragging != dragging ||
+      old.activeColor != activeColor ||
+      old.inactiveColor != inactiveColor ||
+      old.chapterRatios != chapterRatios;
 }
