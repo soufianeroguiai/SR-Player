@@ -42,7 +42,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Timer? _showFabTimer;
   final Set<VideoItem> _selectedVideos = {};
 
-  // الترتيب هنا يحدد الأيقونات في الشريط السفلي (0 هو الأقصى يميناً في العربية)
   List<({String label, IconData active, IconData inactive})> _tabData(
       AppLocalizations t) =>
       [
@@ -256,7 +255,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  // الشريط السفلي
+  // الشريط السفلي (مع زر التشغيل العائم)
   Widget _buildFloatingNavBar() {
     final t = AppLocalizations.of(context)!;
     final tabs = _tabData(t);
@@ -270,7 +269,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
         child: Row(
           children: [
-            // زر التشغيل العائم (الأيسر)
+            // زر التشغيل العائم (Play FAB)
             AnimatedSize(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
