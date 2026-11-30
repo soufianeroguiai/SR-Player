@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -78,6 +77,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String folderVideoCount(int count, String size) {
+    return '$count vidéo(s)  •  $size';
+  }
+
+  @override
   String folderVideosCount(int count, String size) {
     return '$count vidéo(s)  •  $size';
   }
@@ -137,6 +141,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get save => 'حفظ';
+
+  @override
+  String get clear => 'Effacer';
 
   @override
   String get comingSoon => 'Bientôt disponible';
@@ -658,6 +665,24 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get showVideoInfoOption => 'Afficher les infos vidéo';
+
+  @override
+  String get showVideoInfo => 'Afficher les infos vidéo';
+
+  @override
+  String get hideVideoInfo => 'Masquer les infos vidéo';
+
+  @override
+  String get pip => 'Picture-in-Picture';
+
+  @override
+  String get screenshot => 'Capture d\'écran';
+
+  @override
+  String get screenLockDisabled => 'Verrouillage écran : désactivé';
+
+  @override
+  String get screenLockEnabled => 'Verrouillage écran : activé';
 
   @override
   String get audioGeneralSection => 'Général';
@@ -1268,8 +1293,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioInfo => 'Infos audio';
 
   @override
-  String channelsCount(int count) {
-    return '$count قنوات';
+  String channelsCount(String channels) {
+    return '$channels قنوات';
   }
 
   @override
@@ -1325,6 +1350,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bitDepth => 'عمق البت';
+
+  @override
+  String get unknown => 'Inconnu';
 
   @override
   String get subtitleLabel => 'Sous-titres';
@@ -1421,6 +1449,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get externalSubtitleLabel => 'Sous-titre externe';
 
   @override
+  String get externalSubtitleRemoved => 'Sous-titre externe supprimé';
+
+  @override
+  String get systemDefaultFont => 'Système par défaut';
+
+  @override
   String get screenLocked => 'Écran verrouillé';
 
   @override
@@ -1454,6 +1488,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sleepTimerStopped => 'Lecture arrêtée par le minuteur';
 
   @override
+  String get sleepTimerStoppedMessage =>
+      'Lecture arrêtée par la minuterie de veille';
+
+  @override
   String get customMinute => 'Personnalisé (minute)';
 
   @override
@@ -1476,5 +1514,229 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String downloadFailed(String error) {
     return 'فشل التنزيل: $error';
+  }
+
+  @override
+  String get playlistEditor => 'Éditeur de playlist';
+
+  @override
+  String get releaseToOpen => 'Relâchez pour ouvrir';
+
+  @override
+  String get slideToUnlock => 'Glissez pour déverrouiller →';
+
+  @override
+  String get nightModeOn => 'Mode nuit activé';
+
+  @override
+  String get nightModeOff => 'Mode nuit désactivé';
+
+  @override
+  String playerError(String error) {
+    return 'Impossible de lire le fichier : $error';
+  }
+
+  @override
+  String get smartEnhanceWaitMessage =>
+      'Smart Enhance : attendez d\'abord le début de la lecture';
+
+  @override
+  String get hwDecodeFallbackMessage =>
+      'Le matériel de l\'appareil ne prend pas en charge le décodage automatique de ce format ; basculé sur le décodage logiciel.';
+
+  @override
+  String get snapshotSavedMessage => 'Capture enregistrée dans la galerie';
+
+  @override
+  String get snapshotSaveFailedMessage =>
+      'Échec de l\'enregistrement dans la galerie';
+
+  @override
+  String get addedToFavoritesMessage => 'Ajouté aux favoris';
+
+  @override
+  String get removedFromFavoritesMessage => 'Retiré des favoris';
+
+  @override
+  String get addedToPlaylist => 'Ajouté à la liste';
+
+  @override
+  String get alreadyInPlaylistToast => 'Fichier déjà dans la liste';
+
+  @override
+  String get colorAdjustment => 'Réglage des couleurs';
+
+  @override
+  String get colorAdjustmentTitle => 'Réglage des couleurs';
+
+  @override
+  String get brightness => 'Luminosité';
+
+  @override
+  String get contrast => 'Contraste';
+
+  @override
+  String get saturation => 'Saturation';
+
+  @override
+  String get hue => 'Teinte';
+
+  @override
+  String get autoOption => 'تلقائي';
+
+  @override
+  String get bassBoostLabel => 'Bass Boost';
+
+  @override
+  String get bassBoostDesc => 'Amplifie les basses fréquences';
+
+  @override
+  String get replayGainLabel => 'ReplayGain';
+
+  @override
+  String get replayGainDesc => 'تطبيع مستوى الصوت بين المقاطع';
+
+  @override
+  String get skipSilenceLabel => 'تخطي الصمت';
+
+  @override
+  String get skipSilenceDesc => 'تخطي الأجزاء الصامتة من الصوت';
+
+  @override
+  String get graphicEqualizerPanelTitle => 'المعادل الرسومي';
+
+  @override
+  String get repeatOff => 'Répétition : désactivée';
+
+  @override
+  String get cover => 'Couvrir';
+
+  @override
+  String get fill => 'Remplir';
+
+  @override
+  String get stretch => 'Étirer';
+
+  @override
+  String get contain => 'Contenir';
+
+  @override
+  String get repeatABDisabled => 'Désactivé';
+
+  @override
+  String get repeatABSetA => 'A défini';
+
+  @override
+  String get repeatABActive => 'A-B actif';
+
+  @override
+  String get aspectRatio => 'Ratio d\'affichage';
+
+  @override
+  String get repeatAB => 'Répétition A-B';
+
+  @override
+  String get setPointA => 'Définir le point de départ (A)';
+
+  @override
+  String get resetPointA => 'Redéfinir A à la position actuelle';
+
+  @override
+  String get setPointB => 'Définir le point de fin (B)';
+
+  @override
+  String get cancelRepeat => 'Annuler la répétition';
+
+  @override
+  String get bookmarks => 'Signets';
+
+  @override
+  String get addBookmark => 'Ajouter un signet à la position actuelle';
+
+  @override
+  String get noBookmarks => 'Aucun signet enregistré';
+
+  @override
+  String get playerSettings => 'Paramètres du lecteur';
+
+  @override
+  String playbackSpeedWithValue(double speed) {
+    return 'Vitesse de lecture (${speed}x)';
+  }
+
+  @override
+  String get rememberPosition => 'Mémoriser la position de lecture';
+
+  @override
+  String get statsForNerds => 'Stats pour les curieux';
+
+  @override
+  String get sortByName => 'Nom';
+
+  @override
+  String get sortBySize => 'Taille';
+
+  @override
+  String get sortByDuration => 'Durée';
+
+  @override
+  String get sortByDate => 'Date';
+
+  @override
+  String get yes => 'Oui';
+
+  @override
+  String get no => 'Non';
+
+  @override
+  String get enabled => 'Activé';
+
+  @override
+  String get disabled => 'Désactivé';
+
+  @override
+  String statsResolution(String w, String h, String name, Object height,
+      Object res, Object width) {
+    return 'Résolution : $width×$height ($res)';
+  }
+
+  @override
+  String statsCodec(String codec) {
+    return 'Codec : $codec';
+  }
+
+  @override
+  String statsFps(String fps) {
+    return 'Images par seconde : $fps fps';
+  }
+
+  @override
+  String statsHdr(String hdr, Object status) {
+    return 'HDR : $status';
+  }
+
+  @override
+  String statsHw(String hw, Object status) {
+    return 'Accélération matérielle : $status';
+  }
+
+  @override
+  String statsPosition(String pos, String dur) {
+    return 'Position : $pos / $dur';
+  }
+
+  @override
+  String statsSpeed(String speed) {
+    return 'Vitesse : ${speed}x';
+  }
+
+  @override
+  String statsAudioDelay(String delay) {
+    return 'Délai audio : ${delay}s';
+  }
+
+  @override
+  String statsSubSync(String sync) {
+    return 'Synchro sous-titres : ${sync}s';
   }
 }

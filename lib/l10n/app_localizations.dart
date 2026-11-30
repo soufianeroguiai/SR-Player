@@ -64,7 +64,7 @@ import 'app_localizations_fr.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -87,17 +87,17 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('ar'),
     Locale('en'),
-    Locale('fr'),
+    Locale('fr')
   ];
 
   /// No description provided for @appTitle.
@@ -232,6 +232,12 @@ abstract class AppLocalizations {
   /// **'{count} فيديو'**
   String videosCount(int count);
 
+  /// No description provided for @folderVideoCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} فيديو ({size})'**
+  String folderVideoCount(int count, String size);
+
   /// No description provided for @folderVideosCount.
   ///
   /// In ar, this message translates to:
@@ -345,6 +351,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'حفظ'**
   String get save;
+
+  /// No description provided for @clear.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح'**
+  String get clear;
 
   /// No description provided for @comingSoon.
   ///
@@ -1317,6 +1329,42 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إظهار معلومات الفيديو'**
   String get showVideoInfoOption;
+
+  /// No description provided for @showVideoInfo.
+  ///
+  /// In ar, this message translates to:
+  /// **'إظهار معلومات الفيديو'**
+  String get showVideoInfo;
+
+  /// No description provided for @hideVideoInfo.
+  ///
+  /// In ar, this message translates to:
+  /// **'إخفاء معلومات الفيديو'**
+  String get hideVideoInfo;
+
+  /// No description provided for @pip.
+  ///
+  /// In ar, this message translates to:
+  /// **'صورة داخل صورة'**
+  String get pip;
+
+  /// No description provided for @screenshot.
+  ///
+  /// In ar, this message translates to:
+  /// **'لقطة شاشة'**
+  String get screenshot;
+
+  /// No description provided for @screenLockDisabled.
+  ///
+  /// In ar, this message translates to:
+  /// **'قفل الشاشة معطل'**
+  String get screenLockDisabled;
+
+  /// No description provided for @screenLockEnabled.
+  ///
+  /// In ar, this message translates to:
+  /// **'قفل الشاشة مفعل'**
+  String get screenLockEnabled;
 
   /// No description provided for @audioGeneralSection.
   ///
@@ -2509,8 +2557,8 @@ abstract class AppLocalizations {
   /// No description provided for @channelsCount.
   ///
   /// In ar, this message translates to:
-  /// **'{count} قنوات'**
-  String channelsCount(int count);
+  /// **'{channels} قنوات'**
+  String channelsCount(String channels);
 
   /// No description provided for @audioTrackNumber.
   ///
@@ -2613,6 +2661,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'عمق البت'**
   String get bitDepth;
+
+  /// No description provided for @unknown.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير معروف'**
+  String get unknown;
 
   /// No description provided for @subtitleLabel.
   ///
@@ -2788,6 +2842,18 @@ abstract class AppLocalizations {
   /// **'ترجمة خارجية'**
   String get externalSubtitleLabel;
 
+  /// No description provided for @externalSubtitleRemoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت إزالة الترجمة الخارجية'**
+  String get externalSubtitleRemoved;
+
+  /// No description provided for @systemDefaultFont.
+  ///
+  /// In ar, this message translates to:
+  /// **'خط النظام الافتراضي'**
+  String get systemDefaultFont;
+
   /// No description provided for @screenLocked.
   ///
   /// In ar, this message translates to:
@@ -2854,6 +2920,12 @@ abstract class AppLocalizations {
   /// **'أوقف مؤقت النوم التشغيل'**
   String get sleepTimerStopped;
 
+  /// No description provided for @sleepTimerStoppedMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'أوقف مؤقت النوم التشغيل'**
+  String get sleepTimerStoppedMessage;
+
   /// No description provided for @customMinute.
   ///
   /// In ar, this message translates to:
@@ -2895,6 +2967,403 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'فشل التنزيل: {error}'**
   String downloadFailed(String error);
+
+  /// No description provided for @playlistEditor.
+  ///
+  /// In ar, this message translates to:
+  /// **'محرر قائمة التشغيل'**
+  String get playlistEditor;
+
+  /// No description provided for @releaseToOpen.
+  ///
+  /// In ar, this message translates to:
+  /// **'أفلت للفتح'**
+  String get releaseToOpen;
+
+  /// No description provided for @slideToUnlock.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسحب للفتح'**
+  String get slideToUnlock;
+
+  /// No description provided for @nightModeOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'الوضع الليلي مفعل'**
+  String get nightModeOn;
+
+  /// No description provided for @nightModeOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'الوضع الليلي معطل'**
+  String get nightModeOff;
+
+  /// No description provided for @playerError.
+  ///
+  /// In ar, this message translates to:
+  /// **'خطأ في المشغل: {error}'**
+  String playerError(String error);
+
+  /// No description provided for @smartEnhanceWaitMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'يرجى الانتظار للتحسين الذكي...'**
+  String get smartEnhanceWaitMessage;
+
+  /// No description provided for @hwDecodeFallbackMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'فشل فك التشفير بالعتاد. تم التحويل للبرمجي.'**
+  String get hwDecodeFallbackMessage;
+
+  /// No description provided for @snapshotSavedMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حفظ لقطة الشاشة'**
+  String get snapshotSavedMessage;
+
+  /// No description provided for @snapshotSaveFailedMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'فشل حفظ لقطة الشاشة'**
+  String get snapshotSaveFailedMessage;
+
+  /// No description provided for @addedToFavoritesMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضيف للمفضلة'**
+  String get addedToFavoritesMessage;
+
+  /// No description provided for @removedFromFavoritesMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'أزيل من المفضلة'**
+  String get removedFromFavoritesMessage;
+
+  /// No description provided for @addedToPlaylist.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضيف لقائمة التشغيل'**
+  String get addedToPlaylist;
+
+  /// No description provided for @alreadyInPlaylistToast.
+  ///
+  /// In ar, this message translates to:
+  /// **'موجود بالفعل في القائمة'**
+  String get alreadyInPlaylistToast;
+
+  /// No description provided for @colorAdjustment.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الألوان'**
+  String get colorAdjustment;
+
+  /// No description provided for @colorAdjustmentTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الألوان'**
+  String get colorAdjustmentTitle;
+
+  /// No description provided for @brightness.
+  ///
+  /// In ar, this message translates to:
+  /// **'السطوع'**
+  String get brightness;
+
+  /// No description provided for @contrast.
+  ///
+  /// In ar, this message translates to:
+  /// **'التباين'**
+  String get contrast;
+
+  /// No description provided for @saturation.
+  ///
+  /// In ar, this message translates to:
+  /// **'التشبع'**
+  String get saturation;
+
+  /// No description provided for @hue.
+  ///
+  /// In ar, this message translates to:
+  /// **'تدرج اللون'**
+  String get hue;
+
+  /// No description provided for @autoOption.
+  ///
+  /// In ar, this message translates to:
+  /// **'تلقائي'**
+  String get autoOption;
+
+  /// No description provided for @bassBoostLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعزيز الباس'**
+  String get bassBoostLabel;
+
+  /// No description provided for @bassBoostDesc.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحسين الترددات المنخفضة'**
+  String get bassBoostDesc;
+
+  /// No description provided for @replayGainLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'ReplayGain'**
+  String get replayGainLabel;
+
+  /// No description provided for @replayGainDesc.
+  ///
+  /// In ar, this message translates to:
+  /// **'تطبيع مستوى الصوت بين المقاطع'**
+  String get replayGainDesc;
+
+  /// No description provided for @skipSilenceLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تخطي الصمت'**
+  String get skipSilenceLabel;
+
+  /// No description provided for @skipSilenceDesc.
+  ///
+  /// In ar, this message translates to:
+  /// **'تخطي الأجزاء الصامتة من الصوت'**
+  String get skipSilenceDesc;
+
+  /// No description provided for @graphicEqualizerPanelTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'المعادل الرسومي'**
+  String get graphicEqualizerPanelTitle;
+
+  /// No description provided for @repeatOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف'**
+  String get repeatOff;
+
+  /// No description provided for @cover.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغطية'**
+  String get cover;
+
+  /// No description provided for @fill.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملء'**
+  String get fill;
+
+  /// No description provided for @stretch.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمديد'**
+  String get stretch;
+
+  /// No description provided for @contain.
+  ///
+  /// In ar, this message translates to:
+  /// **'احتواء'**
+  String get contain;
+
+  /// No description provided for @repeatABDisabled.
+  ///
+  /// In ar, this message translates to:
+  /// **'تكرار A-B معطل'**
+  String get repeatABDisabled;
+
+  /// No description provided for @repeatABSetA.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تعيين A، عين B'**
+  String get repeatABSetA;
+
+  /// No description provided for @repeatABActive.
+  ///
+  /// In ar, this message translates to:
+  /// **'تكرار A-B مفعل'**
+  String get repeatABActive;
+
+  /// No description provided for @aspectRatio.
+  ///
+  /// In ar, this message translates to:
+  /// **'أبعاد الشاشة'**
+  String get aspectRatio;
+
+  /// No description provided for @repeatAB.
+  ///
+  /// In ar, this message translates to:
+  /// **'تكرار A-B'**
+  String get repeatAB;
+
+  /// No description provided for @setPointA.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعيين النقطة A'**
+  String get setPointA;
+
+  /// No description provided for @resetPointA.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة ضبط النقطة A'**
+  String get resetPointA;
+
+  /// No description provided for @setPointB.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعيين النقطة B'**
+  String get setPointB;
+
+  /// No description provided for @cancelRepeat.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء التكرار'**
+  String get cancelRepeat;
+
+  /// No description provided for @bookmarks.
+  ///
+  /// In ar, this message translates to:
+  /// **'العلامات المرجعية'**
+  String get bookmarks;
+
+  /// No description provided for @addBookmark.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة علامة مرجعية'**
+  String get addBookmark;
+
+  /// No description provided for @noBookmarks.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد علامات مرجعية'**
+  String get noBookmarks;
+
+  /// No description provided for @playerSettings.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعدادات المشغل'**
+  String get playerSettings;
+
+  /// No description provided for @playbackSpeedWithValue.
+  ///
+  /// In ar, this message translates to:
+  /// **'سرعة التشغيل: {speed}x'**
+  String playbackSpeedWithValue(double speed);
+
+  /// No description provided for @rememberPosition.
+  ///
+  /// In ar, this message translates to:
+  /// **'تذكر الموضع'**
+  String get rememberPosition;
+
+  /// No description provided for @statsForNerds.
+  ///
+  /// In ar, this message translates to:
+  /// **'إحصائيات متقدمة'**
+  String get statsForNerds;
+
+  /// No description provided for @sortByName.
+  ///
+  /// In ar, this message translates to:
+  /// **'حسب الاسم'**
+  String get sortByName;
+
+  /// No description provided for @sortBySize.
+  ///
+  /// In ar, this message translates to:
+  /// **'حسب الحجم'**
+  String get sortBySize;
+
+  /// No description provided for @sortByDuration.
+  ///
+  /// In ar, this message translates to:
+  /// **'حسب المدة'**
+  String get sortByDuration;
+
+  /// No description provided for @sortByDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'حسب التاريخ'**
+  String get sortByDate;
+
+  /// No description provided for @yes.
+  ///
+  /// In ar, this message translates to:
+  /// **'نعم'**
+  String get yes;
+
+  /// No description provided for @no.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا'**
+  String get no;
+
+  /// No description provided for @enabled.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفعل'**
+  String get enabled;
+
+  /// No description provided for @disabled.
+  ///
+  /// In ar, this message translates to:
+  /// **'معطل'**
+  String get disabled;
+
+  /// No description provided for @statsResolution.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدقة: {w}x{h} ({name})'**
+  String statsResolution(
+      String w, String h, String name, Object height, Object res, Object width);
+
+  /// No description provided for @statsCodec.
+  ///
+  /// In ar, this message translates to:
+  /// **'الترميز: {codec}'**
+  String statsCodec(String codec);
+
+  /// No description provided for @statsFps.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإطارات: {fps}'**
+  String statsFps(String fps);
+
+  /// No description provided for @statsHdr.
+  ///
+  /// In ar, this message translates to:
+  /// **'HDR: {hdr}'**
+  String statsHdr(String hdr, Object status);
+
+  /// No description provided for @statsHw.
+  ///
+  /// In ar, this message translates to:
+  /// **'فك التشفير بالعتاد: {hw}'**
+  String statsHw(String hw, Object status);
+
+  /// No description provided for @statsPosition.
+  ///
+  /// In ar, this message translates to:
+  /// **'الموضع: {pos} / {dur}'**
+  String statsPosition(String pos, String dur);
+
+  /// No description provided for @statsSpeed.
+  ///
+  /// In ar, this message translates to:
+  /// **'السرعة: {speed}x'**
+  String statsSpeed(String speed);
+
+  /// No description provided for @statsAudioDelay.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأخير الصوت: {delay}ms'**
+  String statsAudioDelay(String delay);
+
+  /// No description provided for @statsSubSync.
+  ///
+  /// In ar, this message translates to:
+  /// **'مزامنة الترجمة: {sync}s'**
+  String statsSubSync(String sync);
 }
 
 class _AppLocalizationsDelegate
@@ -2926,9 +3395,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }
