@@ -23,6 +23,7 @@ class LibraryTab extends StatelessWidget {
   final VoidCallback? onRetry;
   final bool seriesView;
   final ValueChanged<bool> onSeriesViewChanged;
+  final VoidCallback? onViewAll;
 
   const LibraryTab({
     super.key,
@@ -38,6 +39,7 @@ class LibraryTab extends StatelessWidget {
     this.onRetry,
     this.seriesView = false,
     required this.onSeriesViewChanged,
+    this.onViewAll,
   });
 
   @override
@@ -114,6 +116,7 @@ class LibraryTab extends StatelessWidget {
                 video: heroVideo,
                 position: heroPosition!,
                 onOpen: onOpen,
+                onViewAll: onViewAll,
                 t: t,
               ),
             ),
@@ -605,12 +608,14 @@ class _ContinueWatchingCard extends StatelessWidget {
   final VideoItem video;
   final Duration position;
   final void Function(VideoItem) onOpen;
+  final VoidCallback? onViewAll;
   final AppLocalizations t;
 
   const _ContinueWatchingCard({
     required this.video,
     required this.position,
     required this.onOpen,
+    this.onViewAll,
     required this.t,
   });
 
@@ -632,18 +637,44 @@ class _ContinueWatchingCard extends StatelessWidget {
         ? '${_fmt(position)} / ${_fmt(total)}'
         : t.resumeFrom(_fmt(position));
 
+    String viewAllText = 'عرض الكل';
+    try {
+      viewAllText = (t as dynamic).viewAll as String;
+    } catch (_) {}
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-          child: Text(
-            t.continueWatching,
-            style: TextStyle(
-              color: cs.onSurface,
-              fontSize: 16,
-              fontWeight: FontWeight.w500,
-            ),
+          child: Row(
+            children: [
+              Text(
+                t.continueWatching,
+                style: TextStyle(
+                  color: cs.onSurface,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const Spacer(),
+              if (onViewAll != null)
+                TextButton(
+                  onPressed: onViewAll,
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    viewAllText,
+                    style: TextStyle(
+                        color: cs.primary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600),
+                  ),
+                ),
+            ],
           ),
         ),
         Material(
