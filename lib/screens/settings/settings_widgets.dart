@@ -17,7 +17,7 @@ Widget settingsHeader(BuildContext ctx, String title, IconData icon) {
 Widget settingsCard(BuildContext ctx, List<Widget> children) {
   final cs = Theme.of(ctx).colorScheme;
   return Container(
-    decoration: BoxDecoration(color: cs.surfaceContainerLow, borderRadius: BorderRadius.circular(16)),
+    decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(24)),
     clipBehavior: Clip.antiAlias,
     child: Column(children: children),
   );

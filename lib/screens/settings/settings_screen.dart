@@ -42,22 +42,448 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return '${mb.toStringAsFixed(1)} MB';
   }
 
+  // ───────────── واجهة Material 3 Expressive: صفحة رئيسية + صفحات مجموعات ─────────────
+
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+  int _group = -1;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  static final List<({int group, int id, String Function(AppLocalizations) title})> _searchIndex = [
+    (group: 1, id: 100, title: (t) => t.playbackSection),
+    (group: 1, id: 101, title: (t) => t.speedSection),
+    (group: 1, id: 102, title: (t) => t.videoDisplaySection),
+    (group: 1, id: 103, title: (t) => t.gesturesSection),
+    (group: 1, id: 104, title: (t) => t.seekSection),
+    (group: 1, id: 105, title: (t) => t.uiSection),
+    (group: 1, id: 106, title: (t) => t.playlistSection),
+    (group: 1, id: 107, title: (t) => t.energySection),
+    (group: 1, id: 108, title: (t) => t.controlSection),
+    (group: 1, id: 109, title: (t) => t.advancedSection),
+    (group: 2, id: 4, title: (t) => t.audioGeneralSection),
+    (group: 2, id: 5, title: (t) => t.audioOutputSection),
+    (group: 2, id: 6, title: (t) => t.audioTracksSection),
+    (group: 2, id: 7, title: (t) => t.equalizerSection),
+    (group: 2, id: 8, title: (t) => t.audioSyncSection),
+    (group: 2, id: 9, title: (t) => t.audioProcessingSection),
+    (group: 3, id: 0, title: (t) => t.subAppearanceSection),
+    (group: 3, id: 1, title: (t) => t.subPositionSection),
+    (group: 3, id: 2, title: (t) => t.subBehaviorSection),
+    (group: 3, id: 3, title: (t) => t.subCompatibilitySection),
+  ];
+
+  // ألوان أيقونات المجموعات (نفس ألوان التصوّر).
+  ({Color bg, Color fg}) _groupColors(ColorScheme cs, int i) {
+    switch (i % 4) {
+      case 0:
+        return (bg: cs.primaryContainer, fg: cs.onPrimaryContainer);
+      case 1:
+        return (bg: cs.tertiaryContainer, fg: cs.onTertiaryContainer);
+      case 2:
+        return (bg: const Color(0xFF324F34), fg: const Color(0xFFCEEBCB));
+      default:
+        return (bg: cs.secondaryContainer, fg: cs.onSecondaryContainer);
+    }
+  }
+
+  static const List<IconData> _groupIcons = [
+    Symbols.settings_rounded,
+    Symbols.play_circle_rounded,
+    Symbols.graphic_eq_rounded,
+    Symbols.subtitles_rounded,
+    Symbols.video_library_rounded,
+    Symbols.storage_rounded,
+    Symbols.backup_rounded,
+  ];
+
+  String _groupTitle(int g, AppLocalizations t) {
+    switch (g) {
+      case 0:
+        return t.generalSection;
+      case 1:
+        return t.playerSection;
+      case 2:
+        return t.audioSection;
+      case 3:
+        return t.subtitlesSection;
+      case 4:
+        return t.librarySection;
+      case 5:
+        return t.storageSection;
+      default:
+        return t.backupSection;
+    }
+  }
+
+  String? _groupSubtitle(int g, SettingsProvider s, AppLocalizations t) {
+    switch (g) {
+      case 0:
+        return '${themeName(s.themeMode, t)} · ${languageDisplayName(s.appLanguageCode, t)}';
+      case 1:
+        return '${s.defaultSpeed}x · ${loopModeName(s.loopMode, t)}';
+      case 2:
+        return '${s.defaultAudioBoost}%';
+      case 3:
+        return s.subtitleSettings.autoLanguage.toUpperCase();
+      case 5:
+        return _cacheSizeBytes == null ? null : _formatBytes(_cacheSizeBytes!);
+      default:
+        return null;
+    }
+  }
+
+  List<Widget> _groupChildren(int g, BuildContext context, SettingsProvider s,
+      ColorScheme cs, AppLocalizations t) {
+    switch (g) {
+      case 0:
+        return _groupBody0(context, s, cs, t);
+      case 1:
+        return _groupBody1(context, s, cs, t);
+      case 2:
+        return _groupBody2(context, s, cs, t);
+      case 3:
+        return _groupBody3(context, s, cs, t);
+      case 4:
+        return _groupBody4(context, s, cs, t);
+      case 5:
+        return _groupBody5(context, s, cs, t);
+      default:
+        return _groupBody6(context, s, cs, t);
+    }
+  }
+
+  Widget _roundBtn(ColorScheme cs, IconData icon, VoidCallback onTap) {
+    return Material(
+      color: cs.secondaryContainer,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Icon(icon, size: 22, color: cs.onSecondaryContainer),
+        ),
+      ),
+    );
+  }
+
+  Widget _quickTile(ColorScheme cs, IconData icon, String label, bool on,
+      VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          height: 88,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: on ? cs.primary : cs.surfaceContainerHigh,
+            // الشكل يتغير عند التفعيل (Expressive)
+            borderRadius: BorderRadius.circular(on ? 28 : 18),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Icon(icon,
+                  size: 22, color: on ? cs.onPrimary : cs.onSurfaceVariant),
+              Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: on ? cs.onPrimary : cs.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _groupRow(ColorScheme cs, int i, int count, String title,
+      String? subtitle, VoidCallback onTap, {IconData? iconOverride}) {
+    final colors = _groupColors(cs, i);
+    final first = i == 0;
+    final last = i == count - 1;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : 2),
+      child: Material(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(first ? 24 : 6),
+          bottom: Radius.circular(last ? 24 : 6),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: colors.bg,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(iconOverride ?? _groupIcons[i],
+                        size: 21, color: colors.fg),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(title,
+                            style: TextStyle(
+                                color: cs.onSurface,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500)),
+                        if (subtitle != null && subtitle.isNotEmpty)
+                          Text(subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: cs.onSurfaceVariant, fontSize: 11.5)),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    rtl
+                        ? Symbols.chevron_left_rounded
+                        : Symbols.chevron_right_rounded,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMainPage(BuildContext context, SettingsProvider s,
+      ColorScheme cs, AppLocalizations t) {
+    final q = _query.trim().toLowerCase();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final searchField = Material(
+      color: cs.surfaceContainerHigh,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: 52,
+        child: TextField(
+          controller: _searchCtrl,
+          onChanged: (v) => setState(() => _query = v),
+          style: TextStyle(color: cs.onSurface, fontSize: 14),
+          decoration: InputDecoration(
+            hintText: t.searchSettingsHint,
+            hintStyle: TextStyle(color: cs.onSurfaceVariant, fontSize: 14),
+            prefixIcon: Icon(Symbols.search_rounded, color: cs.onSurfaceVariant),
+            suffixIcon: q.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Symbols.close_rounded),
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      setState(() => _query = '');
+                    },
+                  ),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            contentPadding: const EdgeInsets.symmetric(vertical: 15),
+          ),
+        ),
+      ),
+    );
+
+    final List<Widget> content;
+    if (q.isNotEmpty) {
+      final results = <({int group, int id, String title})>[];
+      for (var g = 0; g < _groupIcons.length; g++) {
+        final title = _groupTitle(g, t);
+        if (title.toLowerCase().contains(q)) {
+          results.add((group: g, id: -1, title: title));
+        }
+      }
+      for (final e in _searchIndex) {
+        final title = e.title(t);
+        if (title.toLowerCase().contains(q)) {
+          results.add((group: e.group, id: e.id, title: title));
+        }
+      }
+      if (results.isEmpty) {
+        content = [
+          Padding(
+            padding: const EdgeInsets.only(top: 48),
+            child: Center(
+              child: Text(t.noSettingsFound,
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 14)),
+            ),
+          ),
+        ];
+      } else {
+        content = [
+          for (var i = 0; i < results.length; i++)
+            _groupRow(
+              cs,
+              results[i].group,
+              results.length,
+              results[i].title,
+              results[i].id == -1 ? null : _groupTitle(results[i].group, t),
+              () => setState(() {
+                _group = results[i].group;
+                _openSection = results[i].id;
+                _query = '';
+                _searchCtrl.clear();
+              }),
+            ),
+        ];
+      }
+    } else {
+      content = [
+        Row(
+          children: [
+            _quickTile(cs, Symbols.dark_mode_rounded, t.themeDark, isDark,
+                () => s.setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark)),
+            const SizedBox(width: 8),
+            _quickTile(cs, Symbols.play_arrow_rounded, t.autoPlayOption,
+                s.autoPlay, () => s.setAutoPlay(!s.autoPlay)),
+            const SizedBox(width: 8),
+            _quickTile(
+                cs,
+                Symbols.picture_in_picture_rounded,
+                t.autoPipOption,
+                s.autoPipOnBackground,
+                () => s.setAutoPipOnBackground(!s.autoPipOnBackground)),
+          ],
+        ),
+        const SizedBox(height: 14),
+        for (var g = 0; g < _groupIcons.length; g++)
+          _groupRow(cs, g, _groupIcons.length, _groupTitle(g, t),
+              _groupSubtitle(g, s, t), () => setState(() => _group = g)),
+        const SizedBox(height: 24),
+        Center(
+          child: TextButton.icon(
+            onPressed: () => _confirmReset(context, s),
+            icon: Icon(Symbols.restart_alt_rounded, color: cs.error),
+            label: Text(t.resetAllButton, style: TextStyle(color: cs.error)),
+          ),
+        ),
+        const SizedBox(height: 32),
+      ];
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      children: [searchField, const SizedBox(height: 12), ...content],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<SettingsProvider>();
-    final sub = s.subtitleSettings;
     final cs = Theme.of(context).colorScheme;
     final t = AppLocalizations.of(context)!;
+    final inGroup = _group >= 0;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(t.settingsTitle),
-        leading: IconButton(
-            icon: const Icon(Symbols.arrow_back_rounded),
-            onPressed: () => Navigator.pop(context)),
+    void back() {
+      if (inGroup) {
+        setState(() {
+          _group = -1;
+          _openSection = -1;
+        });
+      } else {
+        Navigator.pop(context);
+      }
+    }
+
+    return PopScope(
+      canPop: !inGroup,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && inGroup) back();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Row(
+                  children: [
+                    _roundBtn(cs, Symbols.arrow_back_rounded, back),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        inGroup ? _groupTitle(_group, t) : t.settingsTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: cs.onSurface,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w500,
+                          height: 1.1,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeIn,
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                              begin: const Offset(0.05, 0), end: Offset.zero)
+                          .animate(anim),
+                      child: child,
+                    ),
+                  ),
+                  child: KeyedSubtree(
+                    key: ValueKey(_group),
+                    child: inGroup
+                        ? ListView(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                            children: _groupChildren(_group, context, s, cs, t),
+                          )
+                        : _buildMainPage(context, s, cs, t),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        _sectionHeader(context, t.generalSection, Symbols.settings_rounded),
+    );
+  }
+
+  List<Widget> _groupBody0(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+    final sub = s.subtitleSettings;
+    return [
         _card(context, [
           _choiceTile(context, Symbols.dark_mode_rounded, t.appearanceOption,
               themeName(s.themeMode, t), () => showThemePicker(context, s)),
@@ -93,8 +519,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: () => showThemeColorPicker(context, s),
           ),
         ]),
-        const SizedBox(height: 16),
-        _sectionHeader(context, t.playerSection, Symbols.play_circle_rounded),
+    ];
+  }
+
+  List<Widget> _groupBody1(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+    final sub = s.subtitleSettings;
+    return [
         _card(context, [
           _sectionFoldHeader(
               context,
@@ -493,8 +923,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : const SizedBox(width: double.infinity, height: 0),
           ),
         ]),
-        const SizedBox(height: 16),
-        _sectionHeader(context, t.audioSection, Symbols.graphic_eq_rounded),
+    ];
+  }
+
+  List<Widget> _groupBody2(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+    final sub = s.subtitleSettings;
+    return [
         _card(context, [
           _sectionFoldHeader(
               context,
@@ -670,8 +1104,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : const SizedBox(width: double.infinity, height: 0),
           ),
         ]),
-        const SizedBox(height: 16),
-        _sectionHeader(context, t.subtitlesSection, Symbols.subtitles_rounded),
+    ];
+  }
+
+  List<Widget> _groupBody3(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+    final sub = s.subtitleSettings;
+    return [
         _card(context, [
           _sectionFoldHeader(
               context,
@@ -942,8 +1380,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : const SizedBox(width: double.infinity, height: 0),
           ),
         ]),
-        const SizedBox(height: 16),
-        _sectionHeader(context, t.librarySection, Symbols.video_library_rounded),
+    ];
+  }
+
+  List<Widget> _groupBody4(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+    final sub = s.subtitleSettings;
+    return [
         _card(context, [
           _choiceTile(context, Symbols.sort_rounded, t.sortByOption,
               sortName(s.sortBy, t), () => showSortPicker(context, s)),
@@ -973,8 +1415,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   MaterialPageRoute(
                       builder: (_) => const HiddenFilesScreen()))),
         ]),
-        const SizedBox(height: 16),
-        _sectionHeader(context, t.storageSection, Symbols.storage_rounded),
+    ];
+  }
+
+  List<Widget> _groupBody5(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+    final sub = s.subtitleSettings;
+    return [
         _card(context, [
           ListTile(
             leading: Container(
@@ -996,8 +1442,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ]),
-        const SizedBox(height: 16),
-        _sectionHeader(context, t.backupSection, Symbols.backup_rounded),
+    ];
+  }
+
+  List<Widget> _groupBody6(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+    final sub = s.subtitleSettings;
+    return [
         _card(context, [
           _choiceTile(context, Symbols.upload_rounded, t.exportSettingsOption,
               '', _exportSettings),
@@ -1005,17 +1455,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _choiceTile(context, Symbols.download_rounded, t.importSettingsOption,
               '', _importSettings),
         ]),
-        const SizedBox(height: 24),
-        Center(
-          child: TextButton.icon(
-            onPressed: () => _confirmReset(context, s),
-            icon: Icon(Symbols.restart_alt_rounded, color: cs.error),
-            label: Text(t.resetAllButton, style: TextStyle(color: cs.error)),
-          ),
-        ),
-        const SizedBox(height: 32),
-      ]),
-    );
+    ];
   }
 
   void _confirmReset(BuildContext context, SettingsProvider s) {
@@ -1808,7 +2248,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         height: 40,
         decoration: BoxDecoration(
           color: isOpen ? cs.primaryContainer : cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Icon(icon,
             color: isOpen ? cs.onPrimaryContainer : cs.onSurfaceVariant,
@@ -1823,14 +2263,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// مجموعة صفوف بنمط Expressive: كل صف حاوية مستقلة بينها فواصل 2px،
+  /// الأول والأخير بحواف كبيرة والأوسط بحواف صغيرة (كالقائمة الرئيسية).
   Widget _card(BuildContext context, List<Widget> children) {
     final cs = Theme.of(context).colorScheme;
-    return Container(
-      decoration: BoxDecoration(
-          color: cs.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16)),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: children),
+    final items = children.where((w) => w is! Divider).toList();
+    return Column(
+      children: [
+        for (var i = 0; i < items.length; i++)
+          Padding(
+            padding: EdgeInsets.only(bottom: i == items.length - 1 ? 0 : 2),
+            child: Material(
+              color: cs.surfaceContainerHigh,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(i == 0 ? 24 : 6),
+                bottom: Radius.circular(i == items.length - 1 ? 24 : 6),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: items[i],
+            ),
+          ),
+      ],
     );
   }
 
@@ -1845,7 +2298,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           height: 40,
           decoration: BoxDecoration(
               color: value ? cs.primaryContainer : cs.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12)),
+              borderRadius: BorderRadius.circular(14)),
           child: Icon(icon,
               color: value ? cs.onPrimaryContainer : cs.onSurfaceVariant,
               size: 22)),
@@ -1865,12 +2318,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           height: 40,
           decoration: BoxDecoration(
               color: cs.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12)),
+              borderRadius: BorderRadius.circular(14)),
           child: Icon(icon, color: cs.onSurfaceVariant, size: 22)),
       title: Text(title),
       subtitle: Text(subtitle),
-      trailing: Icon(Symbols.chevron_right_rounded,
-          color: cs.onSurfaceVariant, size: 20),
+      trailing: Icon(
+          Directionality.of(ctx) == TextDirection.rtl
+              ? Symbols.chevron_left_rounded
+              : Symbols.chevron_right_rounded,
+          color: cs.onSurfaceVariant,
+          size: 22),
       onTap: onTap,
     );
   }
@@ -1895,23 +2352,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
       double max, String display, ValueChanged<double> onChanged) {
     final cs = Theme.of(ctx).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text(label,
               style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
-          Text(display,
-              style: TextStyle(
-                  color: cs.primary,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(
+              color: cs.primaryContainer.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Text(display,
+                style: TextStyle(
+                    color: cs.primary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5)),
+          ),
         ]),
-        Slider(
-            value: value,
-            min: min,
-            max: max,
-            onChanged: onChanged,
-            activeColor: cs.primary),
+        SliderTheme(
+          data: SliderTheme.of(ctx).copyWith(
+            trackHeight: 6,
+            thumbShape: const RoundSliderThumbShape(
+                enabledThumbRadius: 9, elevation: 0, pressedElevation: 0),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
+            activeTrackColor: cs.primary,
+            inactiveTrackColor: cs.onSurface.withValues(alpha: 0.14),
+            thumbColor: cs.primary,
+          ),
+          child: Slider(
+              value: value, min: min, max: max, onChanged: onChanged),
+        ),
       ]),
     );
   }
@@ -2168,54 +2639,4 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final bands = List<double>.from(s.equalizerBands);
     showModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            return SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
-                      child: Text(t.equalizerDialogTitle,
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSurface,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 16)),
-                    ),
-                    const Divider(height: 1),
-                    for (int i = 0; i < bands.length; i++)
-                      _sliderRow(ctx, '${bandFrequencies[i]} Hz', bands[i], -20,
-                          20, '${bands[i].toStringAsFixed(1)} dB', (v) {
-                        bands[i] = v;
-                        setDialogState(() {});
-                      }),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            child: Text(t.cancelButton)),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                            onPressed: () {
-                              s.setEqualizerBands(bands);
-                              Navigator.pop(ctx);
-                            },
-                            child: Text(t.applyButton)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
+      isScroll

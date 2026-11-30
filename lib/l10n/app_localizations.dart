@@ -1702,6 +1702,18 @@ abstract class AppLocalizations {
   /// **'SR Player'**
   String get appTitle;
 
+  /// No description provided for @searchSettingsHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث في الإعدادات'**
+  String get searchSettingsHint;
+
+  /// No description provided for @noSettingsFound.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد نتائج'**
+  String get noSettingsFound;
+
   /// No description provided for @continueWatching.
   ///
   /// In ar, this message translates to:

@@ -267,6 +267,8 @@
   "equalizerDialogTitle": "Égaliseur graphique",
   "applyButton": "Appliquer",
   "appTitle": "SR Player",
+  "searchSettingsHint": "Rechercher dans les réglages",
+  "noSettingsFound": "Aucun résultat",
   "continueWatching": "Reprendre la lecture",
   "searchVideosHint": "Rechercher des vidéos",
   "libraryTab": "Bibliothèque",

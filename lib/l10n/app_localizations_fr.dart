@@ -836,6 +836,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get appTitle => 'SR Player';
 
   @override
+  String get searchSettingsHint => 'Rechercher dans les réglages';
+
+  @override
+  String get noSettingsFound => 'Aucun résultat';
+
+  @override
   String get continueWatching => 'Reprendre la lecture';
 
   @override

@@ -268,6 +268,8 @@
   "equalizerDialogTitle": "المعادل الرسومي",
   "applyButton": "تطبيق",
   "appTitle": "SR Player",
+  "searchSettingsHint": "ابحث في الإعدادات",
+  "noSettingsFound": "لا توجد نتائج",
   "continueWatching": "متابعة المشاهدة",
   "searchVideosHint": "ابحث في الفيديوهات",
   "libraryTab": "مكتبة",
