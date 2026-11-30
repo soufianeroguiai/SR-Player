@@ -567,5 +567,10 @@
   "bitDepth": "Bit Depth",
   "restorePreviousVolume": "Restore previous volume",
   "graphicEqualizerPanelTitle": "Graphic Equalizer (10 bands)",
-  "channelsCount": "{count} channels"
+  "channelsCount": "{count} channels",
+  "homeTab": "Home",
+  "allTab": "All",
+  "foldersLabel": "Folders",
+  "playlistTab": "Playlist",
+  "viewAll": "View All",
 }

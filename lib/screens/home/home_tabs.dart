@@ -397,8 +397,7 @@ class RecentTab extends StatelessWidget {
               icon: Icon(Symbols.delete_sweep_rounded,
                   size: 16, color: cs.error),
               label: Text(t.clear,
-                  style:
-                      const TextStyle(color: Colors.red, fontSize: 12)),
+                  style: const TextStyle(color: Colors.red, fontSize: 12)),
               style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 10))),
         ]),
@@ -539,8 +538,7 @@ class FoldersTab extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   fontSize: 15)),
           subtitle: Text(t.folderVideoCount(videos.length, size),
-              style:
-                  TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
           trailing: onMore != null
               ? IconButton(
                   icon: Icon(Symbols.more_vert_rounded,
@@ -637,11 +635,6 @@ class _ContinueWatchingCard extends StatelessWidget {
         ? '${_fmt(position)} / ${_fmt(total)}'
         : t.resumeFrom(_fmt(position));
 
-    String viewAllText = 'عرض الكل';
-    try {
-      viewAllText = (t as dynamic).viewAll as String;
-    } catch (_) {}
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -667,7 +660,7 @@ class _ContinueWatchingCard extends StatelessWidget {
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   child: Text(
-                    viewAllText,
+                    t.viewAll,
                     style: TextStyle(
                         color: cs.primary,
                         fontSize: 13,
@@ -741,8 +734,8 @@ class _ContinueWatchingCard extends StatelessWidget {
                     WavyProgress(
                       progress: progress,
                       color: cs.tertiary,
-                      trackColor: cs.onTertiaryContainer
-                          .withValues(alpha: 0.25),
+                      trackColor:
+                          cs.onTertiaryContainer.withValues(alpha: 0.25),
                     ),
                   ],
                 ],

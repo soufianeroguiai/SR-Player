@@ -566,5 +566,10 @@
   "bitDepth": "عمق البت",
   "restorePreviousVolume": "استعادة مستوى الصوت السابق",
   "graphicEqualizerPanelTitle": "المعادل الرسومي (10 نطاقات)",
-  "channelsCount": "{count} قنوات"
+  "channelsCount": "{count} قنوات",
+  "homeTab": "الرئيسية",
+  "allTab": "الكل",
+  "foldersLabel": "المجلدات",
+  "playlistTab": "بلاي ليست",
+  "viewAll": "عرض الكل"
 }

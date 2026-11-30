@@ -7,7 +7,6 @@ import 'package:provider/provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:file_picker/file_picker.dart';
 import '../../models/video_item.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -30,8 +29,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
-    with TickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   int _currentIndex = 0;
   String? _browsingFolder;
   bool _seriesView = false;
@@ -44,37 +42,31 @@ class _HomeScreenState extends State<HomeScreen>
   Timer? _showFabTimer;
   final Set<VideoItem> _selectedVideos = {};
 
+  // الترتيب هنا يحدد الأيقونات في الشريط السفلي (0 هو الأقصى يميناً في العربية)
   List<({String label, IconData active, IconData inactive})> _tabData(
-      AppLocalizations t) => [
-    (
-      label: _homeLabel(t),
-      active: Icons.home_rounded,
-      inactive: Icons.home_outlined
-    ),
-    (
-      label: t.myFilesTab,
-      active: Icons.folder_rounded,
-      inactive: Icons.folder_outlined
-    ),
-    (
-      label: t.recentTab,
-      active: Icons.history_rounded,
-      inactive: Icons.history_rounded
-    ),
-    (
-      label: t.settingsTitle,
-      active: Icons.settings_rounded,
-      inactive: Icons.settings_outlined
-    ),
-  ];
-
-  String _homeLabel(AppLocalizations t) {
-    try {
-      return (t as dynamic).homeTab as String;
-    } catch (_) {
-      return 'الرئيسية';
-    }
-  }
+      AppLocalizations t) =>
+      [
+        (
+          label: t.homeTab,
+          active: Icons.home_rounded,
+          inactive: Icons.home_outlined
+        ),
+        (
+          label: t.myFilesTab,
+          active: Icons.folder_rounded,
+          inactive: Icons.folder_outlined
+        ),
+        (
+          label: t.recentTab,
+          active: Icons.history_rounded,
+          inactive: Icons.history_rounded
+        ),
+        (
+          label: t.settingsTitle,
+          active: Icons.settings_rounded,
+          inactive: Icons.settings_outlined
+        ),
+      ];
 
   @override
   void initState() {
@@ -119,12 +111,14 @@ class _HomeScreenState extends State<HomeScreen>
         VideoItem.fromPath(path: path, size: stat.size, modified: stat.modified));
   }
 
-  Future<void> _pickVideoFile() async {
-    final result = await FilePicker.pickFiles(type: FileType.video);
-    if (result.isEmpty) return;
-    final path = result.first.path;
-    if (path != null) {
-      await _openByPath(path);
+  void _playLastVideo() {
+    final t = AppLocalizations.of(context)!;
+    final lib = context.read<LibraryProvider>();
+    if (lib.recentPaths.isNotEmpty) {
+      _openByPath(lib.recentPaths.first);
+    } else {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.noPreviousVideo)));
     }
   }
 
@@ -204,8 +198,10 @@ class _HomeScreenState extends State<HomeScreen>
           IconButton(
             icon: Icon(Icons.info_rounded, color: cs.onPrimaryContainer),
             onPressed: () {
-              Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => InfoScreen(video: firstVideo)));
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => InfoScreen(video: firstVideo)));
               setState(() => _selectedVideos.clear());
             },
           ),
@@ -218,13 +214,14 @@ class _HomeScreenState extends State<HomeScreen>
               for (final v in _selectedVideos) {
                 context.read<LibraryProvider>().hideVideo(v.path);
               }
-              ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(t.hideFilesToast(_selectedVideos.length))));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(t.hideFilesToast(_selectedVideos.length))));
             }
             setState(() => _selectedVideos.clear());
           },
           itemBuilder: (context) => [
-            if (isSingle) PopupMenuItem(value: 'rename', child: Text(t.renameFile)),
+            if (isSingle)
+              PopupMenuItem(value: 'rename', child: Text(t.renameFile)),
             PopupMenuItem(value: 'hide', child: Text(t.hide)),
           ],
         ),
@@ -240,7 +237,8 @@ class _HomeScreenState extends State<HomeScreen>
         title: Text(t.deleteFilesTitle),
         content: Text(t.deleteFilesConfirm(videos.length)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
@@ -258,6 +256,7 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  // الشريط السفلي
   Widget _buildFloatingNavBar() {
     final t = AppLocalizations.of(context)!;
     final tabs = _tabData(t);
@@ -271,6 +270,7 @@ class _HomeScreenState extends State<HomeScreen>
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
         child: Row(
           children: [
+            // زر التشغيل العائم (الأيسر)
             AnimatedSize(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
@@ -282,11 +282,11 @@ class _HomeScreenState extends State<HomeScreen>
                         borderRadius: BorderRadius.circular(20),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
-                          onTap: _pickVideoFile,
+                          onTap: _playLastVideo,
                           child: SizedBox(
                             width: 60,
                             height: 60,
-                            child: Icon(Icons.add_rounded,
+                            child: Icon(Icons.play_arrow_rounded,
                                 size: 30, color: cs.onTertiary),
                           ),
                         ),
@@ -294,6 +294,7 @@ class _HomeScreenState extends State<HomeScreen>
                     )
                   : const SizedBox.shrink(),
             ),
+            // شريط التبويبات
             Expanded(
               child: Container(
                 height: 64,
@@ -306,7 +307,8 @@ class _HomeScreenState extends State<HomeScreen>
                   builder: (context, constraints) {
                     final total = constraints.maxWidth;
                     final selectedWidth = math.max(total * 0.36, 96.0);
-                    final otherWidth = (total - selectedWidth) / (tabs.length - 1);
+                    final otherWidth =
+                        (total - selectedWidth) / (tabs.length - 1);
                     double widthOf(int i) =>
                         i == _currentIndex ? selectedWidth : otherWidth;
 
@@ -355,7 +357,8 @@ class _HomeScreenState extends State<HomeScreen>
                               width: widthOf(index),
                               height: 48,
                               decoration: BoxDecoration(
-                                color: active ? cs.primary : Colors.transparent,
+                                color:
+                                    active ? cs.primary : Colors.transparent,
                                 borderRadius: BorderRadius.circular(24),
                               ),
                               alignment: Alignment.center,
@@ -379,7 +382,8 @@ class _HomeScreenState extends State<HomeScreen>
                                         ],
                                       )
                                     : Icon(tab.inactive,
-                                        size: 23, color: cs.onSurfaceVariant),
+                                        size: 23,
+                                        color: cs.onSurfaceVariant),
                               ),
                             ),
                           );
@@ -412,7 +416,8 @@ class _HomeScreenState extends State<HomeScreen>
             height: 48,
             child: Icon(icon,
                 size: 22,
-                color: active ? cs.onPrimaryContainer : cs.onSecondaryContainer),
+                color:
+                    active ? cs.onPrimaryContainer : cs.onSecondaryContainer),
           ),
         ),
       ),
@@ -450,7 +455,6 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _buildExpressiveHeader(
       ColorScheme cs, AppLocalizations t, LibraryProvider lib) {
-    final title = _homeLabel(t);
     final showChips = _currentIndex == 0 && _browsingFolder == null;
 
     return SafeArea(
@@ -463,7 +467,7 @@ class _HomeScreenState extends State<HomeScreen>
               children: [
                 Expanded(
                   child: Text(
-                    title,
+                    t.homeTab,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -524,7 +528,7 @@ class _HomeScreenState extends State<HomeScreen>
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      _filterChip(cs, _chipLabel(LibraryChip.all, t),
+                      _filterChip(cs, t.allTab,
                           _currentChip == LibraryChip.all, () {
                         setState(() {
                           _currentChip = LibraryChip.all;
@@ -532,7 +536,7 @@ class _HomeScreenState extends State<HomeScreen>
                         });
                       }),
                       const SizedBox(width: 8),
-                      _filterChip(cs, _chipLabel(LibraryChip.recent, t),
+                      _filterChip(cs, t.recentTab,
                           _currentChip == LibraryChip.recent, () {
                         setState(() {
                           _currentChip = LibraryChip.recent;
@@ -540,7 +544,7 @@ class _HomeScreenState extends State<HomeScreen>
                         });
                       }),
                       const SizedBox(width: 8),
-                      _filterChip(cs, _chipLabel(LibraryChip.favorites, t),
+                      _filterChip(cs, t.favoritesLabel,
                           _currentChip == LibraryChip.favorites, () {
                         setState(() {
                           _currentChip = LibraryChip.favorites;
@@ -548,7 +552,7 @@ class _HomeScreenState extends State<HomeScreen>
                         });
                       }),
                       const SizedBox(width: 8),
-                      _filterChip(cs, _chipLabel(LibraryChip.folders, t),
+                      _filterChip(cs, t.foldersLabel,
                           _currentChip == LibraryChip.folders, () {
                         setState(() {
                           _currentChip = LibraryChip.folders;
@@ -556,7 +560,7 @@ class _HomeScreenState extends State<HomeScreen>
                         });
                       }),
                       const SizedBox(width: 8),
-                      _filterChip(cs, _chipLabel(LibraryChip.playlist, t),
+                      _filterChip(cs, t.playlistTab,
                           _currentChip == LibraryChip.playlist, () {
                         setState(() {
                           _currentChip = LibraryChip.playlist;
@@ -564,7 +568,7 @@ class _HomeScreenState extends State<HomeScreen>
                         });
                       }),
                       const SizedBox(width: 8),
-                      _filterChip(cs, _chipLabel(LibraryChip.myFiles, t),
+                      _filterChip(cs, t.myFilesTab,
                           _currentChip == LibraryChip.myFiles, () {
                         setState(() {
                           _currentChip = LibraryChip.myFiles;
@@ -580,34 +584,6 @@ class _HomeScreenState extends State<HomeScreen>
         ),
       ),
     );
-  }
-
-  String _chipLabel(LibraryChip chip, AppLocalizations t) {
-    try {
-      switch (chip) {
-        case LibraryChip.all:
-          return (t as dynamic).allTab as String;
-        case LibraryChip.recent:
-          return (t as dynamic).recentTab as String;
-        case LibraryChip.favorites:
-          return (t as dynamic).favoritesLabel as String;
-        case LibraryChip.folders:
-          return (t as dynamic).foldersLabel as String;
-        case LibraryChip.playlist:
-          return (t as dynamic).playlistTab as String;
-        case LibraryChip.myFiles:
-          return (t as dynamic).myFilesTab as String;
-      }
-    } catch (_) {
-      switch (chip) {
-        case LibraryChip.all: return 'الكل';
-        case LibraryChip.recent: return 'حديثة';
-        case LibraryChip.favorites: return 'المفضلة';
-        case LibraryChip.folders: return 'المجلدات';
-        case LibraryChip.playlist: return 'بلاي ليست';
-        case LibraryChip.myFiles: return 'ملف خاص';
-      }
-    }
   }
 
   void _onScrollUpdate(double delta) {
@@ -720,7 +696,7 @@ class _HomeScreenState extends State<HomeScreen>
                       ),
                     ),
 
-                    // Tab 3: Settings (empty body since it pushes)
+                    // Tab 3: Settings
                     const SizedBox.shrink(),
                   ],
                 ),
@@ -818,7 +794,10 @@ class _HomeScreenState extends State<HomeScreen>
                   title: t.playVideo,
                   iconBg: cs.primaryContainer,
                   iconColor: cs.onPrimaryContainer,
-                  onTap: () { Navigator.pop(context); _openPlayer(video); }),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _openPlayer(video);
+                  }),
               _sheetTile(
                   icon: Icons.info_rounded,
                   title: t.videoInfo,
@@ -826,16 +805,23 @@ class _HomeScreenState extends State<HomeScreen>
                   iconColor: cs.onSecondaryContainer,
                   onTap: () {
                     Navigator.pop(context);
-                    Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => InfoScreen(video: video)));
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => InfoScreen(video: video)));
                   }),
               const Divider(height: 1),
               _sheetTile(
-                  icon: isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  icon: isFav
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
                   title: isFav ? t.removeFromFavorites : t.addToFavorites,
                   iconBg: cs.tertiaryContainer,
                   iconColor: cs.onTertiaryContainer,
-                  onTap: () { Navigator.pop(context); lib.toggleFavorite(video.path); }),
+                  onTap: () {
+                    Navigator.pop(context);
+                    lib.toggleFavorite(video.path);
+                  }),
               _sheetTile(
                   icon: lib.isInPlaylist(video.path)
                       ? Icons.playlist_add_check_rounded
@@ -852,7 +838,10 @@ class _HomeScreenState extends State<HomeScreen>
                   title: t.renameFile,
                   iconBg: cs.surfaceContainerHighest,
                   iconColor: cs.onSurfaceVariant,
-                  onTap: () { Navigator.pop(context); _renameFile(video); }),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _renameFile(video);
+                  }),
               const Divider(height: 1),
               _sheetTile(
                   icon: Icons.share_rounded,
@@ -861,7 +850,8 @@ class _HomeScreenState extends State<HomeScreen>
                   iconColor: cs.onTertiaryContainer,
                   onTap: () {
                     Navigator.pop(context);
-                    Share.shareXFiles([XFile(video.path)], subject: video.name);
+                    Share.shareXFiles([XFile(video.path)],
+                        subject: video.name);
                   }),
               _sheetTile(
                   icon: Icons.content_copy_rounded,
@@ -879,23 +869,35 @@ class _HomeScreenState extends State<HomeScreen>
                   title: t.openInFileManager,
                   iconBg: cs.surfaceContainerHighest,
                   iconColor: cs.onSurfaceVariant,
-                  onTap: () { Navigator.pop(context); _openInFileManager(video); }),
-              const Divider(height: 1),
-              _sheetTile(
-                  icon: isHidden ? Icons.visibility_rounded : Icons.visibility_off_rounded,
-                  title: isHidden ? t.unhide : t.hide,
-                  iconBg: isHidden ? cs.secondaryContainer : cs.errorContainer,
-                  iconColor: isHidden ? cs.onSecondaryContainer : cs.onErrorContainer,
                   onTap: () {
                     Navigator.pop(context);
-                    isHidden ? lib.unhideVideo(video.path) : lib.hideVideo(video.path);
+                    _openInFileManager(video);
+                  }),
+              const Divider(height: 1),
+              _sheetTile(
+                  icon: isHidden
+                      ? Icons.visibility_rounded
+                      : Icons.visibility_off_rounded,
+                  title: isHidden ? t.unhide : t.hide,
+                  iconBg:
+                      isHidden ? cs.secondaryContainer : cs.errorContainer,
+                  iconColor:
+                      isHidden ? cs.onSecondaryContainer : cs.onErrorContainer,
+                  onTap: () {
+                    Navigator.pop(context);
+                    isHidden
+                        ? lib.unhideVideo(video.path)
+                        : lib.hideVideo(video.path);
                   }),
               _sheetTile(
                   icon: Icons.delete_rounded,
                   title: t.delete,
                   iconBg: cs.errorContainer,
                   iconColor: cs.onErrorContainer,
-                  onTap: () { Navigator.pop(context); _confirmDeleteFile(video); }),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _confirmDeleteFile(video);
+                  }),
             ]),
           ),
         ),
@@ -903,7 +905,8 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  void _buildFolderOptionsSheet(String folderName, List<VideoItem> folderVideos) {
+  void _buildFolderOptionsSheet(
+      String folderName, List<VideoItem> folderVideos) {
     final t = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final lib = context.read<LibraryProvider>();
@@ -911,7 +914,8 @@ class _HomeScreenState extends State<HomeScreen>
     final sizeStr = totalSize < 1024 * 1024 * 1024
         ? '${(totalSize / (1024 * 1024)).toStringAsFixed(0)} MB'
         : '${(totalSize / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
-    final allHidden = folderVideos.every((v) => lib.hiddenPaths.contains(v.path));
+    final allHidden =
+        folderVideos.every((v) => lib.hiddenPaths.contains(v.path));
     final isFolderFav = lib.isFavorite(folderName);
 
     showModalBottomSheet(
@@ -934,7 +938,8 @@ class _HomeScreenState extends State<HomeScreen>
                           fontSize: 14)),
                   const SizedBox(height: 4),
                   Text(t.folderVideosCount(folderVideos.length, sizeStr),
-                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+                      style:
+                          TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
                 ]),
               ),
               const Divider(height: 1),
@@ -945,7 +950,9 @@ class _HomeScreenState extends State<HomeScreen>
                   iconColor: cs.onPrimaryContainer,
                   onTap: () {
                     Navigator.pop(context);
-                    if (folderVideos.isNotEmpty) _openPlayer(folderVideos.first);
+                    if (folderVideos.isNotEmpty) {
+                      _openPlayer(folderVideos.first);
+                    }
                   }),
               _sheetTile(
                   icon: Icons.shuffle_rounded,
@@ -961,21 +968,30 @@ class _HomeScreenState extends State<HomeScreen>
                   }),
               const Divider(height: 1),
               _sheetTile(
-                  icon: isFolderFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  icon: isFolderFav
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
                   title: isFolderFav ? t.removeFromFavorites : t.addToFavorites,
                   iconBg: cs.tertiaryContainer,
                   iconColor: cs.onTertiaryContainer,
-                  onTap: () { Navigator.pop(context); lib.toggleFavorite(folderName); }),
+                  onTap: () {
+                    Navigator.pop(context);
+                    lib.toggleFavorite(folderName);
+                  }),
               const Divider(height: 1),
               _sheetTile(
-                  icon: allHidden ? Icons.visibility_rounded : Icons.visibility_off_rounded,
+                  icon: allHidden
+                      ? Icons.visibility_rounded
+                      : Icons.visibility_off_rounded,
                   title: allHidden ? t.unhideAll : t.hideAll,
                   iconBg: cs.errorContainer,
                   iconColor: cs.onErrorContainer,
                   onTap: () {
                     Navigator.pop(context);
                     for (final v in folderVideos) {
-                      allHidden ? lib.unhideVideo(v.path) : lib.hideVideo(v.path);
+                      allHidden
+                          ? lib.unhideVideo(v.path)
+                          : lib.hideVideo(v.path);
                     }
                   }),
               _sheetTile(
@@ -983,7 +999,10 @@ class _HomeScreenState extends State<HomeScreen>
                   title: t.deleteFolder,
                   iconBg: cs.errorContainer,
                   iconColor: cs.onErrorContainer,
-                  onTap: () { Navigator.pop(context); _confirmDeleteFolder(folderVideos); }),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _confirmDeleteFolder(folderVideos);
+                  }),
             ]),
           ),
         ),
@@ -1049,7 +1068,8 @@ class _HomeScreenState extends State<HomeScreen>
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Text(t.noPlaylistsYetMessage,
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     )
                   else
                     Flexible(
@@ -1107,14 +1127,18 @@ class _HomeScreenState extends State<HomeScreen>
             decoration: InputDecoration(hintText: t.newPlaylistNameHint),
             autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
           TextButton(
             onPressed: () async {
               final name = controller.text.trim();
               if (name.isEmpty) return;
-              final playlist = await context.read<LibraryProvider>().createPlaylist(name);
+              final playlist =
+                  await context.read<LibraryProvider>().createPlaylist(name);
               if (addVideo != null) {
-                await context.read<LibraryProvider>().addToPlaylist(playlist.id, addVideo.path);
+                await context
+                    .read<LibraryProvider>()
+                    .addToPlaylist(playlist.id, addVideo.path);
               }
               if (ctx.mounted) Navigator.pop(ctx);
             },
@@ -1137,7 +1161,8 @@ class _HomeScreenState extends State<HomeScreen>
             decoration: InputDecoration(hintText: t.newNameHint),
             autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
           TextButton(
             onPressed: () {
               final newName = controller.text.trim();
@@ -1170,7 +1195,8 @@ class _HomeScreenState extends State<HomeScreen>
         title: Text(t.deleteFileTitle),
         content: Text(t.deleteFileConfirm(video.name)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
@@ -1196,7 +1222,8 @@ class _HomeScreenState extends State<HomeScreen>
         title: Text(t.deleteFolderTitle),
         content: Text(t.deleteFolderConfirm(videos.length)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
@@ -1221,8 +1248,8 @@ class _HomeScreenState extends State<HomeScreen>
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.fileManagerError)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.fileManagerError)));
     }
   }
 }
