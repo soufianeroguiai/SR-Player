@@ -28,6 +28,16 @@ class BackgroundPlaybackService {
     }
   }
 
+  /// يبدأ الخدمة أو يحدّث عنوان إشعارها إن كانت تعمل (تغيير الأغنية مثلاً).
+  static Future<void> update(String title) async {
+    _isRunning = true;
+    try {
+      await _channel.invokeMethod('startPlaybackService', title);
+    } catch (e) {
+      debugPrint('فشل تحديث خدمة التشغيل الأمامية: $e');
+    }
+  }
+
   static Future<void> stop() async {
     if (!_isRunning) return;
     _isRunning = false;

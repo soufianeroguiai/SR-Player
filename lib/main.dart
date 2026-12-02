@@ -10,6 +10,7 @@ import 'theme/app_theme.dart';
 import 'providers/settings_provider.dart';
 import 'providers/library_provider.dart';
 import 'providers/player_provider.dart';
+import 'providers/music_provider.dart';
 import 'screens/root_screen.dart';
 import 'widgets/mini_player.dart';
 import 'app/permission_gate.dart';
@@ -92,6 +93,7 @@ Future<void> _bootstrap() async {
         ChangeNotifierProvider.value(value: settings),
         ChangeNotifierProvider(create: (_) => LibraryProvider()),
         ChangeNotifierProvider(create: (_) => PlayerProvider()),
+        ChangeNotifierProvider(create: (_) => MusicProvider()),
       ],
       child: const SPlayerApp(),
     ),

@@ -5,6 +5,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../models/video_item.dart';
 import '../services/pip_service.dart';
 import '../services/background_playback_service.dart';
+import 'music_provider.dart';
 
 class PlayerProvider extends ChangeNotifier {
   Player? _player;
@@ -103,7 +104,7 @@ class PlayerProvider extends ChangeNotifier {
         if (playing) {
           BackgroundPlaybackService.start(_currentVideo?.name ?? 'SR Player');
         } else {
-          BackgroundPlaybackService.stop();
+          _stopServiceUnlessMusic();
         }
         notifyListeners();
       });
@@ -116,7 +117,15 @@ class PlayerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// الخدمة الأمامية مشتركة مع الموسيقى: لا نوقفها إن كانت أغنية تعمل.
+  void _stopServiceUnlessMusic() {
+    if (MusicProvider.instance?.isPlaying ?? false) return;
+    BackgroundPlaybackService.stop();
+  }
+
   void openVideo(VideoItem video) {
+    // الفيديو والموسيقى لا يعملان معاً
+    MusicProvider.instance?.pause();
     _currentVideo = video;
     _isMini = false;
     _isHidden = false;
@@ -194,7 +203,7 @@ class PlayerProvider extends ChangeNotifier {
     _subtitleSubscription = null;
     rawSubtitleText.value = null;
     PipService.setEligible(false);
-    BackgroundPlaybackService.stop();
+    _stopServiceUnlessMusic();
 
     if (playerToDispose != null) {
       // dispose عملية async، لذا try/catch العادي لا يلتقط أخطاءها
@@ -221,7 +230,7 @@ class PlayerProvider extends ChangeNotifier {
     _controller = null;
     _playingSubscription?.cancel();
     _subtitleSubscription?.cancel();
-    BackgroundPlaybackService.stop();
+    _stopServiceUnlessMusic();
     rawSubtitleText.dispose();
     useNativeSubtitleRendering.dispose();
     PipService.isInPipMode.removeListener(_onSystemPipModeChanged);

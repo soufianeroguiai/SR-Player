@@ -23,7 +23,6 @@ class LibraryTab extends StatelessWidget {
   final VoidCallback? onRetry;
   final bool seriesView;
   final ValueChanged<bool> onSeriesViewChanged;
-  final VoidCallback? onViewAll;
 
   const LibraryTab({
     super.key,
@@ -39,7 +38,6 @@ class LibraryTab extends StatelessWidget {
     this.onRetry,
     this.seriesView = false,
     required this.onSeriesViewChanged,
-    this.onViewAll,
   });
 
   @override
@@ -47,6 +45,8 @@ class LibraryTab extends StatelessWidget {
     if (loading && videos.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
+    // نعرض رسالة الخطأ الفعلي (إذن مرفوض أو فشل المسح) بدل الرسالة العامة
+    // "ماكايناش فيديوهات" التي كانت تظهر فهاذ الحالات وتُخفي السبب الحقيقي.
     if (videos.isEmpty && errorType != LibraryError.none) {
       final isPermission = errorType == LibraryError.permissionDenied;
       return Center(
@@ -56,9 +56,7 @@ class LibraryTab extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
-                isPermission
-                    ? Symbols.no_photography_rounded
-                    : Symbols.error_outline_rounded,
+                isPermission ? Symbols.no_photography_rounded : Symbols.error_outline_rounded,
                 size: 56,
                 color: Theme.of(context).colorScheme.error,
               ),
@@ -72,8 +70,7 @@ class LibraryTab extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Symbols.refresh_rounded),
-                label: Text(
-                    isPermission ? t.grantPermissionsButton : t.retryButton),
+                label: Text(isPermission ? t.grantPermissionsButton : t.retryButton),
               ),
             ],
           ),
@@ -87,6 +84,7 @@ class LibraryTab extends StatelessWidget {
     final bool selectionMode = selectedVideos.isNotEmpty;
     final currentVideoPath = context.watch<PlayerProvider>().currentVideo?.path;
 
+    // بطاقة "متابعة المشاهدة": آخر فيديو فُتح وله موضع محفوظ.
     final lib = context.watch<LibraryProvider>();
     VideoItem? heroVideo;
     Duration? heroPosition;
@@ -116,7 +114,6 @@ class LibraryTab extends StatelessWidget {
                 video: heroVideo,
                 position: heroPosition!,
                 onOpen: onOpen,
-                onViewAll: onViewAll,
                 t: t,
               ),
             ),
@@ -219,16 +216,13 @@ class LibraryTab extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 8),
           child: ExpansionTile(
             leading: const Icon(Symbols.live_tv_rounded),
-            title:
-                Text(group.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-                '${seasons.length} ${t.seasonLabel} · $episodeCount ${t.episodeLabel}'),
+            title: Text(group.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${seasons.length} ${t.seasonLabel} · $episodeCount ${t.episodeLabel}'),
             children: [
               for (final season in seasons)
                 ExpansionTile(
                   key: PageStorageKey('${group.title}_$season'),
-                  tilePadding:
-                      const EdgeInsetsDirectional.only(start: 56, end: 16),
+                  tilePadding: const EdgeInsetsDirectional.only(start: 56, end: 16),
                   title: Text('${t.seasonLabel} $season'),
                   children: [
                     for (final episode in group.seasons[season]!)
@@ -267,13 +261,10 @@ class LibraryTab extends StatelessWidget {
         watched ? Symbols.check_circle_rounded : Symbols.play_circle_rounded,
         color: watched ? colorScheme.tertiary : colorScheme.primary,
       ),
-      title: Text(episode.video.name,
-          maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(episode.video.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(subtitle),
       trailing: selectionMode
-          ? Icon(selectedVideos.contains(episode.video)
-              ? Icons.check_circle
-              : Icons.circle_outlined)
+          ? Icon(selectedVideos.contains(episode.video) ? Icons.check_circle : Icons.circle_outlined)
           : SizedBox(
               width: 52,
               child: position == null
@@ -362,8 +353,7 @@ class RecentTab extends StatelessWidget {
           try {
             if (!File(p).existsSync()) return null;
             final stat = File(p).statSync();
-            return VideoItem.fromPath(
-                path: p, size: stat.size, modified: stat.modified);
+            return VideoItem.fromPath(path: p, size: stat.size, modified: stat.modified);
           } catch (_) {
             return null;
           }
@@ -376,9 +366,7 @@ class RecentTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final items = list;
-    if (items.isEmpty) {
-      return EmptyState(t.noRecentVideos, Symbols.history_rounded, t);
-    }
+    if (items.isEmpty) return EmptyState(t.noRecentVideos, Symbols.history_rounded, t);
 
     final bool selectionMode = selectedVideos.isNotEmpty;
     final currentVideoPath = context.watch<PlayerProvider>().currentVideo?.path;
@@ -389,17 +377,13 @@ class RecentTab extends StatelessWidget {
         child: Row(children: [
           Icon(Symbols.history_rounded, size: 16, color: cs.onSurfaceVariant),
           const SizedBox(width: 6),
-          Text(t.fileCount(items.length),
-              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+          Text(t.fileCount(items.length), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
           const Spacer(),
           TextButton.icon(
               onPressed: onClear,
-              icon: Icon(Symbols.delete_sweep_rounded,
-                  size: 16, color: cs.error),
-              label: Text(t.clear,
-                  style: const TextStyle(color: Colors.red, fontSize: 12)),
-              style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10))),
+              icon: Icon(Symbols.delete_sweep_rounded, size: 16, color: cs.error),
+              label: Text(t.clear, style: const TextStyle(color: Colors.red, fontSize: 12)),
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10))),
         ]),
       ),
       Expanded(
@@ -407,10 +391,7 @@ class RecentTab extends StatelessWidget {
             ? GridView.builder(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 0.78,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10),
+                    crossAxisCount: 2, childAspectRatio: 0.78, crossAxisSpacing: 10, mainAxisSpacing: 10),
                 itemCount: items.length,
                 itemBuilder: (_, i) {
                   final v = items[i];
@@ -418,9 +399,7 @@ class RecentTab extends StatelessWidget {
                     video: v,
                     isSelected: selectedVideos.contains(v),
                     isPlaying: v.path == currentVideoPath,
-                    onTap: selectionMode
-                        ? () => onSelectionToggle(v)
-                        : () => onOpen(v.path),
+                    onTap: selectionMode ? () => onSelectionToggle(v) : () => onOpen(v.path),
                     onLongPress: () => onSelectionToggle(v),
                   );
                 })
@@ -433,9 +412,7 @@ class RecentTab extends StatelessWidget {
                     video: v,
                     isSelected: selectedVideos.contains(v),
                     isPlaying: v.path == currentVideoPath,
-                    onTap: selectionMode
-                        ? () => onSelectionToggle(v)
-                        : () => onOpen(v.path),
+                    onTap: selectionMode ? () => onSelectionToggle(v) : () => onOpen(v.path),
                     onLongPress: () => onSelectionToggle(v),
                   );
                 }),
@@ -464,9 +441,7 @@ class FoldersTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final keys = byFolder.keys.toList()..sort();
-    if (keys.isEmpty) {
-      return EmptyState(t.noFoldersFound, Symbols.folder_off_rounded, t);
-    }
+    if (keys.isEmpty) return EmptyState(t.noFoldersFound, Symbols.folder_off_rounded, t);
 
     final children = keys.map((folder) {
       final videos = byFolder[folder]!;
@@ -497,24 +472,16 @@ class FoldersTab extends StatelessWidget {
                               color: cs.surfaceContainerHighest,
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Icon(Symbols.more_vert_rounded,
-                                color: cs.onSurfaceVariant, size: 18),
+                            child: Icon(Symbols.more_vert_rounded, color: cs.onSurfaceVariant, size: 18),
                           ),
                         ),
                     ],
                   ),
-                  Icon(Symbols.folder_rounded,
-                      color: cs.onSecondaryContainer, size: 48),
+                  Icon(Symbols.folder_rounded, color: cs.onSecondaryContainer, size: 48),
                   const SizedBox(height: 8),
-                  Text(folder,
-                      style: TextStyle(
-                          color: cs.onSurface,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13)),
+                  Text(folder, style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 4),
-                  Text(t.folderVideoCount(videos.length, size),
-                      style: TextStyle(
-                          color: cs.onSurfaceVariant, fontSize: 11)),
+                  Text(t.folderVideoCount(videos.length, size), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
                 ],
               ),
             ),
@@ -522,27 +489,17 @@ class FoldersTab extends StatelessWidget {
         );
       } else {
         return ListTile(
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           leading: Container(
               width: 50,
               height: 50,
-              decoration: BoxDecoration(
-                  color: cs.secondaryContainer,
-                  borderRadius: BorderRadius.circular(14)),
-              child: Icon(Symbols.folder_rounded,
-                  color: cs.onSecondaryContainer, size: 28)),
-          title: Text(folder,
-              style: TextStyle(
-                  color: cs.onSurface,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 15)),
-          subtitle: Text(t.folderVideoCount(videos.length, size),
-              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+              decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: BorderRadius.circular(14)),
+              child: Icon(Symbols.folder_rounded, color: cs.onSecondaryContainer, size: 28)),
+          title: Text(folder, style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.w600, fontSize: 15)),
+          subtitle: Text(t.folderVideoCount(videos.length, size), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
           trailing: onMore != null
               ? IconButton(
-                  icon: Icon(Symbols.more_vert_rounded,
-                      color: cs.onSurfaceVariant, size: 20),
+                  icon: Icon(Symbols.more_vert_rounded, color: cs.onSurfaceVariant, size: 20),
                   onPressed: () => onMore!(folder, videos),
                 )
               : null,
@@ -583,37 +540,29 @@ class EmptyState extends StatelessWidget {
         Container(
             width: 96,
             height: 96,
-            decoration: BoxDecoration(
-                color: cs.surfaceContainerHigh, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: cs.surfaceContainerHigh, shape: BoxShape.circle),
             child: Icon(icon, size: 48, color: cs.onSurfaceVariant)),
         const SizedBox(height: 20),
-        Text(msg,
-            style: TextStyle(
-                color: cs.onSurfaceVariant,
-                fontSize: 17,
-                fontWeight: FontWeight.w600)),
+        Text(msg, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 17, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
-        Text(t.openFileHint,
-            style: TextStyle(
-                color: cs.onSurfaceVariant.withValues(alpha: 0.6),
-                fontSize: 13)),
+        Text(t.openFileHint, style: TextStyle(color: cs.onSurfaceVariant.withOpacity(0.6), fontSize: 13)),
       ]),
     );
   }
 }
 
+/// بطاقة متابعة المشاهدة (Material 3 Expressive): حاوية tertiary بحواف 28،
+/// صورة مصغّرة، زر تشغيل شبه مربع، وشريط تقدّم متموّج.
 class _ContinueWatchingCard extends StatelessWidget {
   final VideoItem video;
   final Duration position;
   final void Function(VideoItem) onOpen;
-  final VoidCallback? onViewAll;
   final AppLocalizations t;
 
   const _ContinueWatchingCard({
     required this.video,
     required this.position,
     required this.onOpen,
-    this.onViewAll,
     required this.t,
   });
 
@@ -640,34 +589,13 @@ class _ContinueWatchingCard extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-          child: Row(
-            children: [
-              Text(
-                t.continueWatching,
-                style: TextStyle(
-                  color: cs.onSurface,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const Spacer(),
-              if (onViewAll != null)
-                TextButton(
-                  onPressed: onViewAll,
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    t.viewAll,
-                    style: TextStyle(
-                        color: cs.primary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600),
-                  ),
-                ),
-            ],
+          child: Text(
+            t.continueWatching,
+            style: TextStyle(
+              color: cs.onSurface,
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
         Material(
@@ -710,8 +638,7 @@ class _ContinueWatchingCard extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               subtitle,
-                              style: TextStyle(
-                                  color: cs.tertiary, fontSize: 12),
+                              style: TextStyle(color: cs.tertiary, fontSize: 12),
                             ),
                           ],
                         ),
@@ -734,8 +661,7 @@ class _ContinueWatchingCard extends StatelessWidget {
                     WavyProgress(
                       progress: progress,
                       color: cs.tertiary,
-                      trackColor:
-                          cs.onTertiaryContainer.withValues(alpha: 0.25),
+                      trackColor: cs.onTertiaryContainer.withValues(alpha: 0.25),
                     ),
                   ],
                 ],

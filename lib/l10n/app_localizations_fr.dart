@@ -4,272 +4,32 @@ import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
 
-/// The translations for French (`fr`).
 class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
-  String get appTitle => 'SR Player';
-
-  @override
-  String get homeTab => 'الرئيسية';
-
-  @override
-  String get myFilesTab => 'Mes fichiers';
-
-  @override
-  String get recentTab => 'Récents';
-
-  @override
-  String get personalTab => 'Personnel';
-
-  @override
-  String get libraryTab => 'Bibliothèque';
-
-  @override
-  String get favoritesLabel => 'Favoris';
-
-  @override
-  String get playlistLabel => 'Liste de lecture';
-
-  @override
-  String get queueLabel => 'File d\'attente';
-
-  @override
-  String get settingsTitle => 'Paramètres';
-
-  @override
-  String get allTab => 'الكل';
-
-  @override
-  String get foldersLabel => 'المجلدات';
-
-  @override
-  String get playlistTab => 'بلاي ليست';
-
-  @override
-  String get viewAll => 'عرض الكل';
-
-  @override
-  String get videosTab => 'Vidéos';
-
-  @override
-  String get seriesTab => 'Séries';
-
-  @override
-  String get searchVideosHint => 'Rechercher des vidéos';
-
-  @override
-  String get searchHint => 'Rechercher une vidéo...';
-
-  @override
-  String get noResults => 'Aucun résultat';
-
-  @override
-  String get noPreviousVideo => 'Aucune vidéo précédente';
-
-  @override
-  String get backToFolders => 'Retour aux dossiers';
-
-  @override
-  String videosCount(int count) {
-    return '$count vidéo(s)';
+  String mediaKitInitError(String error) {
+    return 'Échec de l\'initialisation de MediaKit :\n$error';
   }
 
   @override
-  String folderVideoCount(int count, String size) {
-    return '$count vidéo(s)  •  $size';
+  String ffmpegInitError(Object error) {
+    return 'Échec de l\'initialisation de FFmpeg :\n$error';
   }
 
   @override
-  String folderVideosCount(int count, String size) {
-    return '$count vidéo(s)  •  $size';
+  String settingsLoadError(Object error) {
+    return 'Échec du chargement des paramètres :\n$error';
   }
 
   @override
-  String fileCount(int count) {
-    return '$count fichier(s)';
-  }
+  String get errorOccurredTitle => 'Désolé, une erreur est survenue';
 
   @override
-  String get playVideo => 'Lire';
+  String get retryButton => 'Réessayer';
 
   @override
-  String get videoInfo => 'Infos vidéo';
-
-  @override
-  String get addToFavorites => 'Ajouter aux favoris';
-
-  @override
-  String get removeFromFavorites => 'Retirer des favoris';
-
-  @override
-  String get addToPlaylist => 'Ajouter à la playlist';
-
-  @override
-  String get renameFile => 'Renommer';
-
-  @override
-  String get share => 'Partager';
-
-  @override
-  String get copyPath => 'Copier le chemin';
-
-  @override
-  String get openInFileManager => 'Ouvrir dans le gestionnaire';
-
-  @override
-  String get hide => 'Masquer';
-
-  @override
-  String get unhide => 'Afficher';
-
-  @override
-  String get delete => 'Supprimer';
-
-  @override
-  String get cancel => 'Annuler';
-
-  @override
-  String get okButton => 'OK';
-
-  @override
-  String get applyButton => 'Appliquer';
-
-  @override
-  String get cancelButton => 'Annuler';
-
-  @override
-  String get save => 'حفظ';
-
-  @override
-  String get clear => 'Effacer';
-
-  @override
-  String get comingSoon => 'Bientôt disponible';
-
-  @override
-  String get playAll => 'Tout lire';
-
-  @override
-  String get shufflePlay => 'Lecture aléatoire';
-
-  @override
-  String get hideAll => 'Tout masquer';
-
-  @override
-  String get unhideAll => 'Tout afficher';
-
-  @override
-  String get deleteFolder => 'Supprimer le dossier';
-
-  @override
-  String hideFilesToast(int count) {
-    return '$count fichier(s) masqué(s)';
-  }
-
-  @override
-  String get deleteFilesTitle => 'Supprimer les fichiers';
-
-  @override
-  String deleteFilesConfirm(int count) {
-    return 'Voulez-vous vraiment supprimer $count vidéo(s) ?';
-  }
-
-  @override
-  String filesDeletedToast(int count) {
-    return '$count vidéo(s) supprimée(s)';
-  }
-
-  @override
-  String get deleteFileTitle => 'Supprimer le fichier';
-
-  @override
-  String deleteFileConfirm(String name) {
-    return 'Voulez-vous vraiment supprimer \"$name\" ?';
-  }
-
-  @override
-  String fileDeletedToast(String name) {
-    return '\"$name\" supprimé';
-  }
-
-  @override
-  String get deleteFolderTitle => 'Supprimer le dossier';
-
-  @override
-  String deleteFolderConfirm(int count) {
-    return 'Voulez-vous vraiment supprimer $count vidéo(s) ?';
-  }
-
-  @override
-  String get pathCopiedToast => 'Chemin copié';
-
-  @override
-  String get fileManagerError =>
-      'Impossible d\'ouvrir le gestionnaire de fichiers';
-
-  @override
-  String get renameDialogTitle => 'Renommer';
-
-  @override
-  String get newNameHint => 'Nouveau nom';
-
-  @override
-  String get renameSuccess => 'Renommé avec succès';
-
-  @override
-  String renameFailed(String error) {
-    return 'Échec du renommage : $error';
-  }
-
-  @override
-  String get addToPlaylistSheetTitle => 'Ajouter à la playlist';
-
-  @override
-  String get noPlaylistsYetMessage => 'Aucune playlist pour le moment';
-
-  @override
-  String get createNewPlaylistOption => 'Créer une nouvelle playlist';
-
-  @override
-  String get createPlaylistTitle => 'Nouvelle playlist';
-
-  @override
-  String get newPlaylistNameHint => 'Nom de la playlist';
-
-  @override
-  String selectedCount(int selected, int total) {
-    return '$selected / $total sélectionné(s)';
-  }
-
-  @override
-  String get shareFiles => 'Partager les fichiers';
-
-  @override
-  String get noVideosFound => 'Aucune vidéo trouvée';
-
-  @override
-  String get noRecentVideos => 'Aucune vidéo regardée';
-
-  @override
-  String get noFoldersFound => 'Aucun dossier trouvé';
-
-  @override
-  String get noSeriesFound => 'Aucun épisode à regrouper';
-
-  @override
-  String get noFavoriteVideos => 'Aucune vidéo favorite';
-
-  @override
-  String get emptyPlaylist => 'Liste de lecture vide';
-
-  @override
-  String get noHiddenFiles => 'Aucun fichier caché';
-
-  @override
-  String get openFileHint =>
-      'Appuyez sur \"Ouvrir un fichier\" pour sélectionner une vidéo';
+  String get requestingPermissions => 'Demande des autorisations...';
 
   @override
   String get permissionsRequiredTitle => 'Autorisations requises';
@@ -282,62 +42,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get grantPermissionsButton => 'Accorder les autorisations';
 
   @override
-  String get requestingPermissions => 'Demande des autorisations...';
-
-  @override
-  String get skipButton => 'Ignorer';
-
-  @override
   String get scanFailedMessage =>
       'Impossible de charger les vidéos. Tirez vers le bas ou appuyez pour réessayer.';
 
   @override
-  String get retryButton => 'Réessayer';
+  String get createNewPlaylistOption => 'Créer une nouvelle playlist';
 
   @override
-  String get continueWatching => 'Reprendre la lecture';
-
-  @override
-  String resumeFrom(String time) {
-    return 'Reprendre à $time';
-  }
-
-  @override
-  String get watchedStatus => 'Vu';
-
-  @override
-  String get newEpisodeStatus => 'Nouveau';
-
-  @override
-  String get continueLabel => 'Continuer';
-
-  @override
-  String get seasonLabel => 'Saison';
-
-  @override
-  String get episodeLabel => 'épisodes';
-
-  @override
-  String get favoritesTitle => 'Favoris';
-
-  @override
-  String get hiddenFilesTitle => 'Fichiers cachés';
-
-  @override
-  String get showAll => 'Tout afficher';
-
-  @override
-  String get show => 'Afficher';
-
-  @override
-  String get unhideAllConfirmTitle => 'Afficher tous les fichiers';
-
-  @override
-  String get unhideAllConfirmBody =>
-      'Voulez-vous afficher tous les fichiers cachés ?';
-
-  @override
-  String get removeFromPlaylist => 'Retirer de la playlist';
+  String get noPlaylistsYetMessage => 'Aucune playlist pour le moment';
 
   @override
   String get renamePlaylistTitle => 'Renommer la playlist';
@@ -346,112 +58,51 @@ class AppLocalizationsFr extends AppLocalizations {
   String get deletePlaylistTitle => 'Supprimer la playlist';
 
   @override
-  String deletePlaylistConfirmMessage(String name) {
+  String deletePlaylistConfirmMessage(Object name) {
     return 'Supprimer la playlist « $name » ?';
   }
 
   @override
-  String get fileInfo => 'Informations fichier';
+  String get newPlaylistNameHint => 'Nom de la playlist';
 
   @override
-  String get sizeLabel => 'Taille';
+  String get createPlaylistTitle => 'Nouvelle playlist';
 
   @override
-  String get folderLabel => 'Dossier';
+  String get addToPlaylistSheetTitle => 'Ajouter à la playlist';
 
   @override
-  String get dateLabel => 'Date';
+  String get removeFromPlaylist => 'Retirer de la playlist';
 
   @override
-  String get extensionLabel => 'Extension';
+  String get skipButton => 'Ignorer';
 
   @override
-  String get videoInfoLabel => 'Infos vidéo';
+  String get favoritesTitle => 'Favoris';
 
   @override
-  String get durationLabel => 'Durée';
+  String get noFavoriteVideos => 'Aucune vidéo favorite';
 
   @override
-  String get pathLabel => 'Chemin';
+  String get languageSettingLabel => 'Langue';
 
   @override
-  String get thumbnailError => 'Échec du chargement de l\'image';
+  String get systemLanguageOption => 'Langue du système';
 
   @override
-  String get fileNotFoundMessage => 'Fichier introuvable';
+  String get arabicLanguageOption => 'Arabe';
 
   @override
-  String get outputFileEmptyMessage => 'Le fichier de sortie est vide';
+  String get englishLanguageOption => 'Anglais';
 
   @override
-  String get ffmpegFailedMessage => 'Échec du traitement de la vidéo';
+  String get frenchLanguageOption => 'Français';
 
   @override
-  String get timeoutMessage => 'Délai dépassé';
-
-  @override
-  String get thumbnailExtractFailed => 'Impossible d\'extraire la miniature';
-
-  @override
-  String get errorOccurredTitle => 'Désolé, une erreur est survenue';
-
-  @override
-  String mediaKitInitError(String error) {
-    return 'Échec de l\'initialisation de MediaKit :\n$error';
-  }
-
-  @override
-  String ffmpegInitError(String error) {
-    return 'Échec de l\'initialisation de FFmpeg :\n$error';
-  }
-
-  @override
-  String settingsLoadError(String error) {
-    return 'Échec du chargement des paramètres :\n$error';
-  }
+  String get settingsTitle => 'Paramètres';
 
   @override
   String get generalSection => 'Général';
-
-  @override
-  String get playerSection => 'Lecteur';
-
-  @override
-  String get audioSection => 'Audio';
-
-  @override
-  String get subtitlesSection => 'Sous-titres';
-
-  @override
-  String get librarySection => 'Bibliothèque';
-
-  @override
-  String get storageSection => 'Stockage';
-
-  @override
-  String get backupSection => 'Sauvegarde';
-
-  @override
-  String get searchSettingsHint => 'Rechercher dans les réglages';
-
-  @override
-  String get noSettingsFound => 'Aucun résultat';
-
-  @override
-  String get resetAllButton => 'Réinitialiser tous les paramètres';
-
-  @override
-  String get resetAllDialogTitle => 'Réinitialiser les paramètres';
-
-  @override
-  String get resetAllDialogBody =>
-      'Voulez-vous vraiment réinitialiser tous les paramètres par défaut ?';
-
-  @override
-  String get confirmResetButton => 'Réinitialiser';
-
-  @override
-  String get settingsSavedMessage => 'Paramètres restaurés';
 
   @override
   String get appearanceOption => 'Apparence';
@@ -467,43 +118,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Couleur principale de l\'interface (Material You)';
 
   @override
-  String get themeDark => 'Sombre';
-
-  @override
-  String get themeLight => 'Clair';
-
-  @override
-  String get themeSystem => 'Système';
+  String get playerSection => 'Lecteur';
 
   @override
   String get playbackSection => 'Lecture';
-
-  @override
-  String get speedSection => 'Vitesse de lecture';
-
-  @override
-  String get videoDisplaySection => 'Affichage vidéo';
-
-  @override
-  String get gesturesSection => 'Gestes';
-
-  @override
-  String get seekSection => 'Recherche';
-
-  @override
-  String get uiSection => 'Interface du lecteur';
-
-  @override
-  String get playlistSection => 'Listes de lecture';
-
-  @override
-  String get energySection => 'Énergie';
-
-  @override
-  String get controlSection => 'Contrôle';
-
-  @override
-  String get advancedSection => 'Avancé';
 
   @override
   String get autoPlayOption => 'Lecture automatique';
@@ -518,10 +136,22 @@ class AppLocalizationsFr extends AppLocalizations {
   String get repeatModeOption => 'Mode répétition';
 
   @override
+  String get repeatNone => 'Aucune';
+
+  @override
+  String get repeatVideo => 'Répétition : vidéo';
+
+  @override
+  String get repeatPlaylist => 'Répétition : playlist';
+
+  @override
   String get autoNextOption => 'Vidéo suivante automatique';
 
   @override
   String get autoPipOption => 'Picture-in-picture automatique';
+
+  @override
+  String get speedSection => 'Vitesse de lecture';
 
   @override
   String get defaultSpeedOption => 'Vitesse par défaut';
@@ -534,6 +164,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get pitchCorrectionOption => 'Correction de la tonalité';
+
+  @override
+  String get videoDisplaySection => 'Affichage vidéo';
 
   @override
   String get defaultVideoModeOption => 'Mode par défaut';
@@ -549,6 +182,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get keepScreenOnOption => 'Garder l\'écran allumé';
+
+  @override
+  String get gesturesSection => 'Gestes';
 
   @override
   String get gestureVolumeOption => 'Glisser pour le volume';
@@ -572,6 +208,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get vibrateOnEndOption => 'Vibrer à la fin';
 
   @override
+  String get seekSection => 'Recherche';
+
+  @override
   String get seekDurationOption => 'Durée du saut';
 
   @override
@@ -579,6 +218,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get seekTimeOption => 'Afficher le temps pendant le glissement';
+
+  @override
+  String get uiSection => 'Interface du lecteur';
 
   @override
   String get autoHideControlsOption => 'Masquer automatiquement les boutons';
@@ -602,6 +244,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get showClockOption => 'Afficher l\'horloge';
 
   @override
+  String get playlistSection => 'Listes de lecture';
+
+  @override
   String get continuousPlaybackOption => 'Lecture en continu';
 
   @override
@@ -615,6 +260,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get shufflePlaylistOption => 'Lecture aléatoire';
+
+  @override
+  String get energySection => 'Énergie';
 
   @override
   String get preventLockOption => 'Empêcher le verrouillage de l\'écran';
@@ -632,9 +280,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sleepTimerDisabled => 'Désactivé';
 
   @override
-  String sleepTimerMinutes(int count, Object minutes) {
+  String sleepTimerMinutes(Object minutes) {
     return '$minutes min';
   }
+
+  @override
+  String get controlSection => 'Contrôle';
 
   @override
   String get volumeKeysSeekOption => 'Touches volume pour avancer';
@@ -644,6 +295,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gamepadSupportOption => 'Prise en charge de la manette';
+
+  @override
+  String get advancedSection => 'Avancé';
 
   @override
   String get decoderModeOption => 'Mode de décodage';
@@ -667,22 +321,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get showVideoInfoOption => 'Afficher les infos vidéo';
 
   @override
-  String get showVideoInfo => 'Afficher les infos vidéo';
-
-  @override
-  String get hideVideoInfo => 'Masquer les infos vidéo';
-
-  @override
-  String get pip => 'Picture-in-Picture';
-
-  @override
-  String get screenshot => 'Capture d\'écran';
-
-  @override
-  String get screenLockDisabled => 'Verrouillage écran : désactivé';
-
-  @override
-  String get screenLockEnabled => 'Verrouillage écran : activé';
+  String get audioSection => 'Audio';
 
   @override
   String get audioGeneralSection => 'Général';
@@ -704,6 +343,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get audioOutputModeOption => 'Mode de sortie';
+
+  @override
+  String get autoBluetoothOption => 'Basculer automatiquement en Bluetooth';
 
   @override
   String get audioTracksSection => 'Pistes audio';
@@ -748,6 +390,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get bassBoostSubtitle => 'Amplifier les basses fréquences';
 
   @override
+  String get subtitlesSection => 'Sous-titres';
+
+  @override
   String get subAppearanceSection => 'Apparence';
 
   @override
@@ -758,132 +403,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get subCompatibilitySection => 'Compatibilité';
-
-  @override
-  String get italicOption => 'Effet italique';
-
-  @override
-  String get italicSubtitle =>
-      'Activer la police italique pour les sous-titres';
-
-  @override
-  String get textDirectionOption => 'Direction du texte';
-
-  @override
-  String get textDirectionRTL => 'De droite à gauche';
-
-  @override
-  String get textDirectionLTR => 'De gauche à droite';
-
-  @override
-  String get resetAppearanceButton => 'Réinitialiser l\'apparence';
-
-  @override
-  String get resetPositionButton => 'Réinitialiser la position';
-
-  @override
-  String get autoShowSubtitlesOption =>
-      'Afficher automatiquement les sous-titres';
-
-  @override
-  String get autoShowSubtitlesSubtitle => 'Activer au démarrage de la lecture';
-
-  @override
-  String get subtitleFolderOption => 'Dossier des sous-titres';
-
-  @override
-  String get subtitleEncodingOption => 'Encodage des caractères';
-
-  @override
-  String get preferredSubtitleLanguageOption => 'Langue de sous-titre préférée';
-
-  @override
-  String get defaultSyncOption => 'Synchronisation par défaut';
-
-  @override
-  String get openSubtitlesApiKeyOption => 'Clé API OpenSubtitles';
-
-  @override
-  String get openSubtitlesApiKeyNotSet => 'Non défini';
-
-  @override
-  String get openSubtitlesApiKeySet => 'Défini';
-
-  @override
-  String get resetBehaviorButton => 'Réinitialiser le comportement';
-
-  @override
-  String get resetCompatibilityButton => 'Réinitialiser la compatibilité';
-
-  @override
-  String get sortByOption => 'Tri par défaut';
-
-  @override
-  String get sortDescOption => 'Ordre décroissant';
-
-  @override
-  String get libraryGridViewOption => 'Vue en grille de la bibliothèque';
-
-  @override
-  String get foldersGridViewOption => 'Vue en grille des dossiers';
-
-  @override
-  String get recentGridViewOption => 'Vue en grille des récents';
-
-  @override
-  String get hiddenFilesOption => 'Fichiers cachés';
-
-  @override
-  String get thumbnailCacheOption => 'Cache des miniatures';
-
-  @override
-  String get calculatingSize => 'Calcul en cours...';
-
-  @override
-  String get clearCacheButton => 'Effacer';
-
-  @override
-  String get clearCacheDialogTitle => 'Effacer le cache des miniatures';
-
-  @override
-  String get clearCacheDialogBody =>
-      'Toutes les miniatures en cache seront supprimées et régénérées à la prochaine ouverture de la bibliothèque.';
-
-  @override
-  String get cacheClearedMessage => 'Cache des miniatures effacé';
-
-  @override
-  String get exportSettingsOption => 'Exporter les paramètres';
-
-  @override
-  String get importSettingsOption => 'Importer les paramètres';
-
-  @override
-  String exportSuccessMessage(String path) {
-    return 'Paramètres enregistrés dans : $path';
-  }
-
-  @override
-  String exportFailMessage(String error) {
-    return 'Échec de l\'exportation : $error';
-  }
-
-  @override
-  String get importSuccessMessage => 'Paramètres importés avec succès';
-
-  @override
-  String importFailMessage(String error) {
-    return 'Échec de l\'importation : $error';
-  }
-
-  @override
-  String get decoderAuto => 'Auto (recommandé)';
-
-  @override
-  String get decoderHW => 'HW+ (matériel)';
-
-  @override
-  String get decoderSW => 'SW (logiciel)';
 
   @override
   String get fontSizeOption => 'Taille de police';
@@ -916,9 +435,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get fontWeightOption => 'Poids de la police';
 
   @override
-  String get textOpacityOption => 'Opacité du texte';
-
-  @override
   String get fontWeightLight => 'Léger';
 
   @override
@@ -929,6 +445,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get fontWeightBold => 'Gras';
+
+  @override
+  String get textOpacityOption => 'Opacité du texte';
 
   @override
   String get textColorOption => 'Couleur du texte';
@@ -988,6 +507,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get backgroundShapeOption => 'Forme de l\'arrière-plan';
 
   @override
+  String get backgroundShapeRectangle => 'Rectangle';
+
+  @override
+  String get backgroundShapeRounded => 'Arrondi';
+
+  @override
+  String get backgroundShapeCapsule => 'Capsule';
+
+  @override
   String get backgroundBorderSwitch => 'Bordure d\'arrière-plan';
 
   @override
@@ -1000,16 +528,26 @@ class AppLocalizationsFr extends AppLocalizations {
   String get backgroundPaddingOption => 'Marge intérieure';
 
   @override
-  String get backgroundShapeRectangle => 'Rectangle';
+  String get italicOption => 'Effet italique';
 
   @override
-  String get backgroundShapeRounded => 'Arrondi';
+  String get italicSubtitle =>
+      'Activer la police italique pour les sous-titres';
 
   @override
-  String get backgroundShapeCapsule => 'Capsule';
+  String get resetAppearanceButton => 'Réinitialiser l\'apparence';
 
   @override
   String get positionOption => 'Position des sous-titres';
+
+  @override
+  String get positionTop => 'Haut';
+
+  @override
+  String get positionCenter => 'Centre';
+
+  @override
+  String get positionBottom => 'Bas';
 
   @override
   String get bottomMarginOption => 'Marge inférieure';
@@ -1037,22 +575,59 @@ class AppLocalizationsFr extends AppLocalizations {
   String get respectNotchSubtitle => 'Éviter la zone de l\'encoche';
 
   @override
-  String get positionTop => 'Haut';
+  String get textDirectionOption => 'Direction du texte';
 
   @override
-  String get positionCenter => 'Centre';
+  String get textDirectionRTL => 'De droite à gauche';
 
   @override
-  String get positionBottom => 'Bas';
+  String get textDirectionLTR => 'De gauche à droite';
+
+  @override
+  String get resetPositionButton => 'Réinitialiser la position';
+
+  @override
+  String get autoShowSubtitlesOption =>
+      'Afficher automatiquement les sous-titres';
+
+  @override
+  String get autoShowSubtitlesSubtitle => 'Activer au démarrage de la lecture';
+
+  @override
+  String get subtitleFolderOption => 'Dossier des sous-titres';
+
+  @override
+  String get subtitleEncodingOption => 'Encodage des caractères';
+
+  @override
+  String get preferredSubtitleLanguageOption => 'Langue de sous-titre préférée';
+
+  @override
+  String get defaultSyncOption => 'Synchronisation par défaut';
+
+  @override
+  String get openSubtitlesApiKeyOption => 'Clé API OpenSubtitles';
+
+  @override
+  String get openSubtitlesApiKeyDialogHint =>
+      'Requis pour rechercher des sous-titres en ligne. Créez un compte gratuit sur opensubtitles.com pour obtenir votre clé.';
+
+  @override
+  String get openSubtitlesApiKeyNotSet => 'Non défini';
+
+  @override
+  String get openSubtitlesApiKeySet => 'Défini';
+
+  @override
+  String get openSubtitlesApiKeyMissingMessage =>
+      'Entrez votre clé API OpenSubtitles dans les paramètres pour rechercher des sous-titres en ligne';
+
+  @override
+  String get openSubtitlesApiKeyInvalidMessage =>
+      'Clé API invalide - vérifiez-la dans les paramètres';
 
   @override
   String get scaleModeOption => 'Mode d\'échelle';
-
-  @override
-  String get loadLastUsedOption => 'Charger le dernier sous-titre utilisé';
-
-  @override
-  String get hideWhenNoDialogOption => 'Masquer quand pas de dialogue';
 
   @override
   String get scaleModeFixed => 'Taille fixe';
@@ -1065,6 +640,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get scaleModeSmart => 'Intelligent (recommandé)';
+
+  @override
+  String get loadLastUsedOption => 'Charger le dernier sous-titre utilisé';
+
+  @override
+  String get hideWhenNoDialogOption => 'Masquer quand pas de dialogue';
+
+  @override
+  String get resetBehaviorButton => 'Réinitialiser le comportement';
 
   @override
   String get improveAnimationOption => 'Améliorer l\'animation de la police';
@@ -1091,13 +675,135 @@ class AppLocalizationsFr extends AppLocalizations {
   String get hdrSupportOption => 'Support HDR';
 
   @override
-  String get repeatNone => 'Aucune';
+  String get resetCompatibilityButton => 'Réinitialiser la compatibilité';
 
   @override
-  String get repeatVideo => 'Répétition : vidéo';
+  String get librarySection => 'Bibliothèque';
 
   @override
-  String get repeatPlaylist => 'Répétition : playlist';
+  String get sortByOption => 'Tri par défaut';
+
+  @override
+  String get sortDescOption => 'Ordre décroissant';
+
+  @override
+  String get libraryGridViewOption => 'Vue en grille de la bibliothèque';
+
+  @override
+  String get foldersGridViewOption => 'Vue en grille des dossiers';
+
+  @override
+  String get recentGridViewOption => 'Vue en grille des récents';
+
+  @override
+  String get hiddenFilesOption => 'Fichiers cachés';
+
+  @override
+  String get storageSection => 'Stockage';
+
+  @override
+  String get thumbnailCacheOption => 'Cache des miniatures';
+
+  @override
+  String get calculatingSize => 'Calcul en cours...';
+
+  @override
+  String get clearCacheButton => 'Effacer';
+
+  @override
+  String get backupSection => 'Sauvegarde';
+
+  @override
+  String get exportSettingsOption => 'Exporter les paramètres';
+
+  @override
+  String get importSettingsOption => 'Importer les paramètres';
+
+  @override
+  String get resetAllButton => 'Réinitialiser tous les paramètres';
+
+  @override
+  String get resetAllDialogTitle => 'Réinitialiser les paramètres';
+
+  @override
+  String get resetAllDialogBody =>
+      'Voulez-vous vraiment réinitialiser tous les paramètres par défaut ?';
+
+  @override
+  String get cancelButton => 'Annuler';
+
+  @override
+  String get confirmResetButton => 'Réinitialiser';
+
+  @override
+  String get settingsSavedMessage => 'Paramètres restaurés';
+
+  @override
+  String get clearCacheDialogTitle => 'Effacer le cache des miniatures';
+
+  @override
+  String get clearCacheDialogBody =>
+      'Toutes les miniatures en cache seront supprimées et régénérées à la prochaine ouverture de la bibliothèque.';
+
+  @override
+  String get cacheClearedMessage => 'Cache des miniatures effacé';
+
+  @override
+  String exportSuccessMessage(Object path) {
+    return 'Paramètres enregistrés dans : $path';
+  }
+
+  @override
+  String exportFailMessage(Object error) {
+    return 'Échec de l\'exportation : $error';
+  }
+
+  @override
+  String get importSuccessMessage => 'Paramètres importés avec succès';
+
+  @override
+  String importFailMessage(Object error) {
+    return 'Échec de l\'importation : $error';
+  }
+
+  @override
+  String get decoderAuto => 'Auto (recommandé)';
+
+  @override
+  String get decoderHW => 'HW+ (matériel)';
+
+  @override
+  String get decoderSW => 'SW (logiciel)';
+
+  @override
+  String get colorFormatYCbCr => 'YCbCr (défaut)';
+
+  @override
+  String get colorFormatRGBFull => 'RGB Full (couleurs vives)';
+
+  @override
+  String get colorFormatRGBLimited => 'RGB Limited';
+
+  @override
+  String get themeDark => 'Sombre';
+
+  @override
+  String get themeLight => 'Clair';
+
+  @override
+  String get themeSystem => 'Système';
+
+  @override
+  String get sortByName => 'Nom';
+
+  @override
+  String get sortBySize => 'Taille';
+
+  @override
+  String get sortByDuration => 'Durée';
+
+  @override
+  String get sortByDate => 'Date';
 
   @override
   String get videoModeContain => 'Contenir';
@@ -1124,93 +830,435 @@ class AppLocalizationsFr extends AppLocalizations {
   String get equalizerDialogTitle => 'Égaliseur graphique';
 
   @override
-  String get arabicLanguageOption => 'Arabe';
+  String get applyButton => 'Appliquer';
 
   @override
-  String get englishLanguageOption => 'Anglais';
+  String get appTitle => 'SR Player';
 
   @override
-  String get frenchLanguageOption => 'Français';
+  String get searchSettingsHint => 'Rechercher dans les réglages';
 
   @override
-  String get systemLanguageOption => 'Langue du système';
+  String get noSettingsFound => 'Aucun résultat';
 
   @override
-  String get chooseFont => 'Choisir la police';
+  String get continueWatching => 'Reprendre la lecture';
 
   @override
-  String get chooseBoost => 'Amplification par défaut (%)';
+  String get musicTab => 'Musique';
 
   @override
-  String get chooseAudioLanguage => 'Choisir la langue audio préférée';
+  String get searchSongsHint => 'Rechercher des morceaux';
 
   @override
-  String get chooseEncoding => 'Choisir l\'encodage';
+  String get playAllSongs => 'Tout lire';
 
   @override
-  String get chooseSubtitleLanguage =>
-      'Choisir la langue de sous-titre préférée';
+  String get shuffleSongs => 'Aléatoire';
 
   @override
-  String get openSubtitlesApiKeyDialogHint =>
-      'Requis pour rechercher des sous-titres en ligne. Créez un compte gratuit sur opensubtitles.com pour obtenir votre clé.';
+  String get nowPlaying => 'En cours de lecture';
 
   @override
-  String get syncDefault => 'Synchro par défaut (secondes)';
+  String get queueTitle => 'File d\'attente';
 
   @override
-  String get exampleSync => 'ex: -0.5 ou 1.0';
+  String get sleepTimerTitle => 'Minuteur de veille';
 
   @override
-  String get chooseAppearance => 'Choisir l\'apparence';
+  String get sleepTimerOff => 'Désactiver le minuteur';
 
   @override
-  String get chooseLanguage => 'Choisir la langue / Choose language';
+  String get minutesUnit => 'min';
 
   @override
-  String get playbackSpeedTitle => 'Vitesse de lecture';
+  String get noSongsFound => 'Aucun morceau sur cet appareil';
 
   @override
-  String get sortByTitle => 'Trier par';
+  String get foldersChip => 'Dossiers';
 
   @override
-  String get doubleTapSeekTitle => 'Durée du saut double appui';
+  String get playNextAction => 'Lire ensuite';
 
   @override
-  String get controlsHideDelayTitle => 'Délai masquage commandes';
+  String get addToQueueAction => 'Ajouter à la file';
 
   @override
-  String get seconds2 => '2 secondes';
+  String get stopMusicAction => 'Arrêter la lecture';
 
   @override
-  String get seconds4 => '4 secondes';
+  String get musicPermissionNeeded => 'L\'autorisation d\'accès à l\'audio est requise';
 
   @override
-  String get seconds5 => '5 secondes';
+  String get musicOpenSettings => 'Ouvrir les paramètres';
 
   @override
-  String get seconds6 => '6 secondes';
+  String get allSongsChip => 'Tout';
 
   @override
-  String get seconds10 => '10 secondes';
+  String get searchVideosHint => 'Rechercher des vidéos';
 
   @override
-  String get seconds10b => '10 secondes';
+  String get libraryTab => 'Bibliothèque';
 
   @override
-  String get seconds15 => '15 secondes';
+  String get videosTab => 'Vidéos';
 
   @override
-  String get seconds30 => '30 secondes';
+  String get seriesTab => 'Séries';
 
   @override
-  String get longPressSpeedTitle => 'Vitesse appui long';
+  String get noSeriesFound => 'Aucun épisode à regrouper';
 
   @override
-  String get gestureSensitivityTitle => 'Sensibilité gestes';
+  String get seasonLabel => 'Saison';
 
   @override
-  String get subtitlePreviewText => 'Bienvenue sur SR Player';
+  String get episodeLabel => 'épisodes';
+
+  @override
+  String get watchedStatus => 'Vu';
+
+  @override
+  String get continueLabel => 'Continuer';
+
+  @override
+  String get newEpisodeStatus => 'Nouveau';
+
+  @override
+  String get myFilesTab => 'Mes fichiers';
+
+  @override
+  String get recentTab => 'Récents';
+
+  @override
+  String get personalTab => 'Personnel';
+
+  @override
+  String get collectionsTooltip => 'Collections';
+
+  @override
+  String get viewOptionsTooltip => 'Options d\'affichage et de tri';
+
+  @override
+  String get searchTooltip => 'Rechercher';
+
+  @override
+  String get favoritesLabel => 'Favoris';
+
+  @override
+  String get playlistLabel => 'Liste de lecture';
+
+  @override
+  String get queueLabel => 'File d\'attente';
+
+  @override
+  String get gridView => 'Grille';
+
+  @override
+  String get listView => 'Liste';
+
+  @override
+  String get descending => 'Décroissant';
+
+  @override
+  String get ascending => 'Croissant';
+
+  @override
+  String get noPreviousVideo => 'Aucune vidéo précédente';
+
+  @override
+  String selectedCount(Object selected, Object total) {
+    return '$selected / $total sélectionné(s)';
+  }
+
+  @override
+  String get shareFiles => 'Partager les fichiers';
+
+  @override
+  String hiddenFilesToast(Object count) {
+    return '$count fichier(s) masqué(s)';
+  }
+
+  @override
+  String get backToFolders => 'Retour aux dossiers';
+
+  @override
+  String videosCount(Object count) {
+    return '$count vidéo(s)';
+  }
+
+  @override
+  String get playVideo => 'Lire';
+
+  @override
+  String get videoInfo => 'Infos vidéo';
+
+  @override
+  String get addToFavorites => 'Ajouter aux favoris';
+
+  @override
+  String get removeFromFavorites => 'Retirer des favoris';
+
+  @override
+  String get addToPlaylist => 'Ajouter à la playlist';
+
+  @override
+  String get alreadyInPlaylist => 'Déjà dans la liste';
+
+  @override
+  String get addedToPlaylist => 'Ajouté à la liste';
+
+  @override
+  String get alreadyInPlaylistToast => 'Fichier déjà dans la liste';
+
+  @override
+  String get renameFile => 'Renommer';
+
+  @override
+  String get share => 'Partager';
+
+  @override
+  String get copyPath => 'Copier le chemin';
+
+  @override
+  String get openInFileManager => 'Ouvrir dans le gestionnaire';
+
+  @override
+  String get hide => 'Masquer';
+
+  @override
+  String get unhide => 'Afficher';
+
+  @override
+  String get delete => 'Supprimer';
+
+  @override
+  String get playAll => 'Tout lire';
+
+  @override
+  String get shufflePlay => 'Lecture aléatoire';
+
+  @override
+  String get hideAll => 'Tout masquer';
+
+  @override
+  String get unhideAll => 'Tout afficher';
+
+  @override
+  String get deleteFolder => 'Supprimer le dossier';
+
+  @override
+  String get renameDialogTitle => 'Renommer';
+
+  @override
+  String get newNameHint => 'Nouveau nom';
+
+  @override
+  String get okButton => 'OK';
+
+  @override
+  String get deleteFileTitle => 'Supprimer le fichier';
+
+  @override
+  String deleteFileConfirm(Object name) {
+    return 'Voulez-vous vraiment supprimer \"$name\" ?';
+  }
+
+  @override
+  String get deleteFilesTitle => 'Supprimer les fichiers';
+
+  @override
+  String deleteFilesConfirm(Object count) {
+    return 'Voulez-vous vraiment supprimer $count vidéo(s) ?';
+  }
+
+  @override
+  String get deleteFolderTitle => 'Supprimer le dossier';
+
+  @override
+  String deleteFolderConfirm(Object count) {
+    return 'Voulez-vous vraiment supprimer $count vidéo(s) ?';
+  }
+
+  @override
+  String fileDeletedToast(Object name) {
+    return '\"$name\" supprimé';
+  }
+
+  @override
+  String filesDeletedToast(Object count) {
+    return '$count vidéo(s) supprimée(s)';
+  }
+
+  @override
+  String get renameSuccess => 'Renommé avec succès';
+
+  @override
+  String renameFailed(Object error) {
+    return 'Échec du renommage : $error';
+  }
+
+  @override
+  String get pathCopiedToast => 'Chemin copié';
+
+  @override
+  String get fileManagerError =>
+      'Impossible d\'ouvrir le gestionnaire de fichiers';
+
+  @override
+  String get comingSoon => 'Bientôt disponible';
+
+  @override
+  String get cancel => 'Annuler';
+
+  @override
+  String hideFilesToast(Object count) {
+    return '$count fichier(s) masqué(s)';
+  }
+
+  @override
+  String folderVideosCount(Object count, Object size) {
+    return '$count vidéo(s)  •  $size';
+  }
+
+  @override
+  String get screenLocked => 'Écran verrouillé';
+
+  @override
+  String get colorAdjustment => 'Réglage des couleurs';
+
+  @override
+  String get playbackSpeed => 'Vitesse de lecture';
+
+  @override
+  String get speed => 'Vitesse';
+
+  @override
+  String get custom => 'Personnalisé';
+
+  @override
+  String get apply => 'Appliquer';
+
+  @override
+  String get sleepTimer => 'Minuteur';
+
+  @override
+  String get selectTimeMinutes => 'Sélectionnez la durée (minutes)';
+
+  @override
+  String get customMinute => 'Personnalisé (minute)';
+
+  @override
+  String get start => 'Démarrer';
+
+  @override
+  String resumeFrom(Object time) {
+    return 'Reprendre à $time';
+  }
+
+  @override
+  String get tapToStartFromBeginning => 'Appuyez pour revenir au début';
+
+  @override
+  String get subtitleSettings => 'Paramètres des sous-titres';
+
+  @override
+  String get audioSettings => 'Paramètres audio';
+
+  @override
+  String get more => 'Plus';
+
+  @override
+  String get playlistEditor => 'Éditeur de playlist';
+
+  @override
+  String get releaseToOpen => 'Relâchez pour ouvrir';
+
+  @override
+  String get slideToUnlock => 'Glissez pour déverrouiller →';
+
+  @override
+  String get subtitleLoaded => '✅ Sous-titre chargé';
+
+  @override
+  String subtitleLoadFailed(Object error) {
+    return 'Échec du chargement du sous-titre : $error';
+  }
+
+  @override
+  String get externalSubtitleRemoved => 'Sous-titre externe supprimé';
+
+  @override
+  String playerError(Object error) {
+    return 'Impossible de lire le fichier : $error';
+  }
+
+  @override
+  String statsResolution(Object height, Object res, Object width) {
+    return 'Résolution : $width×$height ($res)';
+  }
+
+  @override
+  String statsCodec(Object codec) {
+    return 'Codec : $codec';
+  }
+
+  @override
+  String statsFps(Object fps) {
+    return 'Images par seconde : $fps fps';
+  }
+
+  @override
+  String statsHdr(Object status) {
+    return 'HDR : $status';
+  }
+
+  @override
+  String statsHw(Object status) {
+    return 'Accélération matérielle : $status';
+  }
+
+  @override
+  String statsPosition(Object dur, Object pos) {
+    return 'Position : $pos / $dur';
+  }
+
+  @override
+  String statsSpeed(Object speed) {
+    return 'Vitesse : ${speed}x';
+  }
+
+  @override
+  String statsAudioDelay(Object delay) {
+    return 'Délai audio : ${delay}s';
+  }
+
+  @override
+  String statsSubSync(Object sync) {
+    return 'Synchro sous-titres : ${sync}s';
+  }
+
+  @override
+  String get yes => 'Oui';
+
+  @override
+  String get no => 'Non';
+
+  @override
+  String get enabled => 'Activé';
+
+  @override
+  String get disabled => 'Désactivé';
+
+  @override
+  String get nightModeOn => 'Mode nuit activé';
+
+  @override
+  String get nightModeOff => 'Mode nuit désactivé';
+
+  @override
+  String get sleepTimerStopped => 'Lecture arrêtée par le minuteur';
 
   @override
   String get noActiveTrack => 'Aucune piste active';
@@ -1222,7 +1270,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioTracks => 'Pistes audio';
 
   @override
-  String audioTracksCount(int count) {
+  String audioTracksCount(Object count) {
     return '$count pistes';
   }
 
@@ -1230,77 +1278,33 @@ class AppLocalizationsFr extends AppLocalizations {
   String get volumeLevel => 'Niveau de volume';
 
   @override
-  String get audioBoostLabel => 'تعزيز الصوت';
-
-  @override
   String get equalizerLabel => 'Égaliseur';
-
-  @override
-  String get presetOff => 'إيقاف';
-
-  @override
-  String get presetRock => 'روك';
-
-  @override
-  String get presetPop => 'بوب';
-
-  @override
-  String get presetMovie => 'أفلام';
-
-  @override
-  String get presetClassical => 'كلاسيكي';
-
-  @override
-  String get presetJazz => 'جاز';
-
-  @override
-  String get presetSpeech => 'خطاب';
-
-  @override
-  String get presetCustom => 'مخصص';
 
   @override
   String get audioSyncLabel => 'Synchronisation audio';
 
   @override
-  String get outputSectionLabel => 'المخرجات';
-
-  @override
-  String get outputStereo => 'ستيريو';
-
-  @override
-  String get outputMono => 'أحادي';
-
-  @override
-  String get outputLeft => 'يسار فقط';
-
-  @override
-  String get outputRight => 'يمين فقط';
-
-  @override
-  String get output51Downmix => 'خفض 5.1';
-
-  @override
-  String get outputPassthrough => 'تمرير مباشر';
-
-  @override
-  String get preferredAudioSectionLabel => 'اللغة المفضلة';
-
-  @override
-  String get playbackSectionLabel => 'التشغيل';
-
-  @override
   String get audioInfo => 'Infos audio';
 
   @override
-  String channelsCount(String channels) {
-    return '$channels قنوات';
+  String audioTrackNumber(Object number) {
+    return 'Piste audio $number';
   }
 
   @override
-  String audioTrackNumber(int number) {
-    return 'Piste audio $number';
-  }
+  String get mute => 'Couper le son';
+
+  @override
+  String get bassBoostLabel => 'Bass Boost';
+
+  @override
+  String get trebleBoostLabel => 'Treble Boost';
+
+  @override
+  String get bassBoostDesc => 'Amplifie les basses fréquences';
+
+  @override
+  String get trebleBoostDesc => 'Amplifie les hautes fréquences';
 
   @override
   String get openGraphicEqualizer => 'Ouvrir l\'égaliseur graphique';
@@ -1309,26 +1313,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get bands10 => '10 bandes';
 
   @override
-  String get trebleBoostLabel => 'Treble Boost';
-
-  @override
-  String get trebleBoostDesc => 'Amplifie les hautes fréquences';
-
-  @override
-  String get normalizeVolumeLabel => 'تطبيع مستوى الصوت';
-
-  @override
-  String get normalizeVolumeDesc => 'الحفاظ على مستويات صوت متسقة';
-
-  @override
   String get audioDelay => 'Délai audio';
 
   @override
   String get audioDelayHelp =>
       'Valeur négative avance l\'audio, positive le retarde';
-
-  @override
-  String get noAudioInfo => 'Aucune information audio';
 
   @override
   String get language => 'Langue';
@@ -1346,13 +1335,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get bitrate => 'Débit';
 
   @override
-  String get sampleRate => 'معدل العينة';
-
-  @override
-  String get bitDepth => 'عمق البت';
-
-  @override
   String get unknown => 'Inconnu';
+
+  @override
+  String get noAudioInfo => 'Aucune information audio';
 
   @override
   String get subtitleLabel => 'Sous-titres';
@@ -1361,7 +1347,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get embeddedSubtitles => 'Sous-titres intégrés';
 
   @override
-  String embeddedSubtitlesCount(int count) {
+  String embeddedSubtitlesCount(Object count) {
     return '$count pistes';
   }
 
@@ -1390,7 +1376,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get advancedOptions => 'Options avancées';
 
   @override
-  String subtitleTrackNumber(int number) {
+  String subtitleTrackNumber(Object number) {
     return 'Sous-titre $number';
   }
 
@@ -1398,13 +1384,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get pickSubtitleFile => 'Choisir un fichier de sous-titres';
 
   @override
-  String get searchOnlineSubtitles => 'بحث عبر الإنترنت';
-
-  @override
   String get removeExternalSubtitle => 'Supprimer le sous-titre externe';
 
   @override
   String get fontSize => 'Taille de police';
+
+  @override
+  String get systemDefaultFont => 'Système par défaut';
 
   @override
   String get textBackground => 'Arrière-plan du texte';
@@ -1435,178 +1421,28 @@ class AppLocalizationsFr extends AppLocalizations {
   String get saveAsDefaultDesc => 'Appliquer à toutes les vidéos';
 
   @override
-  String get pickColor => 'Choisir une couleur';
-
-  @override
-  String get subtitlesLoaded => 'تم تحميل الترجمة';
-
-  @override
-  String subtitleLoadFailed(String error) {
-    return 'Échec du chargement du sous-titre : $error';
-  }
-
-  @override
-  String get externalSubtitleLabel => 'Sous-titre externe';
-
-  @override
-  String get externalSubtitleRemoved => 'Sous-titre externe supprimé';
-
-  @override
-  String get systemDefaultFont => 'Système par défaut';
-
-  @override
-  String get screenLocked => 'Écran verrouillé';
-
-  @override
-  String get subtitleSettings => 'Paramètres des sous-titres';
-
-  @override
-  String get audioSettings => 'Paramètres audio';
-
-  @override
-  String get more => 'Plus';
-
-  @override
-  String get playbackSpeed => 'Vitesse de lecture';
-
-  @override
-  String get speed => 'Vitesse';
-
-  @override
-  String get custom => 'Personnalisé';
-
-  @override
-  String get apply => 'Appliquer';
-
-  @override
-  String get sleepTimer => 'Minuteur';
-
-  @override
-  String get selectTimeMinutes => 'Sélectionnez la durée (minutes)';
-
-  @override
-  String get sleepTimerStopped => 'Lecture arrêtée par le minuteur';
-
-  @override
-  String get sleepTimerStoppedMessage =>
-      'Lecture arrêtée par la minuterie de veille';
-
-  @override
-  String get customMinute => 'Personnalisé (minute)';
-
-  @override
-  String get start => 'Démarrer';
-
-  @override
-  String get tapToStartFromBeginning => 'Appuyez pour revenir au début';
-
-  @override
-  String get openSubtitlesApiKeyMissingMessage =>
-      'Entrez votre clé API OpenSubtitles dans les paramètres pour rechercher des sous-titres en ligne';
-
-  @override
-  String get openSubtitlesApiKeyInvalidMessage =>
-      'Clé API invalide - vérifiez-la dans les paramètres';
-
-  @override
-  String get noSubtitlesFound => 'لم يتم العثور على ترجمات.';
-
-  @override
-  String downloadFailed(String error) {
-    return 'فشل التنزيل: $error';
-  }
-
-  @override
-  String get playlistEditor => 'Éditeur de playlist';
-
-  @override
-  String get releaseToOpen => 'Relâchez pour ouvrir';
-
-  @override
-  String get slideToUnlock => 'Glissez pour déverrouiller →';
-
-  @override
-  String get nightModeOn => 'Mode nuit activé';
-
-  @override
-  String get nightModeOff => 'Mode nuit désactivé';
-
-  @override
-  String playerError(String error) {
-    return 'Impossible de lire le fichier : $error';
-  }
-
-  @override
-  String get smartEnhanceWaitMessage =>
-      'Smart Enhance : attendez d\'abord le début de la lecture';
-
-  @override
-  String get hwDecodeFallbackMessage =>
-      'Le matériel de l\'appareil ne prend pas en charge le décodage automatique de ce format ; basculé sur le décodage logiciel.';
-
-  @override
-  String get snapshotSavedMessage => 'Capture enregistrée dans la galerie';
-
-  @override
-  String get snapshotSaveFailedMessage =>
-      'Échec de l\'enregistrement dans la galerie';
-
-  @override
-  String get addedToFavoritesMessage => 'Ajouté aux favoris';
-
-  @override
-  String get removedFromFavoritesMessage => 'Retiré des favoris';
-
-  @override
-  String get addedToPlaylist => 'Ajouté à la liste';
-
-  @override
-  String get alreadyInPlaylistToast => 'Fichier déjà dans la liste';
-
-  @override
-  String get colorAdjustment => 'Réglage des couleurs';
-
-  @override
-  String get colorAdjustmentTitle => 'Réglage des couleurs';
-
-  @override
-  String get brightness => 'Luminosité';
-
-  @override
-  String get contrast => 'Contraste';
-
-  @override
-  String get saturation => 'Saturation';
-
-  @override
-  String get hue => 'Teinte';
-
-  @override
-  String get autoOption => 'تلقائي';
-
-  @override
-  String get bassBoostLabel => 'Bass Boost';
-
-  @override
-  String get bassBoostDesc => 'Amplifie les basses fréquences';
-
-  @override
-  String get replayGainLabel => 'ReplayGain';
-
-  @override
-  String get replayGainDesc => 'تطبيع مستوى الصوت بين المقاطع';
-
-  @override
-  String get skipSilenceLabel => 'تخطي الصمت';
-
-  @override
-  String get skipSilenceDesc => 'تخطي الأجزاء الصامتة من الصوت';
-
-  @override
-  String get graphicEqualizerPanelTitle => 'المعادل الرسومي';
+  String get screenshot => 'Capture d\'écran';
 
   @override
   String get repeatOff => 'Répétition : désactivée';
+
+  @override
+  String get screenLockDisabled => 'Verrouillage écran : désactivé';
+
+  @override
+  String get screenLockEnabled => 'Verrouillage écran : activé';
+
+  @override
+  String get hideVideoInfo => 'Masquer les infos vidéo';
+
+  @override
+  String get showVideoInfo => 'Afficher les infos vidéo';
+
+  @override
+  String get aspectRatio => 'Ratio d\'affichage';
+
+  @override
+  String get contain => 'Contenir';
 
   @override
   String get cover => 'Couvrir';
@@ -1618,7 +1454,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get stretch => 'Étirer';
 
   @override
-  String get contain => 'Contenir';
+  String get free => 'Libre (Glisser/Pincer)';
+
+  @override
+  String get pip => 'Picture-in-Picture';
+
+  @override
+  String get repeatAB => 'Répétition A-B';
 
   @override
   String get repeatABDisabled => 'Désactivé';
@@ -1628,12 +1470,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get repeatABActive => 'A-B actif';
-
-  @override
-  String get aspectRatio => 'Ratio d\'affichage';
-
-  @override
-  String get repeatAB => 'Répétition A-B';
 
   @override
   String get setPointA => 'Définir le point de départ (A)';
@@ -1660,7 +1496,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get playerSettings => 'Paramètres du lecteur';
 
   @override
-  String playbackSpeedWithValue(double speed) {
+  String playbackSpeedWithValue(Object speed) {
     return 'Vitesse de lecture (${speed}x)';
   }
 
@@ -1671,72 +1507,333 @@ class AppLocalizationsFr extends AppLocalizations {
   String get statsForNerds => 'Stats pour les curieux';
 
   @override
-  String get sortByName => 'Nom';
+  String get graphicEqualizerTitle => 'Égaliseur graphique';
 
   @override
-  String get sortBySize => 'Taille';
+  String get pickColor => 'Choisir une couleur';
 
   @override
-  String get sortByDuration => 'Durée';
+  String get searchHint => 'Rechercher une vidéo...';
 
   @override
-  String get sortByDate => 'Date';
+  String get noResults => 'Aucun résultat';
 
   @override
-  String get yes => 'Oui';
+  String get noVideosFound => 'Aucune vidéo trouvée';
 
   @override
-  String get no => 'Non';
+  String get noRecentVideos => 'Aucune vidéo regardée';
 
   @override
-  String get enabled => 'Activé';
-
-  @override
-  String get disabled => 'Désactivé';
-
-  @override
-  String statsResolution(String w, String h, String name, Object height,
-      Object res, Object width) {
-    return 'Résolution : $width×$height ($res)';
+  String fileCount(Object count) {
+    return '$count fichier(s)';
   }
 
   @override
-  String statsCodec(String codec) {
-    return 'Codec : $codec';
+  String get clear => 'Effacer';
+
+  @override
+  String get noFoldersFound => 'Aucun dossier trouvé';
+
+  @override
+  String folderVideoCount(Object count, Object size) {
+    return '$count vidéo(s)  •  $size';
   }
 
   @override
-  String statsFps(String fps) {
-    return 'Images par seconde : $fps fps';
+  String get openFileHint =>
+      'Appuyez sur \"Ouvrir un fichier\" pour sélectionner une vidéo';
+
+  @override
+  String get chooseFont => 'Choisir la police';
+
+  @override
+  String get chooseBoost => 'Amplification par défaut (%)';
+
+  @override
+  String get chooseAudioLanguage => 'Choisir la langue audio préférée';
+
+  @override
+  String get chooseEncoding => 'Choisir l\'encodage';
+
+  @override
+  String get chooseSubtitleLanguage =>
+      'Choisir la langue de sous-titre préférée';
+
+  @override
+  String get syncDefault => 'Synchro par défaut (secondes)';
+
+  @override
+  String get exampleSync => 'ex: -0.5 ou 1.0';
+
+  @override
+  String get chooseAppearance => 'Choisir l\'apparence';
+
+  @override
+  String get chooseLanguage => 'Choisir la langue / Choose language';
+
+  @override
+  String get playbackSpeedTitle => 'Vitesse de lecture';
+
+  @override
+  String get sortByTitle => 'Trier par';
+
+  @override
+  String get doubleTapSeekTitle => 'Durée du saut double appui';
+
+  @override
+  String get controlsHideDelayTitle => 'Délai masquage commandes';
+
+  @override
+  String get longPressSpeedTitle => 'Vitesse appui long';
+
+  @override
+  String get gestureSensitivityTitle => 'Sensibilité gestes';
+
+  @override
+  String get seconds5 => '5 secondes';
+
+  @override
+  String get seconds10 => '10 secondes';
+
+  @override
+  String get seconds15 => '15 secondes';
+
+  @override
+  String get seconds30 => '30 secondes';
+
+  @override
+  String get seconds2 => '2 secondes';
+
+  @override
+  String get seconds4 => '4 secondes';
+
+  @override
+  String get seconds6 => '6 secondes';
+
+  @override
+  String get seconds10b => '10 secondes';
+
+  @override
+  String get hiddenFilesTitle => 'Fichiers cachés';
+
+  @override
+  String get showAll => 'Tout afficher';
+
+  @override
+  String get noHiddenFiles => 'Aucun fichier caché';
+
+  @override
+  String get show => 'Afficher';
+
+  @override
+  String get unhideAllConfirmTitle => 'Afficher tous les fichiers';
+
+  @override
+  String get unhideAllConfirmBody =>
+      'Voulez-vous afficher tous les fichiers cachés ?';
+
+  @override
+  String get fileInfo => 'Informations fichier';
+
+  @override
+  String get sizeLabel => 'Taille';
+
+  @override
+  String get folderLabel => 'Dossier';
+
+  @override
+  String get dateLabel => 'Date';
+
+  @override
+  String get extensionLabel => 'Extension';
+
+  @override
+  String get videoInfoLabel => 'Infos vidéo';
+
+  @override
+  String get durationLabel => 'Durée';
+
+  @override
+  String get pathLabel => 'Chemin';
+
+  @override
+  String get playlistTitle => 'Liste de lecture';
+
+  @override
+  String get emptyPlaylist => 'Liste de lecture vide';
+
+  @override
+  String get colorAdjustmentTitle => 'Réglage des couleurs';
+
+  @override
+  String get brightness => 'Luminosité';
+
+  @override
+  String get contrast => 'Contraste';
+
+  @override
+  String get saturation => 'Saturation';
+
+  @override
+  String get hue => 'Teinte';
+
+  @override
+  String get subtitlePreviewText => 'Bienvenue sur SR Player';
+
+  @override
+  String get thumbnailError => 'Échec du chargement de l\'image';
+
+  @override
+  String get sleepTimerStoppedMessage =>
+      'Lecture arrêtée par la minuterie de veille';
+
+  @override
+  String get smartEnhanceWaitMessage =>
+      'Smart Enhance : attendez d\'abord le début de la lecture';
+
+  @override
+  String get hwDecodeFallbackMessage =>
+      'Le matériel de l\'appareil ne prend pas en charge le décodage automatique de ce format ; basculé sur le décodage logiciel.';
+
+  @override
+  String get snapshotSavedMessage => 'Capture enregistrée dans la galerie';
+
+  @override
+  String get snapshotSaveFailedMessage =>
+      'Échec de l\'enregistrement dans la galerie';
+
+  @override
+  String get addedToFavoritesMessage => 'Ajouté aux favoris';
+
+  @override
+  String get removedFromFavoritesMessage => 'Retiré des favoris';
+
+  @override
+  String get thumbnailExtractFailed => 'Impossible d\'extraire la miniature';
+
+  @override
+  String get fileNotFoundMessage => 'Fichier introuvable';
+
+  @override
+  String get outputFileEmptyMessage => 'Le fichier de sortie est vide';
+
+  @override
+  String get ffmpegFailedMessage => 'Échec du traitement de la vidéo';
+
+  @override
+  String get timeoutMessage => 'Délai dépassé';
+
+  @override
+  String get externalSubtitleLabel => 'Sous-titre externe';
+
+  @override
+  String get searchOnlineSubtitles => 'Rechercher des sous-titres en ligne';
+
+  @override
+  String get noSubtitlesFound => 'Aucun sous-titre trouvé';
+
+  @override
+  String downloadFailed(Object error) {
+    return 'Échec du téléchargement : $error';
   }
 
   @override
-  String statsHdr(String hdr, Object status) {
-    return 'HDR : $status';
-  }
+  String get audioBoostLabel => 'Amplification audio';
 
   @override
-  String statsHw(String hw, Object status) {
-    return 'Accélération matérielle : $status';
-  }
+  String get equalizerPresetLabel => 'Préréglage';
 
   @override
-  String statsPosition(String pos, String dur) {
-    return 'Position : $pos / $dur';
-  }
+  String get presetOff => 'Désactivé';
 
   @override
-  String statsSpeed(String speed) {
-    return 'Vitesse : ${speed}x';
-  }
+  String get presetRock => 'Rock';
 
   @override
-  String statsAudioDelay(String delay) {
-    return 'Délai audio : ${delay}s';
-  }
+  String get presetPop => 'Pop';
 
   @override
-  String statsSubSync(String sync) {
-    return 'Synchro sous-titres : ${sync}s';
+  String get presetMovie => 'Cinéma';
+
+  @override
+  String get presetClassical => 'Classique';
+
+  @override
+  String get presetJazz => 'Jazz';
+
+  @override
+  String get presetSpeech => 'Parole';
+
+  @override
+  String get presetCustom => 'Personnalisé';
+
+  @override
+  String get normalizeVolumeLabel => 'Normaliser le volume';
+
+  @override
+  String get normalizeVolumeDesc =>
+      'Uniformiser automatiquement le volume entre les clips';
+
+  @override
+  String get skipSilenceLabel => 'Ignorer les silences';
+
+  @override
+  String get skipSilenceDesc =>
+      'Ignorer automatiquement les passages silencieux pendant la lecture';
+
+  @override
+  String get replayGainLabel => 'ReplayGain';
+
+  @override
+  String get replayGainDesc =>
+      'Ajuster le volume selon les données du fichier';
+
+  @override
+  String get outputSectionLabel => 'Sortie';
+
+  @override
+  String get outputStereo => 'Stéréo';
+
+  @override
+  String get outputMono => 'Mono';
+
+  @override
+  String get outputLeft => 'Canal gauche';
+
+  @override
+  String get outputRight => 'Canal droit';
+
+  @override
+  String get output51Downmix => 'Downmix 5.1';
+
+  @override
+  String get outputPassthrough => 'Passthrough';
+
+  @override
+  String get preferredAudioSectionLabel => 'Audio préféré';
+
+  @override
+  String get autoOption => 'Auto';
+
+  @override
+  String get playbackSectionLabel => 'Lecture';
+
+  @override
+  String get sampleRate => 'Fréquence d\'échantillonnage';
+
+  @override
+  String get bitDepth => 'Profondeur de bits';
+
+  @override
+  String get restorePreviousVolume => 'Restaurer le volume précédent';
+
+  @override
+  String get graphicEqualizerPanelTitle =>
+      'Égaliseur graphique (10 bandes)';
+
+  @override
+  String channelsCount(Object count) {
+    return '$count canaux';
   }
 }
