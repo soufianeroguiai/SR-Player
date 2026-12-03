@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../models/video_item.dart';
 import '../l10n/app_localizations.dart';
+import '../widgets/expressive_header.dart';
+import '../widgets/video_thumbnail_loader.dart';
 
 class InfoScreen extends StatelessWidget {
   final VideoItem video;
@@ -11,77 +14,196 @@ class InfoScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final t = AppLocalizations.of(context)!;
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(video.name),
-        leading: IconButton(icon: const Icon(Symbols.arrow_back_rounded), onPressed: () => Navigator.pop(context)),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(children: [
-          Container(
-            width: 100, height: 100,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [cs.primaryContainer, cs.secondaryContainer],
-                begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(28),
+      body: Column(
+        children: [
+          ExpressiveHeader(title: t.videoInfo),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+              children: [
+                _hero(cs),
+                const SizedBox(height: 20),
+                _label(cs, t.fileInfo),
+                _group(cs, [
+                  _row(cs, Symbols.storage_rounded, t.sizeLabel,
+                      video.formattedSize, cs.primaryContainer, cs.onPrimaryContainer),
+                  _row(cs, Symbols.folder_rounded, t.folderLabel, video.folder,
+                      cs.secondaryContainer, cs.onSecondaryContainer),
+                  _row(cs, Symbols.calendar_today_rounded, t.dateLabel,
+                      video.formattedDate, cs.tertiaryContainer, cs.onTertiaryContainer),
+                  _row(cs, Symbols.label_rounded, t.extensionLabel,
+                      video.extension.toUpperCase(), cs.primaryContainer,
+                      cs.onPrimaryContainer),
+                ]),
+                const SizedBox(height: 20),
+                _label(cs, t.videoInfoLabel),
+                _group(cs, [
+                  _row(cs, Symbols.timer_rounded, t.durationLabel,
+                      video.formattedDuration, cs.secondaryContainer,
+                      cs.onSecondaryContainer),
+                ]),
+                const SizedBox(height: 20),
+                _label(cs, t.pathLabel),
+                _group(cs, [_pathRow(context, cs, t)]),
+              ],
             ),
-            child: Icon(Symbols.movie_rounded, color: cs.onPrimaryContainer, size: 52),
           ),
-          const SizedBox(height: 16),
-          Text(video.name, textAlign: TextAlign.center,
-              style: TextStyle(color: cs.onSurface, fontSize: 16, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 24),
-          _section(context, t.fileInfo, [
-            _row(context, Symbols.storage_rounded, t.sizeLabel, video.formattedSize),
-            _row(context, Symbols.folder_rounded, t.folderLabel, video.folder),
-            _row(context, Symbols.calendar_today_rounded, t.dateLabel, video.formattedDate),
-            _row(context, Symbols.label_rounded, t.extensionLabel, video.extension.toUpperCase()),
-          ]),
-          const SizedBox(height: 16),
-          _section(context, t.videoInfoLabel, [
-            _row(context, Symbols.timer_rounded, t.durationLabel, video.formattedDuration),
-          ]),
-          const SizedBox(height: 16),
-          _section(context, t.pathLabel, [
-            Padding(padding: const EdgeInsets.all(16),
-              child: SelectableText(video.path,
-                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12, height: 1.5))),
-          ]),
-        ]),
+        ],
       ),
     );
   }
 
-  Widget _section(BuildContext context, String title, List<Widget> children) {
-    final cs = Theme.of(context).colorScheme;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(padding: const EdgeInsets.only(left: 4, bottom: 10),
-        child: Text(title, style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700, fontSize: 13))),
-      Container(
-        decoration: BoxDecoration(color: cs.surfaceContainerLow, borderRadius: BorderRadius.circular(16)),
-        clipBehavior: Clip.antiAlias,
-        child: Column(children: List.generate(children.length, (i) => Column(children: [
-          children[i],
-          if (i < children.length - 1) Divider(height: 1, indent: 56, color: cs.outlineVariant),
-        ]))),
+  /// بطاقة علوية: صورة مصغّرة + اسم الملف + رقائق (الحجم، الامتداد، المدة).
+  Widget _hero(ColorScheme cs) {
+    Widget pill(String text) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: cs.tertiary.withValues(alpha: 0.2),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(text,
+              style: TextStyle(
+                  color: cs.onTertiaryContainer,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600)),
+        );
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cs.tertiaryContainer,
+        borderRadius: BorderRadius.circular(28),
       ),
-    ]);
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: SizedBox(
+              width: 112,
+              height: 92,
+              child: VideoThumbnailLoader(video: video, width: 112, height: 92),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  video.name,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: cs.onTertiaryContainer,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  pill(video.formattedSize),
+                  pill(video.extension.toUpperCase()),
+                  pill(video.formattedDuration),
+                ]),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
-  Widget _row(BuildContext context, IconData icon, String label, String value) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  Widget _label(ColorScheme cs, String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+        child: Text(title,
+            style: TextStyle(
+                color: cs.primary, fontWeight: FontWeight.w600, fontSize: 13.5)),
+      );
+
+  /// صفوف مقسّمة: كل صف حاوية مستقلة بفاصل 2px، الأول والأخير بحواف كبيرة.
+  Widget _group(ColorScheme cs, List<Widget> rows) {
+    return Column(
+      children: [
+        for (var i = 0; i < rows.length; i++)
+          Padding(
+            padding: EdgeInsets.only(bottom: i == rows.length - 1 ? 0 : 2),
+            child: Material(
+              color: cs.surfaceContainerHigh,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(i == 0 ? 24 : 6),
+                bottom: Radius.circular(i == rows.length - 1 ? 24 : 6),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: rows[i],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _icon(IconData icon, Color bg, Color fg) => Container(
+        width: 40,
+        height: 40,
+        decoration:
+            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
+        child: Icon(icon, color: fg, size: 21),
+      );
+
+  Widget _row(ColorScheme cs, IconData icon, String label, String value,
+      Color bg, Color fg) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(children: [
-        Container(width: 36, height: 36,
-          decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
-          child: Icon(icon, color: cs.onSurfaceVariant, size: 20)),
+        _icon(icon, bg, fg),
         const SizedBox(width: 12),
-        Text(label, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
-        const Spacer(),
-        Flexible(child: Text(value, style: TextStyle(color: cs.onSurface, fontSize: 13, fontWeight: FontWeight.w600),
-            overflow: TextOverflow.ellipsis)),
+        Text(label, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13.5)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                color: cs.onSurface, fontSize: 13.5, fontWeight: FontWeight.w600),
+          ),
+        ),
       ]),
+    );
+  }
+
+  Widget _pathRow(BuildContext context, ColorScheme cs, AppLocalizations t) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _icon(Symbols.folder_open_rounded, cs.surfaceContainerHighest,
+              cs.onSurfaceVariant),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: SelectableText(
+                video.path,
+                style: TextStyle(
+                    color: cs.onSurfaceVariant, fontSize: 12.5, height: 1.5),
+              ),
+            ),
+          ),
+          IconButton(
+            icon: Icon(Symbols.content_copy_rounded,
+                color: cs.onSurfaceVariant, size: 20),
+            tooltip: t.copyPath,
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: video.path));
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(t.pathCopiedToast)));
+            },
+          ),
+        ],
+      ),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../models/playlist.dart';
 import '../providers/library_provider.dart';
 import '../l10n/app_localizations.dart';
+import '../widgets/expressive_header.dart';
 import 'playlist_screen.dart';
 
 class PlaylistsScreen extends StatelessWidget {
@@ -93,64 +94,77 @@ class PlaylistsScreen extends StatelessWidget {
     final playlists = context.watch<LibraryProvider>().playlists;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(t.playlistLabel),
-        leading: IconButton(
-          icon: const Icon(Symbols.arrow_back_rounded),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _createPlaylistDialog(context),
         icon: const Icon(Icons.add_rounded),
         label: Text(t.createNewPlaylistOption),
       ),
-      body: playlists.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Symbols.queue_music_rounded, size: 56, color: cs.onSurfaceVariant),
-                    const SizedBox(height: 16),
-                    Text(t.noPlaylistsYetMessage,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: cs.onSurfaceVariant)),
-                  ],
-                ),
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.only(top: 8, bottom: 90),
-              itemCount: playlists.length,
-              itemBuilder: (_, i) {
-                final pl = playlists[i];
-                return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: cs.primaryContainer,
-                    child: Icon(Symbols.queue_music_rounded, color: cs.onPrimaryContainer),
-                  ),
-                  title: Text(pl.name),
-                  subtitle: Text(t.fileCount(pl.videoPaths.length)),
-                  trailing: PopupMenuButton<String>(
-                    icon: Icon(Symbols.more_vert_rounded, color: cs.onSurfaceVariant),
-                    onSelected: (value) {
-                      if (value == 'rename') _renamePlaylistDialog(context, pl);
-                      if (value == 'delete') _confirmDeletePlaylist(context, pl);
+      body: Column(
+        children: [
+          ExpressiveHeader(title: t.playlistLabel),
+          Expanded(
+            child: playlists.isEmpty
+                ? ExpressiveEmpty(
+                    icon: Symbols.queue_music_rounded,
+                    message: t.noPlaylistsYetMessage)
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 100),
+                    itemCount: playlists.length,
+                    itemBuilder: (_, i) {
+                      final pl = playlists[i];
+                      final first = i == 0;
+                      final last = i == playlists.length - 1;
+                      // نفس نمط القوائم المقسّمة: الأول والأخير بحواف كبيرة.
+                      return Padding(
+                        padding: EdgeInsets.only(bottom: last ? 0 : 2),
+                        child: Material(
+                          color: cs.surfaceContainerHigh,
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(first ? 24 : 6),
+                            bottom: Radius.circular(last ? 24 : 6),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            contentPadding:
+                                const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                            leading: Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: cs.primaryContainer,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Icon(Symbols.queue_music_rounded,
+                                  color: cs.onPrimaryContainer),
+                            ),
+                            title: Text(pl.name),
+                            subtitle: Text(t.fileCount(pl.videoPaths.length)),
+                            trailing: PopupMenuButton<String>(
+                              icon: Icon(Symbols.more_vert_rounded,
+                                  color: cs.onSurfaceVariant),
+                              onSelected: (value) {
+                                if (value == 'rename') _renamePlaylistDialog(context, pl);
+                                if (value == 'delete') _confirmDeletePlaylist(context, pl);
+                              },
+                              itemBuilder: (_) => [
+                                PopupMenuItem(
+                                    value: 'rename',
+                                    child: Text(t.renamePlaylistTitle)),
+                                PopupMenuItem(value: 'delete', child: Text(t.delete)),
+                              ],
+                            ),
+                            onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => PlaylistScreen(playlistId: pl.id))),
+                          ),
+                        ),
+                      );
                     },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(value: 'rename', child: Text(t.renamePlaylistTitle)),
-                      PopupMenuItem(value: 'delete', child: Text(t.delete)),
-                    ],
                   ),
-                  onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => PlaylistScreen(playlistId: pl.id))),
-                );
-              },
-            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../widgets/video_card.dart';
+import '../widgets/expressive_header.dart';
 
 class FavoritesScreen extends StatelessWidget {
   const FavoritesScreen({super.key});
@@ -19,28 +20,29 @@ class FavoritesScreen extends StatelessWidget {
         .toList();
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(t.favoritesTitle),
-        leading: IconButton(
-          icon: const Icon(Symbols.arrow_back_rounded),
-          onPressed: () => Navigator.pop(context),
-        ),
+      body: Column(
+        children: [
+          ExpressiveHeader(title: t.favoritesTitle),
+          Expanded(
+            child: videos.isEmpty
+                ? ExpressiveEmpty(
+                    icon: Symbols.favorite_rounded, message: t.noFavoriteVideos)
+                : ListView.builder(
+                    padding: const EdgeInsets.only(top: 4, bottom: 90),
+                    itemCount: videos.length,
+                    itemBuilder: (_, i) => VideoCard(
+                      video: videos[i],
+                      isPlaying: videos[i].path == currentVideoPath,
+                      onTap: () {
+                        context.read<PlayerProvider>().openVideo(videos[i]);
+                        Navigator.pop(context);
+                      },
+                      onMoreTap: null,
+                    ),
+                  ),
+          ),
+        ],
       ),
-      body: videos.isEmpty
-          ? Center(child: Text(t.noFavoriteVideos))
-          : ListView.builder(
-              padding: const EdgeInsets.only(top: 8, bottom: 90),
-              itemCount: videos.length,
-              itemBuilder: (_, i) => VideoCard(
-                video: videos[i],
-                isPlaying: videos[i].path == currentVideoPath,
-                onTap: () {
-                  context.read<PlayerProvider>().openVideo(videos[i]);
-                  Navigator.pop(context);
-                },
-                onMoreTap: null,
-              ),
-            ),
     );
   }
 }

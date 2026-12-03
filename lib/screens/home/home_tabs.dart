@@ -488,12 +488,18 @@ class FoldersTab extends StatelessWidget {
           ),
         );
       } else {
-        return ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Material(
+          color: cs.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           leading: Container(
               width: 50,
               height: 50,
-              decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: BorderRadius.circular(16)),
               child: Icon(Symbols.folder_rounded, color: cs.onSecondaryContainer, size: 28)),
           title: Text(folder, style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.w600, fontSize: 15)),
           subtitle: Text(t.folderVideoCount(videos.length, size), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
@@ -504,7 +510,7 @@ class FoldersTab extends StatelessWidget {
                 )
               : null,
           onTap: () => onTap(folder),
-        );
+        )));
       }
     }).toList();
 
@@ -540,8 +546,8 @@ class EmptyState extends StatelessWidget {
         Container(
             width: 96,
             height: 96,
-            decoration: BoxDecoration(color: cs.surfaceContainerHigh, shape: BoxShape.circle),
-            child: Icon(icon, size: 48, color: cs.onSurfaceVariant)),
+            decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: BorderRadius.circular(32)),
+            child: Icon(icon, size: 46, color: cs.onSecondaryContainer)),
         const SizedBox(height: 20),
         Text(msg, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 17, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),

@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/video_item.dart';
 import '../../widgets/video_card.dart';
+import '../../widgets/expressive_header.dart';
 
 class VideoSearchDelegate extends SearchDelegate<VideoItem?> {
   final List<VideoItem> videos;
@@ -13,6 +14,35 @@ class VideoSearchDelegate extends SearchDelegate<VideoItem?> {
 
   @override
   String get searchFieldLabel => t.searchHint;
+
+  // حقل البحث ككبسولة مملوءة (نفس شريط البحث في الرئيسية)
+  @override
+  ThemeData appBarTheme(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    OutlineInputBorder pill() => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(28),
+          borderSide: BorderSide.none,
+        );
+    return theme.copyWith(
+      appBarTheme: AppBarTheme(
+        backgroundColor: cs.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        toolbarHeight: 72,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: cs.surfaceContainerHigh,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        hintStyle: TextStyle(color: cs.onSurfaceVariant),
+        border: pill(),
+        enabledBorder: pill(),
+        focusedBorder: pill(),
+      ),
+    );
+  }
 
   @override
   List<Widget> buildActions(BuildContext context) => [
@@ -31,13 +61,14 @@ class VideoSearchDelegate extends SearchDelegate<VideoItem?> {
   Widget buildSuggestions(BuildContext context) => _list(context);
 
   Widget _list(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final results = query.isEmpty
         ? videos
         : videos.where((v) => v.name.toLowerCase().contains(query.toLowerCase())).toList();
-    if (results.isEmpty)
-      return Center(child: Text(t.noResults, style: TextStyle(color: cs.onSurfaceVariant)));
+    if (results.isEmpty) {
+      return ExpressiveEmpty(icon: Symbols.search_off_rounded, message: t.noResults);
+    }
     return ListView.builder(
+      padding: const EdgeInsets.only(top: 8, bottom: 24),
       itemCount: results.length,
       itemBuilder: (_, i) => VideoCard(
         video: results[i],

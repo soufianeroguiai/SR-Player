@@ -5,6 +5,7 @@ import '../models/video_item.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../widgets/video_card.dart';
+import '../widgets/expressive_header.dart';
 import '../l10n/app_localizations.dart';
 
 class PlaylistScreen extends StatelessWidget {
@@ -21,13 +22,15 @@ class PlaylistScreen extends StatelessWidget {
     // القائمة قد تكون حُذفت (من شاشة أخرى مثلاً) بينما هاذي الشاشة مفتوحة.
     if (playlist == null) {
       return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Symbols.arrow_back_rounded),
-            onPressed: () => Navigator.pop(context),
-          ),
+        body: Column(
+          children: [
+            const ExpressiveHeader(title: ''),
+            Expanded(
+              child: ExpressiveEmpty(
+                  icon: Symbols.queue_music_rounded, message: t.emptyPlaylist),
+            ),
+          ],
         ),
-        body: Center(child: Text(t.emptyPlaylist)),
       );
     }
 
@@ -37,32 +40,35 @@ class PlaylistScreen extends StatelessWidget {
         .toList();
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(playlist.name),
-        leading: IconButton(
-          icon: const Icon(Symbols.arrow_back_rounded),
-          onPressed: () => Navigator.pop(context),
-        ),
+      body: Column(
+        children: [
+          ExpressiveHeader(title: playlist.name),
+          Expanded(
+            child: videos.isEmpty
+                ? ExpressiveEmpty(
+                    icon: Symbols.queue_music_rounded, message: t.emptyPlaylist)
+                : ReorderableListView.builder(
+                    padding: const EdgeInsets.only(top: 4, bottom: 90),
+                    itemCount: videos.length,
+                    onReorder: (oldIndex, newIndex) {
+                      context
+                          .read<LibraryProvider>()
+                          .reorderPlaylistItems(playlistId, oldIndex, newIndex);
+                    },
+                    itemBuilder: (context, i) => VideoCard(
+                      key: ValueKey(videos[i].path),
+                      video: videos[i],
+                      isPlaying: videos[i].path == currentVideoPath,
+                      onTap: () {
+                        context.read<PlayerProvider>().openVideo(videos[i]);
+                        Navigator.pop(context);
+                      },
+                      onMoreTap: () => _showItemOptions(context, videos[i]),
+                    ),
+                  ),
+          ),
+        ],
       ),
-      body: videos.isEmpty
-          ? Center(child: Text(t.emptyPlaylist))
-          : ReorderableListView.builder(
-              padding: const EdgeInsets.only(top: 8, bottom: 90),
-              itemCount: videos.length,
-              onReorder: (oldIndex, newIndex) {
-                context.read<LibraryProvider>().reorderPlaylistItems(playlistId, oldIndex, newIndex);
-              },
-              itemBuilder: (context, i) => VideoCard(
-                key: ValueKey(videos[i].path),
-                video: videos[i],
-                isPlaying: videos[i].path == currentVideoPath,
-                onTap: () {
-                  context.read<PlayerProvider>().openVideo(videos[i]);
-                  Navigator.pop(context);
-                },
-                onMoreTap: () => _showItemOptions(context, videos[i]),
-              ),
-            ),
     );
   }
 
@@ -74,8 +80,19 @@ class PlaylistScreen extends StatelessWidget {
         child: Wrap(
           children: [
             ListTile(
-              leading: const Icon(Symbols.playlist_remove_rounded, color: Colors.red),
-              title: Text(t.removeFromPlaylist, style: const TextStyle(color: Colors.red)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
+              leading: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Theme.of(ctx).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(Symbols.playlist_remove_rounded,
+                    color: Theme.of(ctx).colorScheme.onErrorContainer),
+              ),
+              title: Text(t.removeFromPlaylist),
               onTap: () {
                 context.read<LibraryProvider>().removeFromPlaylist(playlistId, video.path);
                 Navigator.pop(ctx);

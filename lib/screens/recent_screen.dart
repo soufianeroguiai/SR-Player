@@ -6,6 +6,7 @@ import '../models/video_item.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../widgets/video_card.dart';
+import '../widgets/expressive_header.dart';
 import '../l10n/app_localizations.dart';
 
 class RecentScreen extends StatelessWidget {
@@ -37,36 +38,41 @@ class RecentScreen extends StatelessWidget {
     final videos = _resolve(lib);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(t.queueLabel),
-        leading: IconButton(
-          icon: const Icon(Symbols.arrow_back_rounded),
-          onPressed: () => Navigator.pop(context),
-        ),
-        actions: [
-          if (videos.isNotEmpty)
-            IconButton(
-              icon: Icon(Symbols.delete_sweep_rounded, color: cs.error),
-              tooltip: t.clear,
-              onPressed: () => context.read<LibraryProvider>().clearRecent(),
-            ),
+      body: Column(
+        children: [
+          ExpressiveHeader(
+            title: t.queueLabel,
+            actions: [
+              if (videos.isNotEmpty)
+                ExpressiveRoundButton(
+                  icon: Symbols.delete_sweep_rounded,
+                  tooltip: t.clear,
+                  background: cs.errorContainer,
+                  foreground: cs.onErrorContainer,
+                  onTap: () => context.read<LibraryProvider>().clearRecent(),
+                ),
+            ],
+          ),
+          Expanded(
+            child: videos.isEmpty
+                ? ExpressiveEmpty(
+                    icon: Symbols.history_rounded, message: t.noRecentVideos)
+                : ListView.builder(
+                    padding: const EdgeInsets.only(top: 4, bottom: 90),
+                    itemCount: videos.length,
+                    itemBuilder: (_, i) => VideoCard(
+                      video: videos[i],
+                      isPlaying: videos[i].path == currentVideoPath,
+                      onTap: () {
+                        context.read<PlayerProvider>().openVideo(videos[i]);
+                        Navigator.pop(context);
+                      },
+                      onMoreTap: null,
+                    ),
+                  ),
+          ),
         ],
       ),
-      body: videos.isEmpty
-          ? Center(child: Text(t.noRecentVideos))
-          : ListView.builder(
-              padding: const EdgeInsets.only(top: 8, bottom: 90),
-              itemCount: videos.length,
-              itemBuilder: (_, i) => VideoCard(
-                video: videos[i],
-                isPlaying: videos[i].path == currentVideoPath,
-                onTap: () {
-                  context.read<PlayerProvider>().openVideo(videos[i]);
-                  Navigator.pop(context);
-                },
-                onMoreTap: null,
-              ),
-            ),
     );
   }
 }

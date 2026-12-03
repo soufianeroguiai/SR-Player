@@ -3,10 +3,8 @@ import 'package:flutter/material.dart';
 class AppTheme {
   static const Color defaultSeed = Color(0xFF6750A4);
 
-  static ThemeData dark({Color seed = defaultSeed}) =>
-      _build(Brightness.dark, seed);
-  static ThemeData light({Color seed = defaultSeed}) =>
-      _build(Brightness.light, seed);
+  static ThemeData dark({Color seed = defaultSeed}) => _build(Brightness.dark, seed);
+  static ThemeData light({Color seed = defaultSeed}) => _build(Brightness.light, seed);
 
   static ThemeData _build(Brightness brightness, Color seed) {
     final cs = ColorScheme.fromSeed(
@@ -24,10 +22,11 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 1,
+        centerTitle: false,
         titleTextStyle: TextStyle(
           color: cs.onSurface,
-          fontWeight: FontWeight.w700,
-          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          fontSize: 24,
         ),
         iconTheme: IconThemeData(color: cs.onSurfaceVariant),
       ),
@@ -68,9 +67,8 @@ class AppTheme {
       ),
 
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: cs.surfaceContainerLow,
-        modalBackgroundColor: cs.surfaceContainerLow,
-        dragHandleColor: cs.onSurfaceVariant,
+        backgroundColor: cs.surfaceContainer,
+        modalBackgroundColor: cs.surfaceContainer,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -81,9 +79,59 @@ class AppTheme {
         backgroundColor: cs.inverseSurface,
         contentTextStyle: TextStyle(color: cs.onInverseSurface),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
         ),
         behavior: SnackBarBehavior.floating,
+      ),
+
+      // الحوارات: حواف 28 وخلفية tonal (تنطبق على كل AlertDialog في التطبيق)
+      dialogTheme: DialogThemeData(
+        backgroundColor: cs.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+        ),
+        titleTextStyle: TextStyle(
+          color: cs.onSurface,
+          fontSize: 22,
+          fontWeight: FontWeight.w600,
+        ),
+        contentTextStyle: TextStyle(
+          color: cs.onSurfaceVariant,
+          fontSize: 14,
+          height: 1.4,
+        ),
+      ),
+
+      // حقول الإدخال: مملوءة بحواف 20 بلا خطوط
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: cs.surfaceContainerHighest,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: cs.primary, width: 2),
+        ),
+      ),
+
+      // المنزلقات: مسار أسمك ومقبض دائري (نفس شكل المشغّل)
+      sliderTheme: const SliderThemeData(
+        trackHeight: 6,
+        thumbShape: RoundSliderThumbShape(
+            enabledThumbRadius: 9, elevation: 0, pressedElevation: 0),
+        overlayShape: RoundSliderOverlayShape(overlayRadius: 20),
+      ),
+
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        side: BorderSide(color: cs.outlineVariant),
       ),
 
       dividerTheme: DividerThemeData(
@@ -113,10 +161,10 @@ class AppTheme {
 
       popupMenuTheme: PopupMenuThemeData(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
         ),
         elevation: 6,
-        color: cs.surfaceContainerLow,
+        color: cs.surfaceContainerHigh,
       ),
     );
   }
