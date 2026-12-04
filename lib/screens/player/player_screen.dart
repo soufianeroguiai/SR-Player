@@ -98,7 +98,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         if (mounted) provider.restore();
       });
     } else {
-      // ✅ مشغّل واحد فقط، يملكه PlayerProvider (كان يُنشأ مشغّلان)
       provider.initPlayer();
       provider.setCurrentVideo(widget.video);
       _player = provider.player!;
@@ -168,8 +167,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
-  /// "خفض السطوع عند التوقف": نخفض سطوع التطبيق عند الإيقاف المؤقت
-  /// ونستعيده عند استئناف التشغيل.
   void _handlePlayingChanged() {
     final playing = _state.isPlaying;
     if (playing == _lastPlaying) return;
@@ -209,7 +206,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _seekBy(Duration(seconds: _settingsProvider.doubleTapSeekSeconds * direction));
   }
 
-  /// دعم لوحة المفاتيح وذراع الألعاب (الأزرار تصل كأحداث مفاتيح).
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
     final s = _settingsProvider;
     if (!s.keyboardSupport && !s.gamepadSupport) return KeyEventResult.ignored;
@@ -222,7 +218,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
     void togglePlay() => _state.isPlaying ? _player.pause() : _player.play();
 
-    // أزرار مشتركة (أسهم لوحة المفاتيح / D-pad)
     if (key == LogicalKeyboardKey.arrowRight) {
       _seekBy(step);
       return KeyEventResult.handled;
@@ -318,8 +313,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   void _enterFullscreen() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    // "ملء الشاشة تلقائياً": عند التفعيل نفرض الوضع الأفقي، وعند التعطيل
-    // نسمح بالاتجاهين ليتحكم المستخدم (أو التدوير الذكي) فيه.
     SystemChrome.setPreferredOrientations(
       _settingsProvider.autoFullscreen
           ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
@@ -466,7 +459,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   Future<void> _loadSubtitleFromAdjacentFile() async {
-    // "إظهار الترجمة تلقائياً" معطّل: لا نحمّل ملف الترجمة المجاور تلقائياً.
     if (!_settingsProvider.showSubtitlesByDefault) return;
     if (_state.autoSubtitleSelected && _state.showSubtitles) return;
     final srtPath = SubtitleService.findSrt(_currentVideo.path,
@@ -507,7 +499,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
-  // ✅ الدالة المُصححة — متوافقة مع file_picker 13.x
   Future<void> _pickSubtitle() async {
     final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -1829,6 +1820,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             _player
                                 .seek(t > _state.duration ? _state.duration : t);
                           },
+                          onToggleLock: _toggleLock,
                           chapters: _state.chapters,
                           onPrevious: _service.playPrevious,
                           onNext: _service.playNext,
@@ -1893,8 +1885,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
-    // ✅ PlayerProvider هو المالك الوحيد للمشغّل: لا نستدعي dispose هنا أبداً
-    // (closePlayer تتكفل به وتتجاهل الاستدعاء إن كان المشغّل مغلقاً مسبقاً)
     final provider = _playerProvider;
     if (!provider.isMini && provider.player != null) {
       provider.closeMiniPlayer();

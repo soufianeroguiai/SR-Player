@@ -1,18 +1,8 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import '../../providers/settings_provider.dart';
 
-/// مكوّنات موحّدة للوحة الجانبية العائمة في المشغّل (الصوت، الترجمة، المزيد).
-///
-/// التصميم: بطاقة عائمة بحواف دائرية كبيرة، خلفية شبه شفافة مع blur خفيف،
-/// وألوانها كلها مشتقة من لون البذرة (Material You) بنسخة داكنة دائماً حتى
-/// تبقى مقروءة فوق الفيديو. كل ما بداخل [PanelFrame] يرث هذه الألوان
-/// تلقائياً عبر Theme.of(context).colorScheme.
-
-/// لوحة ألوان داكنة مشتقة من لون البذرة (Material You)، مخزّنة مؤقتاً لأن
-/// حسابها مكلف ويُطلب مع كل إعادة بناء لواجهة المشغّل.
 class PlayerPalette {
   static Color? _seed;
   static ColorScheme? _scheme;
@@ -26,13 +16,10 @@ class PlayerPalette {
     return _scheme!;
   }
 
-  /// يجب استدعاؤها من build فقط (تستمع لتغيّر لون البذرة).
   static ColorScheme of(BuildContext context) => darkFor(
       context.select<SettingsProvider, Color>((s) => s.themeSeedColor));
 }
 
-/// الإطار الخارجي للوحة: الرأس (أيقونة + عنوان + إغلاق) والخلفية.
-/// يوضع داخل AnimatedPositioned في PlayerScreen.
 class PanelFrame extends StatefulWidget {
   final bool open;
   final IconData icon;
@@ -67,7 +54,6 @@ class _PanelFrameState extends State<PanelFrame> {
         colorScheme: scheme,
         dividerColor: scheme.outlineVariant,
       ),
-      // عند الإغلاق تختفي اللوحة كلياً (opacity 0 يوقف رسمها، ومعه الـ blur).
       child: AnimatedOpacity(
         opacity: widget.open ? 1 : 0,
         duration: const Duration(milliseconds: 200),
@@ -76,59 +62,53 @@ class _PanelFrameState extends State<PanelFrame> {
           ignoring: !widget.open,
           child: Padding(
             padding: const EdgeInsets.all(8),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(28),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainer.withValues(alpha: 0.82),
-                    borderRadius: BorderRadius.circular(28),
-                    border: Border.all(
-                      color: scheme.outlineVariant.withValues(alpha: 0.5),
+            child: Container(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainer.withValues(alpha: 0.94),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.55),
+                ),
+              ),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Icon(widget.icon,
+                              size: 22, color: scheme.onPrimaryContainer),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            widget.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: scheme.onSurface,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        PanelIconButton(
+                          icon: Symbols.close_rounded,
+                          color: scheme.onSurfaceVariant,
+                          onTap: widget.onClose,
+                        ),
+                      ],
                     ),
                   ),
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: scheme.primaryContainer,
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Icon(widget.icon,
-                                  size: 22, color: scheme.onPrimaryContainer),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                widget.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: scheme.onSurface,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            PanelIconButton(
-                              icon: Symbols.close_rounded,
-                              color: scheme.onSurfaceVariant,
-                              onTap: widget.onClose,
-                            ),
-                          ],
-                        ),
-                      ),
-                      Expanded(child: widget.child),
-                    ],
-                  ),
-                ),
+                  Expanded(child: widget.child),
+                ],
               ),
             ),
           ),
@@ -138,7 +118,6 @@ class _PanelFrameState extends State<PanelFrame> {
   }
 }
 
-/// بطاقة ملخّص أعلى اللوحة (مثل: المسار الصوتي الحالي + زر الكتم).
 class PanelSummaryCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -208,7 +187,6 @@ class PanelSummaryCard extends StatelessWidget {
   }
 }
 
-/// قسم قابل للطي (بديل _IntegratedSectionTile بنفس الوسائط).
 class PanelSectionTile extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -334,7 +312,6 @@ class PanelSectionTile extends StatelessWidget {
   }
 }
 
-/// منزلق بسطر عنوان وقيمة (بديل _CompactSlider بنفس الوسائط).
 class PanelSlider extends StatelessWidget {
   final String label;
   final double value;
@@ -405,7 +382,6 @@ class PanelSlider extends StatelessWidget {
   }
 }
 
-/// زر أيقونة tonal بحجم لمس 48 مع ripple (بديل _QuickIconBtn).
 class PanelIconButton extends StatelessWidget {
   final IconData icon;
   final Color color;
@@ -435,8 +411,6 @@ class PanelIconButton extends StatelessWidget {
   }
 }
 
-/// صف إجراء سريع (بديل _QuickActionTile). عند تمرير لون غير الافتراضي
-/// (مثلاً الكهرماني للحالة المفعّلة) تُلوَّن أيقونته وخلفيتها.
 class PanelActionTile extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -522,7 +496,6 @@ class PanelActionTile extends StatelessWidget {
   }
 }
 
-/// صف مفتاح تشغيل/إيقاف بعنوان ووصف (بديل SwitchListTile).
 class PanelSwitchTile extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -584,7 +557,6 @@ class PanelSwitchTile extends StatelessWidget {
   }
 }
 
-/// خيار قابل للاختيار داخل قسم (بديل _SimpleTile بنفس الوسائط الموضعية).
 class PanelOptionTile extends StatelessWidget {
   final IconData icon;
   final String title;

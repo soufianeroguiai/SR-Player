@@ -7,58 +7,12 @@ import '../../services/pip_service.dart';
 import 'player_fit_mode.dart';
 import 'player_panel_kit.dart';
 
-/// واجهة تحكم "الكبسولة العائمة": كبسولات زجاجية صغيرة (عنوان، إجراءات،
-/// شريط جانبي، ودك سفلي) بدل الأشرطة الكاملة، مع شريط تقدّم متموّج.
-/// ألوانها من لون البذرة (Material You) بنسخة داكنة.
+/// واجهة تحكم سينمائية بدون كبسولات وبدون ضبابية:
+/// تعتمد على تدرّج ظلي ناعم (Gradient Scrim) وأيقونات حرة واضحة فوق الفيديو
+/// مع شريط تقدّم متموّج وعلامات فصول.
 
-/// كبسولة زجاجية: خلفية داكنة شبه شفافة مع blur خفيف. اجعل [blurSigma] = 0
-/// لتعطيل الـ blur كلياً إذا ظهر بطء على جهاز ضعيف.
-class GlassCapsule extends StatelessWidget {
-  static const double blurSigma = 6;
-
-  final Widget child;
-  final double radius;
-  final double? height;
-  final EdgeInsetsGeometry padding;
-
-  const GlassCapsule({
-    super.key,
-    required this.child,
-    this.radius = 22,
-    this.height,
-    this.padding = EdgeInsets.zero,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = PlayerPalette.of(context);
-    final body = Container(
-      height: height,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-            cs.primary.withValues(alpha: 0.06), const Color(0xFF16161B))
-            .withValues(alpha: 0.68),
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-            color: Colors.white.withValues(alpha: 0.14), width: 0.8),
-      ),
-      child: child,
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: blurSigma > 0
-          ? BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-              child: body,
-            )
-          : body,
-    );
-  }
-}
-
-/// زر دائري داخل الكبسولات (مع ripple وحالة "نشط" tonal).
-class _CapBtn extends StatelessWidget {
+/// زر أيقونة نظيف بدون كبسولة أو ضبابية (مع ripple وحالة "نشط" واضحة).
+class _CleanBtn extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
   final bool active;
@@ -66,11 +20,11 @@ class _CapBtn extends StatelessWidget {
   final double iconSize;
   final String? tooltip;
 
-  const _CapBtn({
+  const _CleanBtn({
     required this.icon,
     required this.onTap,
     this.active = false,
-    this.size = 40,
+    this.size = 42,
     this.iconSize = 22,
     this.tooltip,
   });
@@ -79,7 +33,7 @@ class _CapBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = PlayerPalette.of(context);
     Widget btn = Material(
-      color: active ? cs.primaryContainer : Colors.transparent,
+      color: active ? cs.primary.withValues(alpha: 0.22) : Colors.transparent,
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -90,9 +44,10 @@ class _CapBtn extends StatelessWidget {
           child: Icon(
             icon,
             size: iconSize,
-            color: active
-                ? cs.onPrimaryContainer
-                : Colors.white.withValues(alpha: 0.92),
+            color: active ? cs.primary : Colors.white.withValues(alpha: 0.94),
+            shadows: const [
+              Shadow(color: Colors.black87, blurRadius: 8),
+            ],
           ),
         ),
       ),
@@ -131,52 +86,72 @@ class PlayerTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
-        child: Row(
-          children: [
-            GlassCapsule(
-              radius: 24,
-              height: 48,
-              padding: const EdgeInsets.fromLTRB(4, 0, 16, 0),
-              child: Row(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.black.withValues(alpha: 0.68),
+            Colors.black.withValues(alpha: 0.25),
+            Colors.transparent,
+          ],
+          stops: const [0.0, 0.55, 1.0],
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 18),
+          child: Row(
+            children: [
+              // سهم الرجوع + أيقونة PIP بجانبه في الأعلى يساراً
+              Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _CapBtn(
+                  _CleanBtn(
                     icon: Symbols.arrow_back_rounded,
                     onTap: onBack,
-                    size: 40,
                   ),
-                  const SizedBox(width: 6),
-                  _VideoTitleWidget(
-                      videoName: videoName, screenWidth: screenWidth),
+                  const SizedBox(width: 2),
+                  _CleanBtn(
+                    icon: Symbols.picture_in_picture_rounded,
+                    iconSize: 21,
+                    onTap: onPip,
+                  ),
                 ],
               ),
-            ),
-            const Spacer(),
-            GlassCapsule(
-              radius: 24,
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Row(
+              const SizedBox(width: 8),
+              // اسم الفيديو في المنتصف بخط صغير وواضح
+              Expanded(
+                child: Center(
+                  child: _CenteredVideoTitle(
+                    videoName: videoName,
+                    maxWidth: screenWidth * 0.44,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // الساعة/البطارية + الإجراءات السريعة (القفل نُقل للأسفل يساراً)
+              Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (showClock || showBattery)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      padding: const EdgeInsets.only(right: 6),
                       child: _StatusInfo(
-                          showClock: showClock, showBattery: showBattery),
+                        showClock: showClock,
+                        showBattery: showBattery,
+                      ),
                     ),
                   AnimatedSize(
-                    duration: const Duration(milliseconds: 260),
+                    duration: const Duration(milliseconds: 240),
                     curve: Curves.easeOutCubic,
                     alignment: Alignment.centerRight,
                     child: isQuickActionsActive
                         ? Container(
                             constraints:
-                                BoxConstraints(maxWidth: screenWidth * 0.4),
+                                BoxConstraints(maxWidth: screenWidth * 0.36),
                             child: SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               physics: const BouncingScrollPhysics(),
@@ -188,36 +163,26 @@ class PlayerTopBar extends StatelessWidget {
                           )
                         : const SizedBox(width: 0, height: 40),
                   ),
-                  _CapBtn(
+                  _CleanBtn(
                     icon: isQuickActionsActive
                         ? Symbols.keyboard_arrow_right_rounded
                         : Symbols.keyboard_arrow_left_rounded,
                     active: isQuickActionsActive,
                     onTap: onQuickActions,
                   ),
-                  _CapBtn(
-                    icon: Symbols.picture_in_picture_rounded,
-                    iconSize: 21,
-                    onTap: onPip,
-                  ),
-                  _CapBtn(
-                    icon: Symbols.lock_rounded,
-                    iconSize: 21,
-                    onTap: onToggleLock,
-                  ),
                 ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-// ───────────────────────── الشريط الجانبي ─────────────────────────
+// ───────────────────────── التحكم الجانبي الأيمن ─────────────────────────
 
-/// كبسولة عمودية على الحافة اليمنى: الصوت، الترجمة، السرعة، الملاءمة، المزيد.
+/// عناصر التحكم على الجانب الأيمن (تضم الملاءمة/التكبير والأدوات الأساسية بدون كبسولة).
 class PlayerSideRail extends StatelessWidget {
   final VoidCallback onAudio;
   final VoidCallback onSubtitle;
@@ -245,31 +210,41 @@ class PlayerSideRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final speedChanged = (speed - 1.0).abs() > 0.001;
-    return GlassCapsule(
-      radius: 28,
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _CapBtn(
-            icon: Symbols.graphic_eq_rounded,
-            active: isAudioActive,
-            onTap: onAudio,
-            size: 44,
-          ),
-          _CapBtn(
-            icon: isSubtitleActive
-                ? Symbols.closed_caption_rounded
-                : Symbols.closed_caption_off_rounded,
-            active: isSubtitleActive,
-            onTap: onSubtitle,
-            size: 44,
-          ),
-          _SpeedBtn(speed: speed, highlighted: speedChanged, onTap: onSpeed),
-          _CapBtn(icon: modeIcon(fitMode), onTap: onFit, size: 44),
-          _CapBtn(icon: Symbols.more_vert_rounded, onTap: onSettings, size: 44),
-        ],
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _CleanBtn(
+          icon: Symbols.graphic_eq_rounded,
+          active: isAudioActive,
+          onTap: onAudio,
+          size: 44,
+        ),
+        const SizedBox(height: 4),
+        _CleanBtn(
+          icon: isSubtitleActive
+              ? Symbols.closed_caption_rounded
+              : Symbols.closed_caption_off_rounded,
+          active: isSubtitleActive,
+          onTap: onSubtitle,
+          size: 44,
+        ),
+        const SizedBox(height: 4),
+        _SpeedBtn(speed: speed, highlighted: speedChanged, onTap: onSpeed),
+        const SizedBox(height: 4),
+        // أيقونة الإطارات (تكبير / تصغير / ملاءمة) على الجانب الأيمن
+        _CleanBtn(
+          icon: modeIcon(fitMode),
+          iconSize: 23,
+          onTap: onFit,
+          size: 46,
+        ),
+        const SizedBox(height: 4),
+        _CleanBtn(
+          icon: Symbols.more_vert_rounded,
+          onTap: onSettings,
+          size: 44,
+        ),
+      ],
     );
   }
 }
@@ -278,8 +253,11 @@ class _SpeedBtn extends StatelessWidget {
   final double speed;
   final bool highlighted;
   final VoidCallback onTap;
-  const _SpeedBtn(
-      {required this.speed, required this.highlighted, required this.onTap});
+  const _SpeedBtn({
+    required this.speed,
+    required this.highlighted,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -288,7 +266,7 @@ class _SpeedBtn extends StatelessWidget {
         ? '${speed.toInt()}x'
         : '${speed.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '')}x';
     return Material(
-      color: highlighted ? cs.primaryContainer : Colors.transparent,
+      color: highlighted ? cs.primary.withValues(alpha: 0.22) : Colors.transparent,
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -299,20 +277,23 @@ class _SpeedBtn extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Symbols.speed_rounded,
-                  size: 19,
-                  color: highlighted
-                      ? cs.onPrimaryContainer
-                      : Colors.white.withValues(alpha: 0.92)),
+              Icon(
+                Symbols.speed_rounded,
+                size: 18,
+                color:
+                    highlighted ? cs.primary : Colors.white.withValues(alpha: 0.92),
+                shadows: const [Shadow(color: Colors.black87, blurRadius: 8)],
+              ),
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 10.5,
-                  height: 1.0,
+                  fontSize: 10,
+                  height: 1.05,
                   fontWeight: FontWeight.w600,
                   color: highlighted
-                      ? cs.onPrimaryContainer
-                      : Colors.white.withValues(alpha: 0.75),
+                      ? cs.primary
+                      : Colors.white.withValues(alpha: 0.8),
+                  shadows: const [Shadow(color: Colors.black87, blurRadius: 6)],
                 ),
               ),
             ],
@@ -323,7 +304,7 @@ class _SpeedBtn extends StatelessWidget {
   }
 }
 
-/// الساعة ومستوى البطارية فالشريط العلوي (خياري "إظهار الساعة" و"إظهار البطارية").
+/// الساعة ومستوى البطارية في الشريط العلوي.
 class _StatusInfo extends StatefulWidget {
   final bool showClock;
   final bool showBattery;
@@ -362,81 +343,92 @@ class _StatusInfoState extends State<_StatusInfo> {
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(color: Colors.white70, fontSize: 12);
+    const style = TextStyle(
+      color: Colors.white70,
+      fontSize: 11.5,
+      shadows: [Shadow(color: Colors.black87, blurRadius: 6)],
+    );
     final time =
         '${_now.hour.toString().padLeft(2, '0')}:${_now.minute.toString().padLeft(2, '0')}';
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      if (widget.showBattery && _battery >= 0) ...[
-        const Icon(Symbols.battery_full_rounded, color: Colors.white70, size: 16),
-        const SizedBox(width: 2),
-        Text('$_battery%', style: style),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.showBattery && _battery >= 0) ...[
+          const Icon(Symbols.battery_full_rounded,
+              color: Colors.white70, size: 15),
+          const SizedBox(width: 2),
+          Text('$_battery%', style: style),
+        ],
+        if (widget.showBattery && _battery >= 0 && widget.showClock)
+          const SizedBox(width: 6),
+        if (widget.showClock) Text(time, style: style),
       ],
-      if (widget.showBattery && _battery >= 0 && widget.showClock)
-        const SizedBox(width: 8),
-      if (widget.showClock) Text(time, style: style),
-    ]);
+    );
   }
 }
 
-class _VideoTitleWidget extends StatefulWidget {
+/// عنوان الفيديو في المنتصف الأعلى بخط صغير مع إمكانية عرض النص الكامل عند الضغط.
+class _CenteredVideoTitle extends StatefulWidget {
   final String videoName;
-  final double screenWidth;
+  final double maxWidth;
 
-  const _VideoTitleWidget({required this.videoName, required this.screenWidth});
+  const _CenteredVideoTitle({
+    required this.videoName,
+    required this.maxWidth,
+  });
 
   @override
-  State<_VideoTitleWidget> createState() => _VideoTitleWidgetState();
+  State<_CenteredVideoTitle> createState() => _CenteredVideoTitleState();
 }
 
-class _VideoTitleWidgetState extends State<_VideoTitleWidget> {
+class _CenteredVideoTitleState extends State<_CenteredVideoTitle> {
   bool _isPressed = false;
 
   @override
   Widget build(BuildContext context) {
+    const titleStyle = TextStyle(
+      color: Colors.white,
+      fontSize: 12.5,
+      fontWeight: FontWeight.w500,
+      shadows: [Shadow(color: Colors.black87, blurRadius: 8)],
+    );
+
     return GestureDetector(
       onTapDown: (_) => setState(() => _isPressed = true),
       onTapUp: (_) => setState(() => _isPressed = false),
       onTapCancel: () => setState(() => _isPressed = false),
       child: Stack(
-        clipBehavior: Clip.none, 
-        alignment: Alignment.centerLeft,
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
         children: [
           Opacity(
             opacity: _isPressed ? 0.0 : 1.0,
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: widget.screenWidth * 0.25),
+              constraints: BoxConstraints(maxWidth: widget.maxWidth),
               child: _MarqueeText(
                 text: widget.videoName,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  shadows: [Shadow(color: Colors.black87, blurRadius: 6)],
-                ),
+                style: titleStyle,
               ),
             ),
           ),
-          
           if (_isPressed)
             Positioned(
-              left: -8,
+              top: 24,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.95),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: Colors.white24, width: 1),
-                  boxShadow: const [
-                    BoxShadow(color: Colors.black54, blurRadius: 8, offset: Offset(0, 4))
-                  ],
+                  color: Colors.black.withValues(alpha: 0.9),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.white24, width: 0.8),
                 ),
-                constraints: BoxConstraints(maxWidth: widget.screenWidth * 0.75),
+                constraints: BoxConstraints(maxWidth: widget.maxWidth * 1.4),
                 child: Text(
                   widget.videoName,
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
                   ),
                   softWrap: true,
                 ),
@@ -457,18 +449,15 @@ class _MarqueeText extends StatefulWidget {
   State<_MarqueeText> createState() => _MarqueeTextState();
 }
 
-class _MarqueeTextState extends State<_MarqueeText> with SingleTickerProviderStateMixin {
+class _MarqueeTextState extends State<_MarqueeText>
+    with SingleTickerProviderStateMixin {
   late final ScrollController _scrollController;
   late final AnimationController _controller;
   double _textWidth = 0;
   bool _needsMarquee = false;
 
-  // نفس السرعة التقريبية للنسخة القديمة (1.2px كل 30ms = 40px/ثانية)،
-  // لكن هنا مدفوعة بـ Ticker واحد مع repeat() بدل Timer يخلق Animation
-  // جديدة فكل 30ms - أخف بكثير على الـ CPU وأنعم بصرياً لأنها متزامنة مع
-  // معدل تحديث الشاشة (vsync) بدل معدل ثابت مستقل عنه.
-  static const double _pixelsPerSecond = 40;
-  static const double _gap = 40;
+  static const double _pixelsPerSecond = 38;
+  static const double _gap = 36;
 
   @override
   void initState() {
@@ -513,10 +502,16 @@ class _MarqueeTextState extends State<_MarqueeText> with SingleTickerProviderSta
   @override
   Widget build(BuildContext context) {
     if (!_needsMarquee) {
-      return Text(widget.text, style: widget.style, maxLines: 1, overflow: TextOverflow.ellipsis);
+      return Text(
+        widget.text,
+        style: widget.style,
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
     }
     return SizedBox(
-      height: 20,
+      height: 18,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         controller: _scrollController,
@@ -524,7 +519,7 @@ class _MarqueeTextState extends State<_MarqueeText> with SingleTickerProviderSta
         child: Row(
           children: [
             Text(widget.text, style: widget.style, maxLines: 1, softWrap: false),
-            const SizedBox(width: 40),
+            const SizedBox(width: 36),
             Text(widget.text, style: widget.style, maxLines: 1, softWrap: false),
           ],
         ),
@@ -533,7 +528,7 @@ class _MarqueeTextState extends State<_MarqueeText> with SingleTickerProviderSta
   }
 }
 
-// ───────────────────────── الدوك السفلي ─────────────────────────
+// ───────────────────────── الشريط السفلي ─────────────────────────
 
 class PlayerBottomBar extends StatefulWidget {
   final Duration position;
@@ -543,6 +538,7 @@ class PlayerBottomBar extends StatefulWidget {
   final VoidCallback onPlayPause;
   final VoidCallback onSkipBack;
   final VoidCallback onSkipForward;
+  final VoidCallback onToggleLock;
   final List<({String title, Duration start})> chapters;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
@@ -562,6 +558,7 @@ class PlayerBottomBar extends StatefulWidget {
     required this.onPlayPause,
     required this.onSkipBack,
     required this.onSkipForward,
+    required this.onToggleLock,
     this.chapters = const [],
     this.onPrevious,
     this.onNext,
@@ -606,8 +603,6 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
 
   Future<void> _finishSeek(double v) async {
     widget.onSeek(v);
-    // نُبقي القيمة المسحوبة قليلاً حتى يلحق المشغّل بالموضع الجديد
-    // (وإلا يقفز المؤشر للخلف لحظة ثم يعود).
     final token = ++_seekToken;
     setState(() => _tempSliderValue = v);
     await Future.delayed(const Duration(milliseconds: 400));
@@ -637,115 +632,127 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
     final chapterName = widget.showVideoTitle ? _currentChapter : null;
     final highlightTime = _isSliding && widget.showSeekPreview;
 
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 560;
-            return GlassCapsule(
-              radius: 34,
-              padding: const EdgeInsets.fromLTRB(8, 8, 18, 8),
-              child: Row(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [
+            Colors.black.withValues(alpha: 0.72),
+            Colors.black.withValues(alpha: 0.28),
+            Colors.transparent,
+          ],
+          stops: const [0.0, 0.65, 1.0],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // شريط التقدم المتموّج وعلامات الفصول
+              WavySeekBar(
+                value: shown,
+                dragging: _isSliding,
+                isPlaying: widget.isPlaying,
+                chapterRatios: chapterRatios,
+                activeColor: cs.primary,
+                inactiveColor: Colors.white.withValues(alpha: 0.30),
+                markColor: Colors.white.withValues(alpha: 0.9),
+                onSeekStart: (v) {
+                  _seekToken++;
+                  setState(() {
+                    _isSliding = true;
+                    _tempSliderValue = v;
+                  });
+                },
+                onSeekUpdate: (v) => setState(() => _tempSliderValue = v),
+                onSeekEnd: _finishSeek,
+              ),
+              const SizedBox(height: 2),
+              // سطر الوقت والفصل
+              Row(
                 children: [
-                  if (wide && widget.onPrevious != null)
-                    _CapBtn(
-                        icon: Symbols.skip_previous_rounded,
-                        iconSize: 26,
-                        onTap: widget.onPrevious!),
-                  if (wide)
-                    _CapBtn(
-                        icon: Symbols.replay_10_rounded,
-                        iconSize: 26,
-                        onTap: widget.onSkipBack),
-                  _PlayButton(
-                    isPlaying: widget.isPlaying,
-                    onTap: widget.onPlayPause,
-                  ),
-                  if (wide)
-                    _CapBtn(
-                        icon: Symbols.forward_10_rounded,
-                        iconSize: 26,
-                        onTap: widget.onSkipForward),
-                  if (widget.onNext != null)
-                    _CapBtn(
-                        icon: Symbols.skip_next_rounded,
-                        iconSize: 26,
-                        onTap: widget.onNext!),
-                  const SizedBox(width: 12),
+                  if (widget.showElapsedTime)
+                    _TimeLabel(
+                      text: _fmt(_isSliding ? dragPosition : widget.position),
+                      highlighted: highlightTime,
+                      cs: cs,
+                    ),
                   Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        WavySeekBar(
-                          value: shown,
-                          dragging: _isSliding,
-                          isPlaying: widget.isPlaying,
-                          chapterRatios: chapterRatios,
-                          activeColor: cs.primary,
-                          inactiveColor: Colors.white.withValues(alpha: 0.28),
-                          markColor: Colors.white.withValues(alpha: 0.9),
-                          onSeekStart: (v) {
-                            _seekToken++;
-                            setState(() {
-                              _isSliding = true;
-                              _tempSliderValue = v;
-                            });
-                          },
-                          onSeekUpdate: (v) =>
-                              setState(() => _tempSliderValue = v),
-                          onSeekEnd: _finishSeek,
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: Row(
-                            children: [
-                              if (widget.showElapsedTime)
-                                _TimeLabel(
-                                  text: _fmt(_isSliding
-                                      ? dragPosition
-                                      : widget.position),
-                                  highlighted: highlightTime,
-                                  cs: cs,
-                                ),
-                              Expanded(
-                                child: chapterName == null
-                                    ? const SizedBox.shrink()
-                                    : Text(
-                                        chapterName,
-                                        textAlign: TextAlign.center,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.7),
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                              ),
-                              if (widget.showRemainingTime)
-                                Text(
-                                  _fmt(widget.duration),
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.75),
-                                    fontSize: 12,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures()
-                                    ],
-                                  ),
-                                ),
-                            ],
+                    child: chapterName == null
+                        ? const SizedBox.shrink()
+                        : Text(
+                            chapterName,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.72),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              shadows: const [
+                                Shadow(color: Colors.black87, blurRadius: 6)
+                              ],
+                            ),
                           ),
+                  ),
+                  if (widget.showRemainingTime)
+                    Text(
+                      _fmt(widget.duration),
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontSize: 12,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        shadows: const [
+                          Shadow(color: Colors.black87, blurRadius: 6)
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              // الصف السفلي: القفل في اليسار، وأزرار (السابق - تشغيل/إيقاف - التالي) في المنتصف
+              Row(
+                children: [
+                  _CleanBtn(
+                    icon: Symbols.lock_rounded,
+                    iconSize: 21,
+                    onTap: widget.onToggleLock,
+                  ),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (widget.onPrevious != null)
+                          _CleanBtn(
+                            icon: Symbols.skip_previous_rounded,
+                            iconSize: 28,
+                            onTap: widget.onPrevious!,
+                          ),
+                        const SizedBox(width: 14),
+                        _PlayButton(
+                          isPlaying: widget.isPlaying,
+                          onTap: widget.onPlayPause,
                         ),
+                        const SizedBox(width: 14),
+                        if (widget.onNext != null)
+                          _CleanBtn(
+                            icon: Symbols.skip_next_rounded,
+                            iconSize: 28,
+                            onTap: widget.onNext!,
+                          ),
                       ],
                     ),
                   ),
+                  // موازنة بصرية لبقاء أزرار المنتصف متمركزة بدقة
+                  const SizedBox(width: 42),
                 ],
               ),
-            );
-          },
+            ],
+          ),
         ),
       ),
     );
@@ -756,8 +763,11 @@ class _TimeLabel extends StatelessWidget {
   final String text;
   final bool highlighted;
   final ColorScheme cs;
-  const _TimeLabel(
-      {required this.text, required this.highlighted, required this.cs});
+  const _TimeLabel({
+    required this.text,
+    required this.highlighted,
+    required this.cs,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -771,19 +781,20 @@ class _TimeLabel extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          color: highlighted
-              ? cs.onPrimary
-              : Colors.white.withValues(alpha: 0.75),
+          color:
+              highlighted ? cs.onPrimary : Colors.white.withValues(alpha: 0.8),
           fontSize: 12,
           fontWeight: highlighted ? FontWeight.w700 : FontWeight.w400,
           fontFeatures: const [FontFeature.tabularFigures()],
+          shadows: highlighted
+              ? null
+              : const [Shadow(color: Colors.black87, blurRadius: 6)],
         ),
       ),
     );
   }
 }
 
-/// زر التشغيل: يتحول شكله بين دائرة (متوقف) وشبه مربع (يعمل).
 class _PlayButton extends StatelessWidget {
   final bool isPlaying;
   final VoidCallback onTap;
@@ -792,32 +803,26 @@ class _PlayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = PlayerPalette.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          color: cs.primary,
-          borderRadius: BorderRadius.circular(isPlaying ? 18 : 26),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(isPlaying ? 18 : 26),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Center(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
+              duration: const Duration(milliseconds: 180),
               transitionBuilder: (child, animation) =>
                   ScaleTransition(scale: animation, child: child),
               child: Icon(
                 isPlaying ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
                 key: ValueKey<bool>(isPlaying),
-                color: cs.onPrimary,
-                size: 30,
+                color: cs.primary,
+                size: 36,
+                shadows: const [Shadow(color: Colors.black87, blurRadius: 10)],
               ),
             ),
           ),
@@ -829,9 +834,6 @@ class _PlayButton extends StatelessWidget {
 
 // ───────────────────────── شريط التقدّم المتموّج ─────────────────────────
 
-/// شريط تقدّم متموّج (Material 3 Expressive): الجزء المشاهَد موجة تتحرك
-/// أثناء التشغيل وتستوي عند الإيقاف، والباقي خط مستقيم. المكوّن "متحكَّم
-/// به": الأب يمرّر [value] ويستقبل أحداث السحب والنقر.
 class WavySeekBar extends StatefulWidget {
   final double value;
   final bool dragging;
@@ -904,7 +906,6 @@ class _WavySeekBarState extends State<WavySeekBar>
   double _ratio(double dx, double width) =>
       width <= 0 ? 0.0 : (dx / width).clamp(0.0, 1.0).toDouble();
 
-  // النقر قرب علامة فصل يقفز إليها مباشرة.
   double _snap(double ratio, double width) {
     for (final r in widget.chapterRatios) {
       if ((r - ratio).abs() * width < 12) return r;
@@ -931,7 +932,7 @@ class _WavySeekBarState extends State<WavySeekBar>
           },
           onHorizontalDragEnd: (_) => widget.onSeekEnd(_dragValue),
           child: SizedBox(
-            height: 36,
+            height: 32,
             width: double.infinity,
             child: CustomPaint(
               painter: _WavePainter(
@@ -975,7 +976,7 @@ class _WavePainter extends CustomPainter {
     required this.markColor,
   }) : super(repaint: repaint);
 
-  static const double _stroke = 4;
+  static const double _stroke = 3.5;
   static const double _wavelength = 24;
   static const double _gap = 6;
 
@@ -983,7 +984,7 @@ class _WavePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final cy = size.height / 2;
     final x = (value * size.width).clamp(0.0, size.width).toDouble();
-    final amplitude = 3.2 * amp.value * (dragging ? 0.5 : 1.0);
+    final amplitude = 3.0 * amp.value * (dragging ? 0.5 : 1.0);
 
     final inactive = Paint()
       ..color = inactiveColor
@@ -996,36 +997,33 @@ class _WavePainter extends CustomPainter {
       ..strokeWidth = _stroke
       ..strokeCap = StrokeCap.round;
 
-    // الجزء المتبقي: خط مستقيم
     final restStart = x + _gap;
     final restEnd = size.width - _stroke / 2;
     if (restStart < restEnd) {
       canvas.drawLine(Offset(restStart, cy), Offset(restEnd, cy), inactive);
     }
 
-    // الجزء المشاهَد: موجة
     final waveEnd = x - _gap;
     if (waveEnd > _stroke / 2) {
       final path = Path()..moveTo(_stroke / 2, cy);
       final shift = phase.value * 2 * math.pi;
       for (double px = _stroke / 2; px <= waveEnd; px += 2) {
-        final y = cy + amplitude * math.sin(2 * math.pi * px / _wavelength - shift);
+        final y =
+            cy + amplitude * math.sin(2 * math.pi * px / _wavelength - shift);
         path.lineTo(px, y);
       }
       canvas.drawPath(path, active);
     }
 
-    // علامات الفصول
     final dot = Paint()..color = markColor;
     for (final r in chapterRatios) {
       final px = r * size.width;
       if ((px - x).abs() < 9) continue;
-      canvas.drawCircle(Offset(px, cy), 2.4, dot);
+      canvas.drawCircle(Offset(px, cy), 2.2, dot);
     }
 
-    // المقبض
     final w = dragging ? 6.0 : 4.0;
-    final h = dragging ? 28.0 : 22.0;
+    final h = dragging ? 24.0 : 18.0;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromCenter(center: Offset(x, cy), width: w, height: h),
