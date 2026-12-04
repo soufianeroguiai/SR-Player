@@ -98,6 +98,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         if (mounted) provider.restore();
       });
     } else {
+      // ✅ مشغّل واحد فقط، يملكه PlayerProvider (كان يُنشأ مشغّلان)
       provider.initPlayer();
       provider.setCurrentVideo(widget.video);
       _player = provider.player!;
@@ -167,6 +168,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
+  /// "خفض السطوع عند التوقف": نخفض سطوع التطبيق عند الإيقاف المؤقت
+  /// ونستعيده عند استئناف التشغيل.
   void _handlePlayingChanged() {
     final playing = _state.isPlaying;
     if (playing == _lastPlaying) return;
@@ -206,6 +209,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _seekBy(Duration(seconds: _settingsProvider.doubleTapSeekSeconds * direction));
   }
 
+  /// دعم لوحة المفاتيح وذراع الألعاب (الأزرار تصل كأحداث مفاتيح).
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
     final s = _settingsProvider;
     if (!s.keyboardSupport && !s.gamepadSupport) return KeyEventResult.ignored;
@@ -218,6 +222,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
     void togglePlay() => _state.isPlaying ? _player.pause() : _player.play();
 
+    // أزرار مشتركة (أسهم لوحة المفاتيح / D-pad)
     if (key == LogicalKeyboardKey.arrowRight) {
       _seekBy(step);
       return KeyEventResult.handled;
@@ -313,6 +318,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   void _enterFullscreen() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    // "ملء الشاشة تلقائياً": عند التفعيل نفرض الوضع الأفقي، وعند التعطيل
+    // نسمح بالاتجاهين ليتحكم المستخدم (أو التدوير الذكي) فيه.
     SystemChrome.setPreferredOrientations(
       _settingsProvider.autoFullscreen
           ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
@@ -459,6 +466,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   Future<void> _loadSubtitleFromAdjacentFile() async {
+    // "إظهار الترجمة تلقائياً" معطّل: لا نحمّل ملف الترجمة المجاور تلقائياً.
     if (!_settingsProvider.showSubtitlesByDefault) return;
     if (_state.autoSubtitleSelected && _state.showSubtitles) return;
     final srtPath = SubtitleService.findSrt(_currentVideo.path,
@@ -499,6 +507,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
+  // ✅ الدالة المُصححة — متوافقة مع file_picker 13.x
   Future<void> _pickSubtitle() async {
     final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -692,14 +701,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                       Theme.of(context).colorScheme.primary,
                                 ),
                                 child: Slider(
-                                  value: _state.speed
-                                      .clamp(0.25, _service.maxSpeed)
-                                      .toDouble(),
+                                  value: _state.speed.clamp(0.25, _service.maxSpeed).toDouble(),
                                   min: 0.25,
                                   max: _service.maxSpeed,
-                                  divisions:
-                                      ((_service.maxSpeed - 0.25) / 0.25)
-                                          .round(),
+                                  divisions: ((_service.maxSpeed - 0.25) / 0.25).round(),
                                   onChanged: (v) {
                                     _service.setSpeed(v);
                                     controller.text = v.toStringAsFixed(2);
@@ -749,7 +754,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                 ),
                                 onSubmitted: (val) {
                                   final sp = double.tryParse(val);
-                                  if (sp != null && sp >= 0.25 && sp <= 4.0) {
+                                  if (sp != null &&
+                                      sp >= 0.25 &&
+                                      sp <= 4.0) {
                                     _service.setSpeed(sp);
                                     setDialogState(() {});
                                   }
@@ -759,8 +766,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             const Spacer(),
                             ElevatedButton(
                               onPressed: () {
-                                final sp = double.tryParse(controller.text);
-                                if (sp != null && sp >= 0.25 && sp <= 4.0) {
+                                final sp =
+                                    double.tryParse(controller.text);
+                                if (sp != null &&
+                                    sp >= 0.25 &&
+                                    sp <= 4.0) {
                                   _service.setSpeed(sp);
                                   setDialogState(() {});
                                 }
@@ -1343,578 +1353,506 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         autofocus: true,
         onKeyEvent: _onKeyEvent,
         child: Scaffold(
-          backgroundColor: Colors.black,
-          body: Directionality(
-            textDirection: TextDirection.ltr,
-            child: !_state.initialized
-                ? Center(
-                    child: CircularProgressIndicator(color: cs.primary))
-                : Stack(children: [
-                    PlayerGestureLayer(
-                      player: _player,
-                      isLocked: _state.isLocked,
-                      volumeLevel: _state.volumeLevel,
-                      brightnessNotifier: _brightnessNotifier,
-                      seekMsNotifier: _seekMsNotifier,
-                      position: _state.position,
-                      duration: _state.duration,
-                      isPlaying: _state.isPlaying,
-                      isSpeedBoosted: _state.isSpeedBoosted,
-                      isLongPressRewinding: _state.isLongPressRewinding,
-                      fitMode: _state.fitMode,
-                      zoomScale: _state.zoomScale,
-                      panOffset: _state.panOffset,
-                      onToggleControls: _toggleControls,
-                      onVolumeChanged: _service.onVolumeChanged,
-                      onPlayPause: () => _state.isPlaying
-                          ? _player.pause()
-                          : _player.play(),
-                      onLongPressSpeedStart:
-                          _service.startLongPressSpeedBoost,
-                      onLongPressSpeedEnd: _service.endLongPressSpeedBoost,
-                      onLongPressRewindStart:
-                          _service.startLongPressRewind,
-                      onLongPressRewindEnd: _service.endLongPressRewind,
-                      onZoomPanChanged: (scale, offset) =>
-                          _service.updateZoomPan(
-                              scale: scale, offset: offset),
-                      child: Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.identity()
-                          ..translate(
-                              _state.panOffset.dx, _state.panOffset.dy)
-                          ..scale(_state.zoomScale),
-                        child: Video(
-                          key: ValueKey(
-                              'video_${subtitleSettings.bottomMargin}_${subtitleSettings.horizontalMargin}'),
-                          controller: _controller,
-                          fit: getBoxFit(_state.fitMode),
-                          controls: NoVideoControls,
-                          subtitleViewConfiguration:
-                              SubtitleViewConfiguration(
-                            visible: !useFlutterRenderer,
-                          ),
+        backgroundColor: Colors.black,
+        body: Directionality(
+          textDirection: TextDirection.ltr,
+          child: !_state.initialized
+              ? Center(child: CircularProgressIndicator(color: cs.primary))
+              : Stack(children: [
+                  PlayerGestureLayer(
+                    player: _player,
+                    isLocked: _state.isLocked,
+                    volumeLevel: _state.volumeLevel,
+                    brightnessNotifier: _brightnessNotifier,
+                    seekMsNotifier: _seekMsNotifier,
+                    position: _state.position,
+                    duration: _state.duration,
+                    isPlaying: _state.isPlaying,
+                    isSpeedBoosted: _state.isSpeedBoosted,
+                    isLongPressRewinding: _state.isLongPressRewinding,
+                    fitMode: _state.fitMode,
+                    zoomScale: _state.zoomScale,
+                    panOffset: _state.panOffset,
+                    onToggleControls: _toggleControls,
+                    onVolumeChanged: _service.onVolumeChanged,
+                    onPlayPause: () =>
+                        _state.isPlaying ? _player.pause() : _player.play(),
+                    onLongPressSpeedStart:
+                        _service.startLongPressSpeedBoost,
+                    onLongPressSpeedEnd: _service.endLongPressSpeedBoost,
+                    onLongPressRewindStart: _service.startLongPressRewind,
+                    onLongPressRewindEnd: _service.endLongPressRewind,
+                    onZoomPanChanged: (scale, offset) =>
+                        _service.updateZoomPan(
+                            scale: scale, offset: offset),
+                    child: Transform(
+                      alignment: Alignment.center,
+                      transform: Matrix4.identity()
+                        ..translate(_state.panOffset.dx, _state.panOffset.dy)
+                        ..scale(_state.zoomScale),
+                      child: Video(
+                        key: ValueKey(
+                            'video_${subtitleSettings.bottomMargin}_${subtitleSettings.horizontalMargin}'),
+                        controller: _controller,
+                        fit: getBoxFit(_state.fitMode),
+                        controls: NoVideoControls,
+                        subtitleViewConfiguration: SubtitleViewConfiguration(
+                          visible: !useFlutterRenderer,
                         ),
                       ),
                     ),
+                  ),
 
-                    ValueListenableBuilder<String?>(
-                      valueListenable: _playerProvider.rawSubtitleText,
-                      builder: (context, rawText, _) {
-                        final text = SubtitleParser.clean(
-                          rawText,
-                          ignoreAssEffects:
-                              subtitleSettings.ignoreAssEffects,
-                        );
-                        if (!useFlutterRenderer || text.trim().isEmpty) {
-                          return const SizedBox.shrink();
-                        }
-                        final videoSize = (_player.state.width != null &&
-                                _player.state.height != null &&
-                                _player.state.width! > 0 &&
-                                _player.state.height! > 0)
-                            ? Size(_player.state.width!.toDouble(),
-                                _player.state.height!.toDouble())
-                            : MediaQuery.of(context).size;
-                        final videoRect = VideoLayoutCalculator.calculate(
-                          videoSize: videoSize,
-                          screenSize: MediaQuery.of(context).size,
-                          fitMode: _state.fitMode,
-                        );
-                        return SubtitleRenderer(
-                          currentEntry: SubtitleEntry(
-                            start: Duration.zero,
-                            end: const Duration(hours: 1),
-                            text: text,
-                          ),
-                          settings: subtitleSettings,
-                          videoRect: videoRect,
-                          videoSize: videoSize,
-                          screenSize: MediaQuery.of(context).size,
-                          safeArea: MediaQuery.of(context).padding,
-                        );
-                      },
-                    ),
-
-                    IgnorePointer(
-                      child: AnimatedOpacity(
-                        opacity: _state.showScreenshotFlash ? 1.0 : 0.0,
-                        duration: const Duration(milliseconds: 150),
-                        child: Container(color: Colors.white),
-                      ),
-                    ),
-
-                    if (_state.showStatsOverlay)
-                      Positioned(
-                        top: MediaQuery.of(context).padding.top + 60,
-                        left: 12,
-                        child: IgnorePointer(
-                          child: _StatsForNerdsPanel(
-                              state: _state, player: _player),
+                  ValueListenableBuilder<String?>(
+                    valueListenable: _playerProvider.rawSubtitleText,
+                    builder: (context, rawText, _) {
+                      final text = SubtitleParser.clean(
+                        rawText,
+                        ignoreAssEffects:
+                            subtitleSettings.ignoreAssEffects,
+                      );
+                      if (!useFlutterRenderer || text.trim().isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      final videoSize = (_player.state.width != null &&
+                              _player.state.height != null &&
+                              _player.state.width! > 0 &&
+                              _player.state.height! > 0)
+                          ? Size(_player.state.width!.toDouble(),
+                              _player.state.height!.toDouble())
+                          : MediaQuery.of(context).size;
+                      final videoRect = VideoLayoutCalculator.calculate(
+                        videoSize: videoSize,
+                        screenSize: MediaQuery.of(context).size,
+                        fitMode: _state.fitMode,
+                      );
+                      return SubtitleRenderer(
+                        currentEntry: SubtitleEntry(
+                          start: Duration.zero,
+                          end: const Duration(hours: 1),
+                          text: text,
                         ),
-                      ),
+                        settings: subtitleSettings,
+                        videoRect: videoRect,
+                        videoSize: videoSize,
+                        screenSize: MediaQuery.of(context).size,
+                        safeArea: MediaQuery.of(context).padding,
+                      );
+                    },
+                  ),
 
-                    if (_state.isLocked)
-                      Positioned(
-                        bottom: 40,
-                        left: 0,
-                        right: 0,
-                        child: Center(
-                          child: GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                _state.showLockHint = true;
-                              });
-                              Future.delayed(
-                                  const Duration(seconds: 2), () {
-                                if (mounted) {
-                                  setState(() {
-                                    _state.showLockHint = false;
-                                  });
-                                }
-                              });
-                            },
-                            onHorizontalDragUpdate: (details) {
-                              _state.lockIconOffset = (_state.lockIconOffset +
-                                      details.delta.dx)
-                                  .clamp(0.0, _lockTrackWidth - _lockBtnSize);
-                              _state.notifyListeners();
-                            },
-                            onHorizontalDragEnd: (_) {
-                              if (_state.lockIconOffset >=
-                                  _lockTrackWidth - _lockBtnSize - 8) {
-                                _toggleLock();
+                  IgnorePointer(
+                    child: AnimatedOpacity(
+                      opacity: _state.showScreenshotFlash ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 150),
+                      child: Container(color: Colors.white),
+                    ),
+                  ),
+
+                  if (_state.showStatsOverlay)
+                    Positioned(
+                      top: MediaQuery.of(context).padding.top + 60,
+                      left: 12,
+                      child: IgnorePointer(
+                        child:
+                            _StatsForNerdsPanel(state: _state, player: _player),
+                      ),
+                    ),
+
+                  if (_state.isLocked)
+                    Positioned(
+                      bottom: 40,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              _state.showLockHint = true;
+                            });
+                            Future.delayed(const Duration(seconds: 2), () {
+                              if (mounted) {
+                                setState(() {
+                                  _state.showLockHint = false;
+                                });
                               }
-                              _state.lockIconOffset = 0.0;
-                              _state.showLockHint = false;
-                              _state.notifyListeners();
-                            },
-                            child: AnimatedOpacity(
-                              opacity: _state.showLockHint ? 1.0 : 0.0,
-                              duration: const Duration(milliseconds: 300),
-                              child: Builder(builder: (context) {
-                                final cs =
-                                    Theme.of(context).colorScheme;
-                                final progress = (_state.lockIconOffset /
-                                        (_lockTrackWidth - _lockBtnSize))
-                                    .clamp(0.0, 1.0);
-                                return Container(
-                                  width: _lockTrackWidth,
-                                  height: _lockBtnSize + 8,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 4, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black
-                                        .withValues(alpha: 0.65),
-                                    borderRadius: BorderRadius.circular(
-                                        (_lockBtnSize + 8) / 2),
-                                    border: Border.all(
-                                        color: cs.primary
-                                            .withValues(alpha: 0.4),
-                                        width: 1.5),
-                                  ),
-                                  child: Stack(
-                                    alignment: Alignment.centerLeft,
-                                    children: [
-                                      if (progress > 0)
-                                        Positioned(
-                                          left: 0,
-                                          top: 0,
-                                          bottom: 0,
-                                          width: _state.lockIconOffset +
-                                              _lockBtnSize,
-                                          child: Container(
-                                            decoration: BoxDecoration(
-                                              color: cs.primary
-                                                  .withValues(alpha: 0.15),
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                      _lockBtnSize / 2),
-                                            ),
-                                          ),
-                                        ),
-                                      Center(
-                                        child: Text(
-                                          progress > 0.6
-                                              ? t.releaseToOpen
-                                              : t.slideToUnlock,
-                                          style: TextStyle(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.8),
-                                              fontSize: 13),
-                                        ),
-                                      ),
-                                      AnimatedPositioned(
-                                        duration: Duration.zero,
-                                        left: _state.lockIconOffset,
+                            });
+                          },
+                          onHorizontalDragUpdate: (details) {
+                            _state.lockIconOffset =
+                                (_state.lockIconOffset + details.delta.dx).clamp(
+                                    0.0, _lockTrackWidth - _lockBtnSize);
+                            _state.notifyListeners();
+                          },
+                          onHorizontalDragEnd: (_) {
+                            if (_state.lockIconOffset >=
+                                _lockTrackWidth - _lockBtnSize - 8) {
+                              _toggleLock();
+                            }
+                            _state.lockIconOffset = 0.0;
+                            _state.showLockHint = false;
+                            _state.notifyListeners();
+                          },
+                          child: AnimatedOpacity(
+                            opacity: _state.showLockHint ? 1.0 : 0.0,
+                            duration: const Duration(milliseconds: 300),
+                            child: Builder(builder: (context) {
+                              final cs = Theme.of(context).colorScheme;
+                              final progress = (_state.lockIconOffset /
+                                      (_lockTrackWidth - _lockBtnSize))
+                                  .clamp(0.0, 1.0);
+                              return Container(
+                                width: _lockTrackWidth,
+                                height: _lockBtnSize + 8,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 4, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.65),
+                                  borderRadius: BorderRadius.circular(
+                                      (_lockBtnSize + 8) / 2),
+                                  border: Border.all(
+                                      color: cs.primary.withValues(alpha: 0.4),
+                                      width: 1.5),
+                                ),
+                                child: Stack(
+                                  alignment: Alignment.centerLeft,
+                                  children: [
+                                    if (progress > 0)
+                                      Positioned(
+                                        left: 0,
                                         top: 0,
                                         bottom: 0,
+                                        width: _state.lockIconOffset +
+                                            _lockBtnSize,
                                         child: Container(
-                                          width: _lockBtnSize,
                                           decoration: BoxDecoration(
-                                            color: cs.primary,
-                                            shape: BoxShape.circle,
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: cs.primary
-                                                    .withValues(
-                                                        alpha: 0.5),
-                                                blurRadius: 8,
-                                              ),
-                                            ],
-                                          ),
-                                          child: Icon(
-                                            _state.lockIconOffset >=
-                                                    _lockTrackWidth -
-                                                        _lockBtnSize -
-                                                        8
-                                                ? Symbols.lock_open_rounded
-                                                : Symbols.lock_rounded,
-                                            color: cs.onPrimary,
-                                            size: 20,
+                                            color: cs.primary
+                                                .withValues(alpha: 0.15),
+                                            borderRadius:
+                                                BorderRadius.circular(
+                                                    _lockBtnSize / 2),
                                           ),
                                         ),
                                       ),
-                                    ],
+                                    Center(
+                                      child: Text(
+                                        progress > 0.6
+                                            ? t.releaseToOpen
+                                            : t.slideToUnlock,
+                                        style: TextStyle(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.8),
+                                            fontSize: 13),
+                                      ),
+                                    ),
+                                    AnimatedPositioned(
+                                      duration: Duration.zero,
+                                      left: _state.lockIconOffset,
+                                      top: 0,
+                                      bottom: 0,
+                                      child: Container(
+                                        width: _lockBtnSize,
+                                        decoration: BoxDecoration(
+                                          color: cs.primary,
+                                          shape: BoxShape.circle,
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: cs.primary
+                                                  .withValues(alpha: 0.5),
+                                              blurRadius: 8,
+                                            ),
+                                          ],
+                                        ),
+                                        child: Icon(
+                                          _state.lockIconOffset >=
+                                                  _lockTrackWidth -
+                                                      _lockBtnSize -
+                                                      8
+                                              ? Symbols.lock_open_rounded
+                                              : Symbols.lock_rounded,
+                                          color: cs.onPrimary,
+                                          size: 20,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                  if (_state.fitOverlayText != null)
+                    Positioned(
+                      top: 100,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            _state.fitOverlayText!,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                  if (controlsVisible) ...[
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: RepaintBoundary(
+                        child: PlayerTopBar(
+                          showClock: s.showClock,
+                          showBattery: s.showBattery,
+                          videoName: _currentVideo.name,
+                          onBack: () {
+                            final provider = context.read<PlayerProvider>();
+                            provider.closePlayer();
+                          },
+                          onPip: () {
+                            final provider = context.read<PlayerProvider>();
+                            provider.minimizeAndStartPipIfNeeded();
+                          },
+                          onToggleLock: _toggleLock,
+                          onQuickActions: () {
+                            _state.showQuickActions =
+                                !_state.showQuickActions;
+                            _state.notifyListeners();
+                          },
+                          isQuickActionsActive: _state.showQuickActions,
+                          quickActionWidgets: _state.showQuickActions
+                              ? [
+                                  _qaBtn(Symbols.camera_rounded,
+                                      Colors.white70,
+                                      _service.captureScreenshot),
+                                  _qaBtn(
+                                    _state.smartEnhance
+                                        ? Symbols.auto_awesome_rounded
+                                        : Symbols.auto_awesome_rounded,
+                                    _state.smartEnhance
+                                        ? Colors.amber
+                                        : Colors.white70,
+                                    _service.toggleSmartEnhance,
                                   ),
-                                );
-                              }),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                    if (_state.fitOverlayText != null)
-                      Positioned(
-                        top: 100,
-                        left: 0,
-                        right: 0,
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.55),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              _state.fitOverlayText!,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                    if (controlsVisible) ...[
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: RepaintBoundary(
-                          child: PlayerTopBar(
-                            showClock: s.showClock,
-                            showBattery: s.showBattery,
-                            videoName: _currentVideo.name,
-                            onBack: () {
-                              final provider =
-                                  context.read<PlayerProvider>();
-                              provider.closePlayer();
-                            },
-                            onPip: () {
-                              final provider =
-                                  context.read<PlayerProvider>();
-                              provider.minimizeAndStartPipIfNeeded();
-                            },
-                            onToggleLock: _toggleLock,
-                            onQuickActions: () {
-                              _state.showQuickActions =
-                                  !_state.showQuickActions;
-                              _state.notifyListeners();
-                            },
-                            isQuickActionsActive:
-                                _state.showQuickActions,
-                            quickActionWidgets:
-                                _state.showQuickActions
-                                    ? [
-                                        _qaBtn(
-                                            Symbols.camera_rounded,
-                                            Colors.white70,
-                                            _service
-                                                .captureScreenshot),
-                                        _qaBtn(
-                                          _state.smartEnhance
-                                              ? Symbols
-                                                  .auto_awesome_rounded
-                                              : Symbols
-                                                  .auto_awesome_rounded,
-                                          _state.smartEnhance
-                                              ? Colors.amber
-                                              : Colors.white70,
-                                          _service.toggleSmartEnhance,
-                                        ),
-                                        _qaBtn(
-                                          _state.hdrEnabled
-                                              ? Symbols.hdr_on_rounded
-                                              : Symbols.hdr_off_rounded,
-                                          _state.hdrEnabled
-                                              ? Colors.amber
-                                              : Colors.white70,
-                                          _service
-                                              .toggleHDREnhancement,
-                                        ),
-                                        _qaBtn(
-                                          _state.hwEnabled
-                                              ? Symbols.memory_rounded
-                                              : Symbols.sd_card_rounded,
-                                          _state.hwEnabled
-                                              ? Colors.amber
-                                              : Colors.white70,
-                                          _service
-                                              .toggleHardwareDecoding,
-                                        ),
-                                        _qaBtn(
-                                          lib.isFavorite(
-                                                  _currentVideo.path)
-                                              ? Symbols.favorite_rounded
-                                              : Symbols.favorite_border,
-                                          lib.isFavorite(
-                                                  _currentVideo.path)
-                                              ? Colors.amber
-                                              : Colors.white70,
-                                          _service.toggleFavorite,
-                                        ),
-                                        _qaBtn(
-                                            Symbols.playlist_add_rounded,
-                                            Colors.white70,
-                                            _service.addToPlaylist),
-                                        _qaBtn(
-                                            Symbols.share_rounded,
-                                            Colors.white70,
-                                            _service.shareVideo),
-                                        _qaBtn(
-                                            Symbols.speed_rounded,
-                                            Colors.white70, () {
-                                          _showSpeedPicker();
-                                          _state.showQuickActions =
-                                              false;
-                                          _state.notifyListeners();
-                                        }),
-                                        _qaBtn(
-                                          Symbols.timer_rounded,
-                                          _sleepMinutes != null
-                                              ? Colors.amber
-                                              : Colors.white70,
-                                          _showTimerPicker,
-                                        ),
-                                        _qaBtn(
-                                          Symbols.dark_mode_rounded,
-                                          _state.isNightMode
-                                              ? Colors.amber
-                                              : Colors.white70,
-                                          () {
-                                            setState(() {
-                                              _state.isNightMode =
-                                                  !_state.isNightMode;
-                                              if (_state.isNightMode) {
-                                                _state.preNightBrightness =
-                                                    _brightnessNotifier
-                                                        .value;
-                                                _brightnessNotifier
-                                                        .value =
-                                                    0.05;
-                                              } else {
-                                                _brightnessNotifier
-                                                        .value =
-                                                    _state
-                                                        .preNightBrightness;
-                                              }
-                                            });
-                                            ScreenBrightness.instance
-                                                .setApplicationScreenBrightness(
-                                                    _brightnessNotifier
-                                                        .value);
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(SnackBar(
-                                              content: Text(_state
-                                                      .isNightMode
-                                                  ? t.nightModeOn
-                                                  : t.nightModeOff),
-                                            ));
-                                          },
-                                        ),
-                                        _qaBtn(
-                                          _state.volumeLevel == 0
-                                              ? Symbols.volume_off_rounded
-                                              : Symbols.volume_up_rounded,
-                                          _state.volumeLevel == 0
-                                              ? Colors.amber
-                                              : Colors.white70,
-                                          _service.toggleMute,
-                                        ),
-                                        _qaBtn(
-                                          _state.playlistMode ==
-                                                  PlaylistMode.single
-                                              ? Symbols
-                                                  .repeat_one_rounded
-                                              : Symbols.repeat_rounded,
-                                          _state.playlistMode !=
-                                                  PlaylistMode.none
-                                              ? Colors.amber
-                                              : Colors.white70,
-                                          _service.toggleRepeat,
-                                        ),
-                                        _qaBtn(
-                                          Symbols.shuffle_rounded,
-                                          _state.isShuffle
-                                              ? Colors.amber
-                                              : Colors.white70,
-                                          _service.toggleShuffle,
-                                        ),
-                                        _qaBtn(
-                                            Symbols.palette_rounded,
-                                            Colors.white70,
-                                            _showColorAdjustment),
-                                      ]
-                                    : [],
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: RepaintBoundary(
-                          child: SafeArea(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                  0, 64, 10, 88),
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: PlayerSideRail(
-                                    isAudioActive: _state.currentMenu ==
-                                        ActiveMenu.audio,
-                                    isSubtitleActive:
-                                        _state.currentMenu ==
-                                            ActiveMenu.subtitles,
-                                    onAudio: () {
-                                      _state.currentMenu = _state
-                                                  .currentMenu ==
-                                              ActiveMenu.audio
-                                          ? ActiveMenu.none
-                                          : ActiveMenu.audio;
-                                      _state.showQuickActions = false;
-                                      _state.notifyListeners();
-                                    },
-                                    onSubtitle: () {
-                                      _state.currentMenu = _state
-                                                  .currentMenu ==
-                                              ActiveMenu.subtitles
-                                          ? ActiveMenu.none
-                                          : ActiveMenu.subtitles;
-                                      _state.showQuickActions = false;
-                                      _state.notifyListeners();
-                                    },
-                                    onSettings: () {
-                                      _state.currentMenu =
-                                          ActiveMenu.settings;
-                                      _state.notifyListeners();
+                                  _qaBtn(
+                                    _state.hdrEnabled
+                                        ? Symbols.hdr_on_rounded
+                                        : Symbols.hdr_off_rounded,
+                                    _state.hdrEnabled
+                                        ? Colors.amber
+                                        : Colors.white70,
+                                    _service.toggleHDREnhancement,
+                                  ),
+                                  _qaBtn(
+                                    _state.hwEnabled
+                                        ? Symbols.memory_rounded
+                                        : Symbols.sd_card_rounded,
+                                    _state.hwEnabled
+                                        ? Colors.amber
+                                        : Colors.white70,
+                                    _service.toggleHardwareDecoding,
+                                  ),
+                                  _qaBtn(
+                                    lib.isFavorite(_currentVideo.path)
+                                        ? Symbols.favorite_rounded
+                                        : Symbols.favorite_border,
+                                    lib.isFavorite(_currentVideo.path)
+                                        ? Colors.amber
+                                        : Colors.white70,
+                                    _service.toggleFavorite,
+                                  ),
+                                  _qaBtn(Symbols.playlist_add_rounded,
+                                      Colors.white70, _service.addToPlaylist),
+                                  _qaBtn(Symbols.share_rounded,
+                                      Colors.white70, _service.shareVideo),
+                                  _qaBtn(Symbols.speed_rounded,
+                                      Colors.white70, () {
+                                    _showSpeedPicker();
+                                    _state.showQuickActions = false;
+                                    _state.notifyListeners();
+                                  }),
+                                  _qaBtn(
+                                    Symbols.timer_rounded,
+                                    _sleepMinutes != null
+                                        ? Colors.amber
+                                        : Colors.white70,
+                                    _showTimerPicker,
+                                  ),
+                                  _qaBtn(
+                                    Symbols.dark_mode_rounded,
+                                    _state.isNightMode
+                                        ? Colors.amber
+                                        : Colors.white70,
+                                    () {
+                                      setState(() {
+                                        _state.isNightMode =
+                                            !_state.isNightMode;
+                                        if (_state.isNightMode) {
+                                          _state.preNightBrightness =
+                                              _brightnessNotifier.value;
+                                          _brightnessNotifier.value = 0.05;
+                                        } else {
+                                          _brightnessNotifier.value =
+                                              _state.preNightBrightness;
+                                        }
+                                      });
+                                      ScreenBrightness.instance
+                                          .setApplicationScreenBrightness(
+                                              _brightnessNotifier.value);
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(SnackBar(
+                                        content: Text(_state.isNightMode
+                                            ? t.nightModeOn
+                                            : t.nightModeOff),
+                                      ));
                                     },
                                   ),
+                                  _qaBtn(
+                                    _state.volumeLevel == 0
+                                        ? Symbols.volume_off_rounded
+                                        : Symbols.volume_up_rounded,
+                                    _state.volumeLevel == 0
+                                        ? Colors.amber
+                                        : Colors.white70,
+                                    _service.toggleMute,
+                                  ),
+                                  _qaBtn(
+                                    _state.playlistMode ==
+                                            PlaylistMode.single
+                                        ? Symbols.repeat_one_rounded
+                                        : Symbols.repeat_rounded,
+                                    _state.playlistMode != PlaylistMode.none
+                                        ? Colors.amber
+                                        : Colors.white70,
+                                    _service.toggleRepeat,
+                                  ),
+                                  _qaBtn(
+                                    Symbols.shuffle_rounded,
+                                    _state.isShuffle
+                                        ? Colors.amber
+                                        : Colors.white70,
+                                    _service.toggleShuffle,
+                                  ),
+                                  _qaBtn(Symbols.palette_rounded,
+                                      Colors.white70, _showColorAdjustment),
+                                ]
+                              : [],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: RepaintBoundary(
+                        child: SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(0, 64, 10, 88),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: PlayerSideRail(
+                                  isAudioActive:
+                                      _state.currentMenu == ActiveMenu.audio,
+                                  isSubtitleActive:
+                                      _state.currentMenu == ActiveMenu.subtitles,
+                                  fitMode: _state.fitMode,
+                                  speed: _state.speed,
+                                  onFit: _toggleFit,
+                                  onSpeed: _showSpeedPicker,
+                                  onAudio: () {
+                            _state.currentMenu =
+                                _state.currentMenu == ActiveMenu.audio
+                                    ? ActiveMenu.none
+                                    : ActiveMenu.audio;
+                            _state.showQuickActions = false;
+                            _state.notifyListeners();
+                          },
+                                  onSubtitle: () {
+                            _state.currentMenu =
+                                _state.currentMenu == ActiveMenu.subtitles
+                                    ? ActiveMenu.none
+                                    : ActiveMenu.subtitles;
+                            _state.showQuickActions = false;
+                            _state.notifyListeners();
+                          },
+                                  onSettings: () {
+                            _state.currentMenu = ActiveMenu.settings;
+                            _state.notifyListeners();
+                          },
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        child: RepaintBoundary(
-                          child: StreamBuilder<bool>(
-                            stream: _player.stream.buffering,
-                            initialData: _player.state.buffering,
-                            builder: (context, bufferingSnap) {
-                              return PlayerBottomBar(
-                                position: _state.position,
-                                duration: _state.duration,
-                                onSeek: (v) => _player.seek(Duration(
-                                    milliseconds: (v *
-                                            _state.duration
-                                                .inMilliseconds)
-                                        .toInt())),
-                                isPlaying: _state.isPlaying,
-                                isBuffering:
-                                    bufferingSnap.data ?? false,
-                                onPlayPause: () => _state.isPlaying
-                                    ? _player.pause()
-                                    : _player.play(),
-                                onSkipBack: () {
-                                  final t = _state.position -
-                                      Duration(
-                                          seconds:
-                                              s.doubleTapSeekSeconds);
-                                  _player.seek(t.isNegative
-                                      ? Duration.zero
-                                      : t);
-                                },
-                                onSkipForward: () {
-                                  final t = _state.position +
-                                      Duration(
-                                          seconds:
-                                              s.doubleTapSeekSeconds);
-                                  _player.seek(
-                                      t > _state.duration
-                                          ? _state.duration
-                                          : t);
-                                },
-                                chapters: _state.chapters,
-                                onPrevious: _service.playPrevious,
-                                onNext: _service.playNext,
-                                showRemainingTime: s.showRemainingTime,
-                                showElapsedTime: s.showElapsedTime,
-                                showVideoTitle: s.showVideoTitle,
-                                showSeekPreview: s.showSeekPreview,
-                              );
-                            },
-                          ),
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      child: RepaintBoundary(
+                        child: PlayerBottomBar(
+                          position: _state.position,
+                          duration: _state.duration,
+                          onSeek: (v) => _player.seek(Duration(
+                              milliseconds: (v *
+                                      _state.duration.inMilliseconds)
+                                  .toInt())),
+                          isPlaying: _state.isPlaying,
+                          onPlayPause: () => _state.isPlaying
+                              ? _player.pause()
+                              : _player.play(),
+                          onSkipBack: () {
+                            final t = _state.position -
+                                Duration(seconds: s.doubleTapSeekSeconds);
+                            _player.seek(t.isNegative ? Duration.zero : t);
+                          },
+                          onSkipForward: () {
+                            final t = _state.position +
+                                Duration(seconds: s.doubleTapSeekSeconds);
+                            _player
+                                .seek(t > _state.duration ? _state.duration : t);
+                          },
+                          chapters: _state.chapters,
+                          onPrevious: _service.playPrevious,
+                          onNext: _service.playNext,
+                          showRemainingTime: s.showRemainingTime,
+                          showElapsedTime: s.showElapsedTime,
+                          showVideoTitle: s.showVideoTitle,
+                          showSeekPreview: s.showSeekPreview,
                         ),
                       ),
-                      if (!_state.isPlaying)
-                        Center(
-                          child: StreamBuilder<bool>(
-                            stream: _player.stream.buffering,
-                            initialData: _player.state.buffering,
-                            builder: (context, bufferingSnap) {
-                              return CenterPlayButton(
-                                isBuffering:
-                                    bufferingSnap.data ?? false,
-                                onTap: () => _player.play(),
-                              );
-                            },
-                          ),
-                        ),
-                    ],
-                    if (_state.showResumeDialog) _buildResumeDialog(),
-                    _buildSidePanel(),
-                    if (_showPlaylistEditor)
-                      Positioned(
-                        top: 0,
-                        bottom: 0,
-                        right: 0,
-                        width:
-                            MediaQuery.of(context).size.width * 0.5,
-                        child: _buildPlaylistEditor(),
-                      ),
-                  ]),
-          ),
+                    ),
+                  ],
+                  if (_state.showResumeDialog) _buildResumeDialog(),
+                  _buildSidePanel(),
+                  if (_showPlaylistEditor)
+                    Positioned(
+                      top: 0,
+                      bottom: 0,
+                      right: 0,
+                      width: MediaQuery.of(context).size.width * 0.5,
+                      child: _buildPlaylistEditor(),
+                    ),
+                ]),
         ),
+      ),
       ),
     );
   }
@@ -1955,6 +1893,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
+    // ✅ PlayerProvider هو المالك الوحيد للمشغّل: لا نستدعي dispose هنا أبداً
+    // (closePlayer تتكفل به وتتجاهل الاستدعاء إن كان المشغّل مغلقاً مسبقاً)
     final provider = _playerProvider;
     if (!provider.isMini && provider.player != null) {
       provider.closeMiniPlayer();
@@ -2017,8 +1957,7 @@ class _StatsForNerdsPanel extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.75),
           borderRadius: BorderRadius.circular(10),
-          border:
-              Border.all(color: Colors.white.withValues(alpha: 0.15)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
