@@ -1,15 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../services/pip_service.dart';
 import 'player_fit_mode.dart';
 import 'player_panel_kit.dart';
-
-/// واجهة تحكم سينمائية بدون كبسولات وبدون ضبابية:
-/// تعتمد على تدرّج ظلي ناعم (Gradient Scrim) وأيقونات حرة واضحة فوق الفيديو
-/// مع شريط تقدّم متموّج وعلامات فصول.
 
 /// زر أيقونة نظيف بدون كبسولة أو ضبابية (مع ripple وحالة "نشط" واضحة).
 class _CleanBtn extends StatelessWidget {
@@ -24,7 +19,7 @@ class _CleanBtn extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.active = false,
-    this.size = 42,
+    this.size = 40,
     this.iconSize = 22,
     this.tooltip,
   });
@@ -59,12 +54,19 @@ class _CleanBtn extends StatelessWidget {
 
 // ───────────────────────── الشريط العلوي ─────────────────────────
 
+/// يعرض اسم الفيديو في الأعلى، وتحته صف أفقي:
+/// - يسار: زر الرجوع + أيقونة PIP
+/// - يمين: سهم استخراج الاختصارات + الصوت + الترجمة + المزيد
 class PlayerTopBar extends StatelessWidget {
   final String videoName;
   final VoidCallback onBack;
   final VoidCallback onQuickActions;
   final VoidCallback onPip;
-  final VoidCallback onToggleLock;
+  final VoidCallback onAudio;
+  final VoidCallback onSubtitle;
+  final VoidCallback onSettings;
+  final bool isAudioActive;
+  final bool isSubtitleActive;
   final bool isQuickActionsActive;
   final List<Widget> quickActionWidgets;
   final bool showClock;
@@ -76,7 +78,11 @@ class PlayerTopBar extends StatelessWidget {
     required this.onBack,
     required this.onQuickActions,
     required this.onPip,
-    required this.onToggleLock,
+    required this.onAudio,
+    required this.onSubtitle,
+    required this.onSettings,
+    this.isAudioActive = false,
+    this.isSubtitleActive = false,
     this.isQuickActionsActive = false,
     this.quickActionWidgets = const [],
     this.showClock = false,
@@ -92,83 +98,107 @@ class PlayerTopBar extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.black.withValues(alpha: 0.68),
-            Colors.black.withValues(alpha: 0.25),
+            Colors.black.withValues(alpha: 0.72),
+            Colors.black.withValues(alpha: 0.28),
             Colors.transparent,
           ],
-          stops: const [0.0, 0.55, 1.0],
+          stops: const [0.0, 0.6, 1.0],
         ),
       ),
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 18),
-          child: Row(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // سهم الرجوع + أيقونة PIP بجانبه في الأعلى يساراً
+              // سطر اسم الفيديو + ساعة/بطارية اختيارية
               Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _CleanBtn(
-                    icon: Symbols.arrow_back_rounded,
-                    onTap: onBack,
+                  Expanded(
+                    child: Center(
+                      child: _CenteredVideoTitle(
+                        videoName: videoName,
+                        maxWidth: screenWidth * 0.72,
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 2),
-                  _CleanBtn(
-                    icon: Symbols.picture_in_picture_rounded,
-                    iconSize: 21,
-                    onTap: onPip,
-                  ),
-                ],
-              ),
-              const SizedBox(width: 8),
-              // اسم الفيديو في المنتصف بخط صغير وواضح
-              Expanded(
-                child: Center(
-                  child: _CenteredVideoTitle(
-                    videoName: videoName,
-                    maxWidth: screenWidth * 0.44,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              // الساعة/البطارية + الإجراءات السريعة (القفل نُقل للأسفل يساراً)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
                   if (showClock || showBattery)
                     Padding(
-                      padding: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.only(left: 6),
                       child: _StatusInfo(
                         showClock: showClock,
                         showBattery: showBattery,
                       ),
                     ),
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 240),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.centerRight,
-                    child: isQuickActionsActive
-                        ? Container(
-                            constraints:
-                                BoxConstraints(maxWidth: screenWidth * 0.36),
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              physics: const BouncingScrollPhysics(),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: quickActionWidgets,
-                              ),
-                            ),
-                          )
-                        : const SizedBox(width: 0, height: 40),
+                ],
+              ),
+              const SizedBox(height: 2),
+              // صف أفقي تحت اسم الفيديو: (رجوع + PIP) يساراً، و(سهم الاختصارات + صوت + ترجمة + مزيد) يميناً
+              Row(
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _CleanBtn(
+                        icon: Symbols.arrow_back_rounded,
+                        onTap: onBack,
+                      ),
+                      const SizedBox(width: 2),
+                      _CleanBtn(
+                        icon: Symbols.picture_in_picture_rounded,
+                        iconSize: 21,
+                        onTap: onPip,
+                      ),
+                    ],
                   ),
-                  _CleanBtn(
-                    icon: isQuickActionsActive
-                        ? Symbols.keyboard_arrow_right_rounded
-                        : Symbols.keyboard_arrow_left_rounded,
-                    active: isQuickActionsActive,
-                    onTap: onQuickActions,
+                  const Spacer(),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.centerRight,
+                        child: isQuickActionsActive
+                            ? Container(
+                                constraints:
+                                    BoxConstraints(maxWidth: screenWidth * 0.42),
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  physics: const BouncingScrollPhysics(),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: quickActionWidgets,
+                                  ),
+                                ),
+                              )
+                            : const SizedBox(width: 0, height: 40),
+                      ),
+                      _CleanBtn(
+                        icon: isQuickActionsActive
+                            ? Symbols.keyboard_arrow_right_rounded
+                            : Symbols.keyboard_arrow_left_rounded,
+                        active: isQuickActionsActive,
+                        onTap: onQuickActions,
+                      ),
+                      _CleanBtn(
+                        icon: Symbols.graphic_eq_rounded,
+                        active: isAudioActive,
+                        onTap: onAudio,
+                      ),
+                      _CleanBtn(
+                        icon: isSubtitleActive
+                            ? Symbols.closed_caption_rounded
+                            : Symbols.closed_caption_off_rounded,
+                        active: isSubtitleActive,
+                        onTap: onSubtitle,
+                      ),
+                      _CleanBtn(
+                        icon: Symbols.more_vert_rounded,
+                        onTap: onSettings,
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -182,7 +212,7 @@ class PlayerTopBar extends StatelessWidget {
 
 // ───────────────────────── التحكم الجانبي الأيمن ─────────────────────────
 
-/// عناصر التحكم على الجانب الأيمن (تضم الملاءمة/التكبير والأدوات الأساسية بدون كبسولة).
+/// شريط جانبي خفيف للسرعة (مع إبقاء واجهته متوافقة مع PlayerScreen).
 class PlayerSideRail extends StatelessWidget {
   final VoidCallback onAudio;
   final VoidCallback onSubtitle;
@@ -210,41 +240,10 @@ class PlayerSideRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final speedChanged = (speed - 1.0).abs() > 0.001;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _CleanBtn(
-          icon: Symbols.graphic_eq_rounded,
-          active: isAudioActive,
-          onTap: onAudio,
-          size: 44,
-        ),
-        const SizedBox(height: 4),
-        _CleanBtn(
-          icon: isSubtitleActive
-              ? Symbols.closed_caption_rounded
-              : Symbols.closed_caption_off_rounded,
-          active: isSubtitleActive,
-          onTap: onSubtitle,
-          size: 44,
-        ),
-        const SizedBox(height: 4),
-        _SpeedBtn(speed: speed, highlighted: speedChanged, onTap: onSpeed),
-        const SizedBox(height: 4),
-        // أيقونة الإطارات (تكبير / تصغير / ملاءمة) على الجانب الأيمن
-        _CleanBtn(
-          icon: modeIcon(fitMode),
-          iconSize: 23,
-          onTap: onFit,
-          size: 46,
-        ),
-        const SizedBox(height: 4),
-        _CleanBtn(
-          icon: Symbols.more_vert_rounded,
-          onTap: onSettings,
-          size: 44,
-        ),
-      ],
+    return _SpeedBtn(
+      speed: speed,
+      highlighted: speedChanged,
+      onTap: onSpeed,
     );
   }
 }
@@ -292,7 +291,7 @@ class _SpeedBtn extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   color: highlighted
                       ? cs.primary
-                      : Colors.white.withValues(alpha: 0.8),
+                      : Colors.white.withValues(alpha: 0.85),
                   shadows: const [Shadow(color: Colors.black87, blurRadius: 6)],
                 ),
               ),
@@ -345,7 +344,7 @@ class _StatusInfoState extends State<_StatusInfo> {
   Widget build(BuildContext context) {
     const style = TextStyle(
       color: Colors.white70,
-      fontSize: 11.5,
+      fontSize: 11,
       shadows: [Shadow(color: Colors.black87, blurRadius: 6)],
     );
     final time =
@@ -355,7 +354,7 @@ class _StatusInfoState extends State<_StatusInfo> {
       children: [
         if (widget.showBattery && _battery >= 0) ...[
           const Icon(Symbols.battery_full_rounded,
-              color: Colors.white70, size: 15),
+              color: Colors.white70, size: 14),
           const SizedBox(width: 2),
           Text('$_battery%', style: style),
         ],
@@ -367,7 +366,7 @@ class _StatusInfoState extends State<_StatusInfo> {
   }
 }
 
-/// عنوان الفيديو في المنتصف الأعلى بخط صغير مع إمكانية عرض النص الكامل عند الضغط.
+/// عنوان الفيديو في أعلى الشاشة بخط صغير مع عرض النص الكامل عند الضغط.
 class _CenteredVideoTitle extends StatefulWidget {
   final String videoName;
   final double maxWidth;
@@ -388,7 +387,7 @@ class _CenteredVideoTitleState extends State<_CenteredVideoTitle> {
   Widget build(BuildContext context) {
     const titleStyle = TextStyle(
       color: Colors.white,
-      fontSize: 12.5,
+      fontSize: 12,
       fontWeight: FontWeight.w500,
       shadows: [Shadow(color: Colors.black87, blurRadius: 8)],
     );
@@ -413,7 +412,7 @@ class _CenteredVideoTitleState extends State<_CenteredVideoTitle> {
           ),
           if (_isPressed)
             Positioned(
-              top: 24,
+              top: 22,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
@@ -421,13 +420,13 @@ class _CenteredVideoTitleState extends State<_CenteredVideoTitle> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: Colors.white24, width: 0.8),
                 ),
-                constraints: BoxConstraints(maxWidth: widget.maxWidth * 1.4),
+                constraints: BoxConstraints(maxWidth: widget.maxWidth * 1.15),
                 child: Text(
                   widget.videoName,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                   softWrap: true,
@@ -530,6 +529,9 @@ class _MarqueeTextState extends State<_MarqueeText>
 
 // ───────────────────────── الشريط السفلي ─────────────────────────
 
+/// يعرض:
+/// - وقت الفيديو على طرفي خط التقدم المتموّج (المنقضي يساراً والمدة الكلية يميناً)
+/// - في الأسفل: القفل يساراً، (السابق - تشغيل/إيقاف - التالي) في المنتصف، وأيقونة التكبير/الملاءمة يميناً.
 class PlayerBottomBar extends StatefulWidget {
   final Duration position;
   final Duration duration;
@@ -539,6 +541,8 @@ class PlayerBottomBar extends StatefulWidget {
   final VoidCallback onSkipBack;
   final VoidCallback onSkipForward;
   final VoidCallback onToggleLock;
+  final VoidCallback onFit;
+  final VideoFitMode fitMode;
   final List<({String title, Duration start})> chapters;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
@@ -559,6 +563,8 @@ class PlayerBottomBar extends StatefulWidget {
     required this.onSkipBack,
     required this.onSkipForward,
     required this.onToggleLock,
+    required this.onFit,
+    this.fitMode = VideoFitMode.contain,
     this.chapters = const [],
     this.onPrevious,
     this.onNext,
@@ -638,41 +644,21 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
           begin: Alignment.bottomCenter,
           end: Alignment.topCenter,
           colors: [
-            Colors.black.withValues(alpha: 0.72),
-            Colors.black.withValues(alpha: 0.28),
+            Colors.black.withValues(alpha: 0.75),
+            Colors.black.withValues(alpha: 0.32),
             Colors.transparent,
           ],
-          stops: const [0.0, 0.65, 1.0],
+          stops: const [0.0, 0.7, 1.0],
         ),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+          padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // شريط التقدم المتموّج وعلامات الفصول
-              WavySeekBar(
-                value: shown,
-                dragging: _isSliding,
-                isPlaying: widget.isPlaying,
-                chapterRatios: chapterRatios,
-                activeColor: cs.primary,
-                inactiveColor: Colors.white.withValues(alpha: 0.30),
-                markColor: Colors.white.withValues(alpha: 0.9),
-                onSeekStart: (v) {
-                  _seekToken++;
-                  setState(() {
-                    _isSliding = true;
-                    _tempSliderValue = v;
-                  });
-                },
-                onSeekUpdate: (v) => setState(() => _tempSliderValue = v),
-                onSeekEnd: _finishSeek,
-              ),
-              const SizedBox(height: 2),
-              // سطر الوقت والفصل
+              // وقت الفيديو على طرفي خط التقدم المتموّج
               Row(
                 children: [
                   if (widget.showElapsedTime)
@@ -681,29 +667,33 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                       highlighted: highlightTime,
                       cs: cs,
                     ),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: chapterName == null
-                        ? const SizedBox.shrink()
-                        : Text(
-                            chapterName,
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.72),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              shadows: const [
-                                Shadow(color: Colors.black87, blurRadius: 6)
-                              ],
-                            ),
-                          ),
+                    child: WavySeekBar(
+                      value: shown,
+                      dragging: _isSliding,
+                      isPlaying: widget.isPlaying,
+                      chapterRatios: chapterRatios,
+                      activeColor: cs.primary,
+                      inactiveColor: Colors.white.withValues(alpha: 0.30),
+                      markColor: Colors.white.withValues(alpha: 0.9),
+                      onSeekStart: (v) {
+                        _seekToken++;
+                        setState(() {
+                          _isSliding = true;
+                          _tempSliderValue = v;
+                        });
+                      },
+                      onSeekUpdate: (v) => setState(() => _tempSliderValue = v),
+                      onSeekEnd: _finishSeek,
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   if (widget.showRemainingTime)
                     Text(
                       _fmt(widget.duration),
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
+                        color: Colors.white.withValues(alpha: 0.85),
                         fontSize: 12,
                         fontFeatures: const [FontFeature.tabularFigures()],
                         shadows: const [
@@ -713,8 +703,26 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                     ),
                 ],
               ),
+              if (chapterName != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Text(
+                    chapterName,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.72),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      shadows: const [
+                        Shadow(color: Colors.black87, blurRadius: 6)
+                      ],
+                    ),
+                  ),
+                ),
               const SizedBox(height: 4),
-              // الصف السفلي: القفل في اليسار، وأزرار (السابق - تشغيل/إيقاف - التالي) في المنتصف
+              // الصف السفلي: القفل يساراً، (السابق - تشغيل/إيقاف - التالي) في المنتصف، وأيقونة التكبير/التصغير يميناً
               Row(
                 children: [
                   _CleanBtn(
@@ -732,12 +740,12 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                             iconSize: 28,
                             onTap: widget.onPrevious!,
                           ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 16),
                         _PlayButton(
                           isPlaying: widget.isPlaying,
                           onTap: widget.onPlayPause,
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 16),
                         if (widget.onNext != null)
                           _CleanBtn(
                             icon: Symbols.skip_next_rounded,
@@ -747,8 +755,11 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                       ],
                     ),
                   ),
-                  // موازنة بصرية لبقاء أزرار المنتصف متمركزة بدقة
-                  const SizedBox(width: 42),
+                  _CleanBtn(
+                    icon: modeIcon(widget.fitMode),
+                    iconSize: 23,
+                    onTap: widget.onFit,
+                  ),
                 ],
               ),
             ],
@@ -782,7 +793,7 @@ class _TimeLabel extends StatelessWidget {
         text,
         style: TextStyle(
           color:
-              highlighted ? cs.onPrimary : Colors.white.withValues(alpha: 0.8),
+              highlighted ? cs.onPrimary : Colors.white.withValues(alpha: 0.85),
           fontSize: 12,
           fontWeight: highlighted ? FontWeight.w700 : FontWeight.w400,
           fontFeatures: const [FontFeature.tabularFigures()],
