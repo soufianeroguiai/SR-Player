@@ -616,7 +616,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   List<Widget> _groupBody0(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
-    final sub = s.subtitleSettings;
     return [
         _card(context, [
           _choiceTile(context, Symbols.dark_mode_rounded, t.appearanceOption,
@@ -657,7 +656,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   List<Widget> _groupBody1(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
-    final sub = s.subtitleSettings;
     return [
         _card(context, [
           _sectionFoldHeader(
@@ -1061,7 +1059,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   List<Widget> _groupBody2(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
-    final sub = s.subtitleSettings;
     return [
         _card(context, [
           _sectionFoldHeader(
@@ -1518,7 +1515,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   List<Widget> _groupBody4(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
-    final sub = s.subtitleSettings;
     return [
         _card(context, [
           _choiceTile(context, Symbols.sort_rounded, t.sortByOption,
@@ -1553,7 +1549,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   List<Widget> _groupBody5(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
-    final sub = s.subtitleSettings;
     return [
         _card(context, [
           ListTile(
@@ -1580,7 +1575,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   List<Widget> _groupBody6(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
-    final sub = s.subtitleSettings;
     return [
         _card(context, [
           _choiceTile(context, Symbols.upload_rounded, t.exportSettingsOption,
@@ -2355,22 +2349,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           sub.hdrSupport,
           (v) => s.updateSubtitleSettings(sub.copyWith(hdrSupport: v))),
     ]);
-  }
-
-  Widget _sectionHeader(BuildContext context, String title, IconData icon) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 10),
-      child: Row(children: [
-        Icon(icon, size: 18, color: cs.primary),
-        const SizedBox(width: 8),
-        Text(title,
-            style: TextStyle(
-                color: cs.primary,
-                fontWeight: FontWeight.w700,
-                fontSize: 13)),
-      ]),
-    );
   }
 
   Widget _sectionFoldHeader(BuildContext context, String title, IconData icon,
