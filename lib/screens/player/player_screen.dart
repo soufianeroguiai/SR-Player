@@ -311,6 +311,21 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     });
   }
 
+  void _toggleOrientation() {
+    final orientation = MediaQuery.of(context).orientation;
+    if (orientation == Orientation.landscape) {
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]);
+    } else {
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+    }
+  }
+
   void _enterFullscreen() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     SystemChrome.setPreferredOrientations(
@@ -1046,7 +1061,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               icon: frameMenu == ActiveMenu.subtitles
                   ? Symbols.subtitles_rounded
                   : frameMenu == ActiveMenu.audio
-                      ? Symbols.graphic_eq_rounded
+                      ? Symbols.volume_up_rounded
                       : Symbols.tune_rounded,
               title: frameMenu == ActiveMenu.subtitles
                   ? t.subtitleSettings
@@ -1630,10 +1645,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               final provider = context.read<PlayerProvider>();
                               provider.closePlayer();
                             },
-                            onPip: () {
-                              final provider = context.read<PlayerProvider>();
-                              provider.minimizeAndStartPipIfNeeded();
-                            },
+                            onQueue: openPlaylistEditor,
                             isAudioActive:
                                 _state.currentMenu == ActiveMenu.audio,
                             isSubtitleActive:
@@ -1819,55 +1831,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         ),
                       ),
                       Positioned(
-                        top: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: RepaintBoundary(
-                          child: SafeArea(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(0, 64, 10, 88),
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: PlayerSideRail(
-                                    isAudioActive:
-                                        _state.currentMenu == ActiveMenu.audio,
-                                    isSubtitleActive: _state.currentMenu ==
-                                        ActiveMenu.subtitles,
-                                    fitMode: _state.fitMode,
-                                    speed: _state.speed,
-                                    onFit: _toggleFit,
-                                    onSpeed: _showSpeedPicker,
-                                    onAudio: () {
-                                      _state.currentMenu =
-                                          _state.currentMenu == ActiveMenu.audio
-                                              ? ActiveMenu.none
-                                              : ActiveMenu.audio;
-                                      _state.showQuickActions = false;
-                                      _state.notifyListeners();
-                                    },
-                                    onSubtitle: () {
-                                      _state.currentMenu =
-                                          _state.currentMenu ==
-                                                  ActiveMenu.subtitles
-                                              ? ActiveMenu.none
-                                              : ActiveMenu.subtitles;
-                                      _state.showQuickActions = false;
-                                      _state.notifyListeners();
-                                    },
-                                    onSettings: () {
-                                      _state.currentMenu = ActiveMenu.settings;
-                                      _state.notifyListeners();
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Positioned(
                         bottom: 0,
                         left: 0,
                         right: 0,
@@ -1881,6 +1844,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                     .toInt())),
                             isPlaying: _state.isPlaying,
                             isLocked: _state.isLocked,
+                            isMuted: _state.volumeLevel == 0,
+                            speed: _state.speed,
                             onPlayPause: () => _state.isPlaying
                                 ? _player.pause()
                                 : _player.play(),
@@ -1896,6 +1861,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                   t > _state.duration ? _state.duration : t);
                             },
                             onToggleLock: _toggleLock,
+                            onToggleMute: _service.toggleMute,
+                            onShowSpeed: _showSpeedPicker,
+                            onRotate: _toggleOrientation,
+                            onPip: () {
+                              final provider = context.read<PlayerProvider>();
+                              provider.minimizeAndStartPipIfNeeded();
+                            },
                             onFit: _toggleFit,
                             fitMode: _state.fitMode,
                             chapters: _state.chapters,
