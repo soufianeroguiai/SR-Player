@@ -150,9 +150,9 @@ class _HomeScreenState extends State<HomeScreen>
     lib.notifyListeners();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('تمت إزالة "${video.name}" من متابعة المشاهدة'),
+        content: Text('Removed "${video.name}" from Continue watching'),
         action: SnackBarAction(
-          label: 'تراجع',
+          label: 'Undo',
           onPressed: () => lib.addRecent(video.path),
         ),
       ),
@@ -167,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen>
       SnackBar(
         content: Text(t.hideFilesToast(1)),
         action: SnackBarAction(
-          label: 'تراجع',
+          label: 'Undo',
           onPressed: () => lib.unhideVideo(video.path),
         ),
       ),
@@ -750,21 +750,21 @@ class _HomeScreenState extends State<HomeScreen>
                       const SizedBox(width: 8),
                       _filterChip(
                           cs,
-                          'ملف خاص',
+                          'Private File',
                           _subFilter == _LibrarySubFilter.privateFile,
                           () => setState(() =>
                               _subFilter = _LibrarySubFilter.privateFile)),
                       const SizedBox(width: 8),
                       _filterChip(
                           cs,
-                          'بلاي ليست',
+                          'Playlist',
                           _subFilter == _LibrarySubFilter.playlist,
                           () => setState(
                               () => _subFilter = _LibrarySubFilter.playlist)),
                       const SizedBox(width: 8),
                       _filterChip(
                           cs,
-                          'رسنت',
+                          'Recent',
                           _subFilter == _LibrarySubFilter.recent,
                           () => setState(
                               () => _subFilter = _LibrarySubFilter.recent)),
@@ -797,7 +797,7 @@ class _HomeScreenState extends State<HomeScreen>
             .toList();
         if (hiddenVideos.isEmpty) {
           return EmptyState(
-              'لا توجد ملفات خاصة مخفية', Symbols.lock_rounded, t);
+              'No hidden private files', Symbols.lock_rounded, t);
         }
         return LibraryTab(
           videos: _sorted(hiddenVideos),
@@ -894,7 +894,7 @@ class _HomeScreenState extends State<HomeScreen>
                 .toList());
         if (queueVideos.isEmpty) {
           return EmptyState(
-              'قائمة الانتظار فارغة', Symbols.playlist_play_rounded, t);
+              'Queue is empty', Symbols.playlist_play_rounded, t);
         }
         return LibraryTab(
           videos: queueVideos,
