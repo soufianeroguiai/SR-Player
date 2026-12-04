@@ -217,19 +217,16 @@ class _HomeScreenState extends State<HomeScreen>
     return s.sortDesc ? sorted.reversed.toList() : sorted;
   }
 
-  void _onTunePressed() {
+  void _onSortButtonPressed() {
     if (_tuneController.isCompleted) {
       _tuneController.reverse();
     } else {
       _tuneController.forward();
     }
-    _showViewOptionsPopup();
+    _showSortModal();
   }
 
-  void _showViewOptionsPopup() {
-    final t = AppLocalizations.of(context)!;
-    final index = _currentIndex;
-
+  void _showSortModal() {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -240,107 +237,95 @@ class _HomeScreenState extends State<HomeScreen>
       builder: (ctx) => Consumer<SettingsProvider>(
         builder: (ctx, s, _) {
           final cs = Theme.of(ctx).colorScheme;
-          final grid = index == 0 ? s.libraryGridView : s.foldersGridView;
 
-          void setGrid(bool v) {
-            if (index == 0) {
-              s.setLibraryGridView(v);
-            } else {
-              s.setFoldersGridView(v);
-            }
-          }
-
-          Widget choiceTile(IconData icon, String label, bool selected,
-              VoidCallback onTap,
-              {double height = 76}) {
-            return Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(28),
-                onTap: onTap,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  height: height,
-                  decoration: BoxDecoration(
-                    color: selected ? cs.primary : cs.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(selected ? 20 : 28),
+          Widget sortOptionTile({
+            required String title,
+            required IconData icon,
+            required bool selected,
+            required VoidCallback onTap,
+          }) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: selected ? cs.primaryContainer : cs.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(18),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  leading: Icon(
+                    icon,
+                    color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(icon,
-                          size: 24,
-                          color: selected ? cs.onPrimary : cs.onSurfaceVariant),
-                      const SizedBox(height: 4),
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight:
-                              selected ? FontWeight.w600 : FontWeight.w400,
-                          color: selected ? cs.onPrimary : cs.onSurface,
-                        ),
-                      ),
-                    ],
+                  title: Text(
+                    title,
+                    style: TextStyle(
+                      color: selected ? cs.onPrimaryContainer : cs.onSurface,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
                   ),
+                  trailing: selected
+                      ? Icon(Icons.check_rounded, color: cs.onPrimaryContainer)
+                      : null,
+                  onTap: () {
+                    onTap();
+                    Navigator.pop(ctx);
+                  },
                 ),
               ),
             );
           }
 
           return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.viewOptionsTooltip,
-                    style: TextStyle(
-                      color: cs.onSurface,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    sortOptionTile(
+                      title: 'Name',
+                      icon: Icons.sort_by_alpha_rounded,
+                      selected: s.sortBy == 'name',
+                      onTap: () => s.setSortBy('name'),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      choiceTile(Icons.grid_view_rounded, t.gridView, grid,
-                          () => setGrid(true)),
-                      const SizedBox(width: 10),
-                      choiceTile(Icons.view_list_rounded, t.listView, !grid,
-                          () => setGrid(false)),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _filterChip(cs, t.sortByDate, s.sortBy == 'date',
-                          () => s.setSortBy('date')),
-                      _filterChip(cs, t.sortByName, s.sortBy == 'name',
-                          () => s.setSortBy('name')),
-                      _filterChip(cs, t.sortBySize, s.sortBy == 'size',
-                          () => s.setSortBy('size')),
-                      _filterChip(cs, t.sortByDuration, s.sortBy == 'duration',
-                          () => s.setSortBy('duration')),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      choiceTile(Icons.arrow_upward_rounded, t.ascending,
-                          !s.sortDesc, () => s.setSortDesc(false),
-                          height: 56),
-                      const SizedBox(width: 10),
-                      choiceTile(Icons.arrow_downward_rounded, t.descending,
-                          s.sortDesc, () => s.setSortDesc(true),
-                          height: 56),
-                    ],
-                  ),
-                ],
+                    sortOptionTile(
+                      title: 'Date',
+                      icon: Icons.calendar_today_rounded,
+                      selected: s.sortBy == 'date',
+                      onTap: () => s.setSortBy('date'),
+                    ),
+                    sortOptionTile(
+                      title: 'Length',
+                      icon: Icons.timelapse_rounded,
+                      selected: s.sortBy == 'duration',
+                      onTap: () => s.setSortBy('duration'),
+                    ),
+                    sortOptionTile(
+                      title: 'Size',
+                      icon: Icons.data_usage_rounded,
+                      selected: s.sortBy == 'size',
+                      onTap: () => s.setSortBy('size'),
+                    ),
+                    sortOptionTile(
+                      title: 'Long to short',
+                      icon: Icons.south_rounded,
+                      selected: s.sortBy == 'duration' && s.sortDesc,
+                      onTap: () {
+                        s.setSortBy('duration');
+                        s.setSortDesc(true);
+                      },
+                    ),
+                    sortOptionTile(
+                      title: 'Short to long',
+                      icon: Icons.north_rounded,
+                      selected: s.sortBy == 'duration' && !s.sortDesc,
+                      onTap: () {
+                        s.setSortBy('duration');
+                        s.setSortDesc(false);
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           );
@@ -496,101 +481,114 @@ class _HomeScreenState extends State<HomeScreen>
                       color: cs.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(32),
                     ),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final total = constraints.maxWidth;
-                        final selectedWidth = math.max(total * 0.34, 96.0);
-                        final otherWidth =
-                            (total - selectedWidth) / (tabs.length - 1);
-                        double widthOf(int i) =>
-                            i == _currentIndex ? selectedWidth : otherWidth;
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final total = constraints.maxWidth;
+                              final selectedWidth = math.max(total * 0.34, 92.0);
+                              final otherWidth =
+                                  (total - selectedWidth) / (tabs.length - 1);
+                              double widthOf(int i) =>
+                                  i == _currentIndex
+                                      ? selectedWidth
+                                      : otherWidth;
 
-                        int indexAt(double dx) {
-                          final x = rtl ? total - dx : dx;
-                          var acc = 0.0;
-                          for (var i = 0; i < tabs.length; i++) {
-                            acc += widthOf(i);
-                            if (x < acc) return i;
-                          }
-                          return tabs.length - 1;
-                        }
+                              int indexAt(double dx) {
+                                final x = rtl ? total - dx : dx;
+                                var acc = 0.0;
+                                for (var i = 0; i < tabs.length; i++) {
+                                  acc += widthOf(i);
+                                  if (x < acc) return i;
+                                }
+                                return tabs.length - 1;
+                              }
 
-                        return GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onHorizontalDragUpdate: (d) {
-                            final i = indexAt(d.localPosition.dx);
-                            if (i != _currentIndex) {
-                              setState(() => _currentIndex = i);
-                            }
-                          },
-                          child: Row(
-                            children: List.generate(tabs.length, (index) {
-                              final tab = tabs[index];
-                              final active = _currentIndex == index;
                               return GestureDetector(
                                 behavior: HitTestBehavior.opaque,
-                                onTap: () =>
-                                    setState(() => _currentIndex = index),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 260),
-                                  curve: Curves.easeOutCubic,
-                                  width: widthOf(index),
-                                  height: 48,
-                                  decoration: BoxDecoration(
-                                    color: active
-                                        ? cs.primary
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(24),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: active
-                                        ? Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(tab.active,
-                                                  size: 21,
-                                                  color: cs.onPrimary),
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                tab.label,
-                                                style: TextStyle(
-                                                  fontSize: 12.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: cs.onPrimary,
-                                                ),
-                                              ),
-                                            ],
-                                          )
-                                        : Icon(tab.inactive,
-                                            size: 23,
-                                            color: cs.onSurfaceVariant),
-                                  ),
+                                onHorizontalDragUpdate: (d) {
+                                  final i = indexAt(d.localPosition.dx);
+                                  if (i != _currentIndex) {
+                                    setState(() => _currentIndex = i);
+                                  }
+                                },
+                                child: Row(
+                                  children:
+                                      List.generate(tabs.length, (index) {
+                                    final tab = tabs[index];
+                                    final active = _currentIndex == index;
+                                    return GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () =>
+                                          setState(() => _currentIndex = index),
+                                      child: AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 260),
+                                        curve: Curves.easeOutCubic,
+                                        width: widthOf(index),
+                                        height: 48,
+                                        decoration: BoxDecoration(
+                                          color: active
+                                              ? cs.primary
+                                              : Colors.transparent,
+                                          borderRadius:
+                                              BorderRadius.circular(24),
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: active
+                                              ? Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(tab.active,
+                                                        size: 21,
+                                                        color: cs.onPrimary),
+                                                    const SizedBox(width: 6),
+                                                    Text(
+                                                      tab.label,
+                                                      style: TextStyle(
+                                                        fontSize: 12.5,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: cs.onPrimary,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                )
+                                              : Icon(tab.inactive,
+                                                  size: 23,
+                                                  color: cs.onSurfaceVariant),
+                                        ),
+                                      ),
+                                    );
+                                  }),
                                 ),
                               );
-                            }),
+                            },
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Material(
-                  color: cs.secondaryContainer,
-                  borderRadius: BorderRadius.circular(20),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const SettingsScreen())),
-                    child: SizedBox(
-                      width: 54,
-                      height: 54,
-                      child: Icon(Icons.settings_rounded,
-                          size: 24, color: cs.onSecondaryContainer),
+                        ),
+                        const SizedBox(width: 4),
+                        Material(
+                          color: cs.secondaryContainer,
+                          borderRadius: BorderRadius.circular(20),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => const SettingsScreen())),
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Icon(Icons.settings_rounded,
+                                  size: 22, color: cs.onSecondaryContainer),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -686,6 +684,34 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  Widget _sortActionPill(ColorScheme cs) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: _onSortButtonPressed,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        width: 40,
+        height: 36,
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: AnimatedBuilder(
+          animation: _tuneAnimation,
+          builder: (context, child) => Transform.rotate(
+            angle: _tuneAnimation.value * 2 * 3.14159,
+            child: Icon(
+              Icons.sort_rounded,
+              size: 19,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _filterChip(
       ColorScheme cs, String label, bool selected, VoidCallback onTap) {
     return InkWell(
@@ -743,59 +769,70 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                   ),
                 ),
-                if (_currentIndex != 2 && _compactSearch) ...[
-                  _headerRoundBtn(
-                    cs,
-                    Icons.search_rounded,
-                    () => _openSearch(lib, t),
-                    tooltip: t.searchVideosHint,
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(scale: animation, child: child),
                   ),
-                  const SizedBox(width: 8),
-                ],
-                if (_currentIndex != 2)
-                  AnimatedBuilder(
-                    animation: _tuneAnimation,
-                    builder: (context, child) => Transform.rotate(
-                      angle: _tuneAnimation.value * 2 * 3.14159,
-                      child: _headerRoundBtn(
-                          cs, Icons.tune_rounded, _onTunePressed,
-                          tooltip: t.viewOptionsTooltip),
-                    ),
-                  ),
+                  child: (_currentIndex != 2 && _compactSearch)
+                      ? _headerRoundBtn(
+                          key: const ValueKey('compact_search_btn'),
+                          cs,
+                          Icons.search_rounded,
+                          () => _openSearch(lib, t),
+                          tooltip: t.searchVideosHint,
+                        )
+                      : const SizedBox.shrink(
+                          key: ValueKey('compact_search_empty')),
+                ),
               ],
             ),
-            if (_currentIndex != 2 && !_compactSearch) ...[
-              const SizedBox(height: 12),
-              Material(
-                color: cs.surfaceContainerHigh,
-                shape: const StadiumBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => _openSearch(lib, t),
-                  child: Container(
-                    height: 52,
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: Row(
-                      children: [
-                        Icon(Icons.search_rounded,
-                            color: cs.onSurfaceVariant),
-                        const SizedBox(width: 12),
-                        Text(
-                          t.searchVideosHint,
-                          style: TextStyle(
-                              color: cs.onSurfaceVariant, fontSize: 14),
+            if (_currentIndex != 2)
+              AnimatedSize(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                child: !_compactSearch
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Material(
+                          color: cs.surfaceContainerHigh,
+                          shape: const StadiumBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => _openSearch(lib, t),
+                            child: Container(
+                              height: 52,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 18),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.search_rounded,
+                                      color: cs.onSurfaceVariant),
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    t.searchVideosHint,
+                                    style: TextStyle(
+                                        color: cs.onSurfaceVariant,
+                                        fontSize: 14),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
+                      )
+                    : const SizedBox.shrink(),
               ),
-            ],
             if (showChips) ...[
               const SizedBox(height: 12),
               Row(
                 children: [
                   _gridTogglePill(cs, settings),
+                  const SizedBox(width: 6),
+                  _sortActionPill(cs),
                   const SizedBox(width: 8),
                   Expanded(
                     child: SingleChildScrollView(
