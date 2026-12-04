@@ -15,6 +15,8 @@ class LibraryTab extends StatelessWidget {
   final bool gridView;
   final void Function(VideoItem) onOpen;
   final void Function(VideoItem) onMore;
+  final void Function(VideoItem)? onDismiss;
+  final void Function(VideoItem)? onDismissContinueWatching;
   final bool loading;
   final Set<VideoItem> selectedVideos;
   final void Function(VideoItem) onSelectionToggle;
@@ -30,6 +32,8 @@ class LibraryTab extends StatelessWidget {
     required this.gridView,
     required this.onOpen,
     required this.onMore,
+    this.onDismiss,
+    this.onDismissContinueWatching,
     this.loading = false,
     this.selectedVideos = const {},
     required this.onSelectionToggle,
@@ -39,6 +43,33 @@ class LibraryTab extends StatelessWidget {
     this.seriesView = false,
     required this.onSeriesViewChanged,
   });
+
+  Widget _dismissBackground(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: BoxDecoration(
+        color: cs.errorContainer,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      alignment: AlignmentDirectional.centerEnd,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Symbols.delete_rounded, color: cs.onErrorContainer),
+          const SizedBox(width: 6),
+          Text(
+            t.delete,
+            style: TextStyle(
+              color: cs.onErrorContainer,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -108,23 +139,36 @@ class LibraryTab extends StatelessWidget {
       return _buildSeriesList(context, selectionMode);
     }
 
-    final hero = heroVideo != null
-        ? SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: _ContinueWatchingCard(
-                video: heroVideo,
-                position: heroPosition!,
-                onOpen: onOpen,
-                t: t,
-              ),
-            ),
-          )
-        : const SliverToBoxAdapter(child: SizedBox(height: 8));
+    Widget heroWidget = const SliverToBoxAdapter(child: SizedBox(height: 8));
+    if (heroVideo != null) {
+      final targetHero = heroVideo;
+      final card = Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: _ContinueWatchingCard(
+          video: targetHero,
+          position: heroPosition!,
+          onOpen: onOpen,
+          t: t,
+        ),
+      );
+
+      heroWidget = SliverToBoxAdapter(
+        child: (!selectionMode && onDismissContinueWatching != null)
+            ? Dismissible(
+                key: ValueKey('cw_${targetHero.path}_${heroPosition.inSeconds}'),
+                direction: DismissDirection.horizontal,
+                background: _dismissBackground(context),
+                secondaryBackground: _dismissBackground(context),
+                onDismissed: (_) => onDismissContinueWatching!(targetHero),
+                child: card,
+              )
+            : card,
+      );
+    }
 
     return CustomScrollView(
       slivers: [
-        hero,
+        heroWidget,
         if (gridView)
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
@@ -159,7 +203,7 @@ class LibraryTab extends StatelessWidget {
               delegate: SliverChildBuilderDelegate(
                 (_, i) {
                   final v = videos[i];
-                  return VideoCard(
+                  final rowCard = VideoCard(
                     video: v,
                     isSelected: selectedVideos.contains(v),
                     isPlaying: v.path == currentVideoPath,
@@ -168,6 +212,15 @@ class LibraryTab extends StatelessWidget {
                         : () => onOpen(v),
                     onMoreTap: () => onMore(v),
                     onLongPress: () => onSelectionToggle(v),
+                  );
+                  if (selectionMode || onDismiss == null) return rowCard;
+                  return Dismissible(
+                    key: ValueKey('vid_${v.path}'),
+                    direction: DismissDirection.horizontal,
+                    background: _dismissBackground(context),
+                    secondaryBackground: _dismissBackground(context),
+                    onDismissed: (_) => onDismiss!(v),
+                    child: rowCard,
                   );
                 },
                 childCount: videos.length,

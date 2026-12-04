@@ -144,6 +144,36 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  void _handleDismissContinueWatching(VideoItem video) {
+    final lib = context.read<LibraryProvider>();
+    lib.recentPaths.remove(video.path);
+    lib.notifyListeners();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('تمت إزالة "${video.name}" من متابعة المشاهدة'),
+        action: SnackBarAction(
+          label: 'تراجع',
+          onPressed: () => lib.addRecent(video.path),
+        ),
+      ),
+    );
+  }
+
+  void _handleDismissVideo(VideoItem video) {
+    final t = AppLocalizations.of(context)!;
+    final lib = context.read<LibraryProvider>();
+    lib.hideVideo(video.path);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(t.hideFilesToast(1)),
+        action: SnackBarAction(
+          label: 'تراجع',
+          onPressed: () => lib.unhideVideo(video.path),
+        ),
+      ),
+    );
+  }
+
   List<VideoItem> _sorted(List<VideoItem> list) {
     final s = context.read<SettingsProvider>();
     final sorted = List<VideoItem>.from(list);
@@ -871,6 +901,7 @@ class _HomeScreenState extends State<HomeScreen>
           gridView: settings.libraryGridView,
           onOpen: _openPlayer,
           onMore: _buildVideoOptionsSheet,
+          onDismiss: _handleDismissVideo,
           loading: false,
           selectedVideos: _selectedVideos,
           onSelectionToggle: _toggleSelection,
@@ -890,6 +921,8 @@ class _HomeScreenState extends State<HomeScreen>
           gridView: settings.libraryGridView,
           onOpen: _openPlayer,
           onMore: _buildVideoOptionsSheet,
+          onDismiss: _handleDismissVideo,
+          onDismissContinueWatching: _handleDismissContinueWatching,
           loading: lib.loading,
           selectedVideos: _selectedVideos,
           onSelectionToggle: _toggleSelection,
@@ -1011,6 +1044,7 @@ class _HomeScreenState extends State<HomeScreen>
           gridView: settings.foldersGridView,
           onOpen: _openPlayer,
           onMore: _buildVideoOptionsSheet,
+          onDismiss: _handleDismissVideo,
           loading: false,
           selectedVideos: _selectedVideos,
           onSelectionToggle: _toggleSelection,
