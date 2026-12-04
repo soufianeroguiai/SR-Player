@@ -571,21 +571,17 @@ class _HomeScreenState extends State<HomeScreen>
                           ),
                         ),
                         const SizedBox(width: 4),
-                        Material(
-                          color: cs.secondaryContainer,
-                          borderRadius: BorderRadius.circular(20),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => const SettingsScreen())),
-                            child: SizedBox(
-                              width: 48,
-                              height: 48,
-                              child: Icon(Icons.settings_rounded,
-                                  size: 22, color: cs.onSecondaryContainer),
-                            ),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(24),
+                          onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => const SettingsScreen())),
+                          child: SizedBox(
+                            width: 44,
+                            height: 48,
+                            child: Icon(Icons.settings_rounded,
+                                size: 22, color: cs.onSurfaceVariant),
                           ),
                         ),
                       ],
@@ -1137,30 +1133,37 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _buildFoldersTab(
       LibraryProvider lib, SettingsProvider settings, AppLocalizations t) {
+    final cs = Theme.of(context).colorScheme;
     if (_browsingFolder != null) {
       final folderVideos = _sorted(
           lib.videos.where((v) => v.folder == _browsingFolder).toList());
       return Column(children: [
         Container(
-          color: Theme.of(context).colorScheme.surface,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          color: cs.surface,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           child: Row(children: [
             IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
                 onPressed: () => setState(() => _browsingFolder = null),
                 tooltip: t.backToFolders),
             const SizedBox(width: 4),
-            Text(_browsingFolder!,
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurface)),
-            const Spacer(),
+            Expanded(
+              child: Text(_browsingFolder!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface)),
+            ),
             Text(t.videosCount(folderVideos.length),
                 style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    color: cs.onSurfaceVariant,
                     fontSize: 13)),
             const SizedBox(width: 8),
+            _gridTogglePill(cs, settings),
+            const SizedBox(width: 6),
+            _sortActionPill(cs),
           ]),
         ),
         const SizedBox(height: 6),
