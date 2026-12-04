@@ -950,13 +950,19 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     );
   }
 
-  Widget _qaBtn(IconData icon, Color color, VoidCallback onTap) {
-    return GestureDetector(
+  Widget _qaBtn(
+    IconData icon,
+    Color color,
+    VoidCallback onTap, {
+    bool active = false,
+    IconData? activeIcon,
+  }) {
+    return _ExpressiveQuickActionBtn(
+      icon: icon,
+      activeIcon: activeIcon,
+      color: color,
+      active: active,
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6.0),
-        child: Icon(icon, color: color, size: 22),
-      ),
     );
   }
 
@@ -984,7 +990,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Symbols.history_rounded, color: cs.primary, size: 18),
+                Icon(Symbols.history_rounded,
+                    color: cs.primary,
+                    size: 18,
+                    fill: 1.0,
+                    weight: 650),
                 const SizedBox(width: 6),
                 Text(
                   t.resumeFrom(_fmt(pos)),
@@ -1567,6 +1577,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                                 : Symbols.lock_rounded,
                                             color: cs.onPrimary,
                                             size: 20,
+                                            fill: 1.0,
+                                            weight: 680,
                                           ),
                                         ),
                                       ),
@@ -1622,13 +1634,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               final provider = context.read<PlayerProvider>();
                               provider.minimizeAndStartPipIfNeeded();
                             },
-                            
-                    isSettingsActive: _state.currentMenu == ActiveMenu.settings,
-                            
-                    isAudioActive:
+                            isAudioActive:
                                 _state.currentMenu == ActiveMenu.audio,
                             isSubtitleActive:
                                 _state.currentMenu == ActiveMenu.subtitles,
+                            isSettingsActive:
+                                _state.currentMenu == ActiveMenu.settings,
                             onAudio: () {
                               _state.currentMenu =
                                   _state.currentMenu == ActiveMenu.audio
@@ -1646,7 +1657,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               _state.notifyListeners();
                             },
                             onSettings: () {
-                              _state.currentMenu = ActiveMenu.settings;
+                              _state.currentMenu =
+                                  _state.currentMenu == ActiveMenu.settings
+                                      ? ActiveMenu.none
+                                      : ActiveMenu.settings;
+                              _state.showQuickActions = false;
                               _state.notifyListeners();
                             },
                             onQuickActions: () {
@@ -1657,15 +1672,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             isQuickActionsActive: _state.showQuickActions,
                             quickActionWidgets: _state.showQuickActions
                                 ? [
-                                    _qaBtn(Symbols.camera_rounded,
-                                        Colors.white70,
-                                        _service.captureScreenshot),
+                                    _qaBtn(
+                                      Symbols.camera_rounded,
+                                      Colors.white70,
+                                      _service.captureScreenshot,
+                                    ),
                                     _qaBtn(
                                       Symbols.auto_awesome_rounded,
                                       _state.smartEnhance
                                           ? Colors.amber
                                           : Colors.white70,
                                       _service.toggleSmartEnhance,
+                                      active: _state.smartEnhance,
                                     ),
                                     _qaBtn(
                                       _state.hdrEnabled
@@ -1675,6 +1693,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                           ? Colors.amber
                                           : Colors.white70,
                                       _service.toggleHDREnhancement,
+                                      active: _state.hdrEnabled,
                                     ),
                                     _qaBtn(
                                       _state.hwEnabled
@@ -1684,6 +1703,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                           ? Colors.amber
                                           : Colors.white70,
                                       _service.toggleHardwareDecoding,
+                                      active: _state.hwEnabled,
                                     ),
                                     _qaBtn(
                                       lib.isFavorite(_currentVideo.path)
@@ -1693,24 +1713,39 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                           ? Colors.amber
                                           : Colors.white70,
                                       _service.toggleFavorite,
+                                      active:
+                                          lib.isFavorite(_currentVideo.path),
                                     ),
-                                    _qaBtn(Symbols.playlist_add_rounded,
-                                        Colors.white70,
-                                        _service.addToPlaylist),
-                                    _qaBtn(Symbols.share_rounded,
-                                        Colors.white70, _service.shareVideo),
-                                    _qaBtn(Symbols.speed_rounded,
-                                        Colors.white70, () {
-                                      _showSpeedPicker();
-                                      _state.showQuickActions = false;
-                                      _state.notifyListeners();
-                                    }),
+                                    _qaBtn(
+                                      Symbols.playlist_add_rounded,
+                                      Colors.white70,
+                                      _service.addToPlaylist,
+                                    ),
+                                    _qaBtn(
+                                      Symbols.share_rounded,
+                                      Colors.white70,
+                                      _service.shareVideo,
+                                    ),
+                                    _qaBtn(
+                                      Symbols.speed_rounded,
+                                      (_state.speed - 1.0).abs() > 0.001
+                                          ? Colors.amber
+                                          : Colors.white70,
+                                      () {
+                                        _showSpeedPicker();
+                                        _state.showQuickActions = false;
+                                        _state.notifyListeners();
+                                      },
+                                      active:
+                                          (_state.speed - 1.0).abs() > 0.001,
+                                    ),
                                     _qaBtn(
                                       Symbols.timer_rounded,
                                       _sleepMinutes != null
                                           ? Colors.amber
                                           : Colors.white70,
                                       _showTimerPicker,
+                                      active: _sleepMinutes != null,
                                     ),
                                     _qaBtn(
                                       Symbols.dark_mode_rounded,
@@ -1740,6 +1775,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                               : t.nightModeOff),
                                         ));
                                       },
+                                      active: _state.isNightMode,
                                     ),
                                     _qaBtn(
                                       _state.volumeLevel == 0
@@ -1749,6 +1785,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                           ? Colors.amber
                                           : Colors.white70,
                                       _service.toggleMute,
+                                      active: _state.volumeLevel == 0,
                                     ),
                                     _qaBtn(
                                       _state.playlistMode ==
@@ -1760,6 +1797,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                           ? Colors.amber
                                           : Colors.white70,
                                       _service.toggleRepeat,
+                                      active: _state.playlistMode !=
+                                          PlaylistMode.none,
                                     ),
                                     _qaBtn(
                                       Symbols.shuffle_rounded,
@@ -1767,9 +1806,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                           ? Colors.amber
                                           : Colors.white70,
                                       _service.toggleShuffle,
+                                      active: _state.isShuffle,
                                     ),
-                                    _qaBtn(Symbols.palette_rounded,
-                                        Colors.white70, _showColorAdjustment),
+                                    _qaBtn(
+                                      Symbols.palette_rounded,
+                                      Colors.white70,
+                                      _showColorAdjustment,
+                                    ),
                                   ]
                                 : [],
                           ),
@@ -1837,6 +1880,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                         _state.duration.inMilliseconds)
                                     .toInt())),
                             isPlaying: _state.isPlaying,
+                            isLocked: _state.isLocked,
                             onPlayPause: () => _state.isPlaying
                                 ? _player.pause()
                                 : _player.play(),
@@ -1923,6 +1967,101 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       provider.closeMiniPlayer();
     }
     super.dispose();
+  }
+}
+
+class _ExpressiveQuickActionBtn extends StatefulWidget {
+  final IconData icon;
+  final IconData? activeIcon;
+  final Color color;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _ExpressiveQuickActionBtn({
+    required this.icon,
+    this.activeIcon,
+    required this.color,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  State<_ExpressiveQuickActionBtn> createState() =>
+      _ExpressiveQuickActionBtnState();
+}
+
+class _ExpressiveQuickActionBtnState extends State<_ExpressiveQuickActionBtn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+      reverseDuration: const Duration(milliseconds: 260),
+    );
+    _scale = Tween<double>(begin: 1.0, end: 0.85).animate(
+      CurvedAnimation(
+        parent: _ctrl,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeOutBack,
+      ),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _ExpressiveQuickActionBtn oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active && widget.active) {
+      _ctrl.forward().then((_) {
+        if (mounted) _ctrl.reverse();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = (widget.active && widget.activeIcon != null)
+        ? widget.activeIcon!
+        : widget.icon;
+    return ScaleTransition(
+      scale: _scale,
+      child: GestureDetector(
+        onTapDown: (_) => _ctrl.forward(),
+        onTapUp: (_) => _ctrl.reverse(),
+        onTapCancel: () => _ctrl.reverse(),
+        onTap: widget.onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6.0),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            switchInCurve: Curves.easeOutBack,
+            transitionBuilder: (child, anim) =>
+                ScaleTransition(scale: anim, child: child),
+            child: Icon(
+              shown,
+              key: ValueKey<String>('${shown.codePoint}_${widget.active}'),
+              size: 22,
+              color: widget.color,
+              fill: widget.active ? 1.0 : 0.4,
+              weight: widget.active ? 680 : 550,
+              grade: widget.active ? 150 : 0,
+              opticalSize: 22,
+              shadows: const [Shadow(color: Colors.black87, blurRadius: 6)],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -22,9 +22,9 @@ Widget _expressiveIcon(
     size: size,
     color: color,
     fill: filled ? 1.0 : 0.0,
-    weight: filled ? (weight + 100).clamp(100, 900) : weight,
+    weight: filled ? (weight + 110).clamp(100, 900) : weight,
     grade: filled ? grade.clamp(-50, 200) : 0,
-    opticalSize: opticalSize,
+    opticalSize: opticalSize.clamp(20, 48),
     shadows: shadows,
   );
 }
@@ -38,6 +38,7 @@ class _ExpressiveBtn extends StatefulWidget {
   final bool alwaysFilled;
   final double size;
   final double iconSize;
+  final double baseWeight;
   final String? tooltip;
 
   const _ExpressiveBtn({
@@ -48,6 +49,7 @@ class _ExpressiveBtn extends StatefulWidget {
     this.alwaysFilled = false,
     this.size = 42,
     this.iconSize = 23,
+    this.baseWeight = 550,
     this.tooltip,
   });
 
@@ -68,7 +70,7 @@ class _ExpressiveBtnState extends State<_ExpressiveBtn>
       duration: const Duration(milliseconds: 220),
       reverseDuration: const Duration(milliseconds: 280),
     );
-    _scaleAnim = Tween<double>(begin: 1.0, end: 0.86).animate(
+    _scaleAnim = Tween<double>(begin: 1.0, end: 0.85).animate(
       CurvedAnimation(
         parent: _pressCtrl,
         curve: Curves.easeOutCubic,
@@ -97,7 +99,9 @@ class _ExpressiveBtnState extends State<_ExpressiveBtn>
   Widget build(BuildContext context) {
     final cs = PlayerPalette.of(context);
     final shownIcon =
-        (widget.active && widget.activeIcon != null) ? widget.activeIcon! : widget.icon;
+        (widget.active && widget.activeIcon != null)
+            ? widget.activeIcon!
+            : widget.icon;
     final isFilled = widget.active || widget.alwaysFilled;
     final iconColor =
         widget.active ? cs.primary : Colors.white.withValues(alpha: 0.95);
@@ -105,8 +109,9 @@ class _ExpressiveBtnState extends State<_ExpressiveBtn>
     Widget btn = ScaleTransition(
       scale: _scaleAnim,
       child: Material(
-        color:
-            widget.active ? cs.primary.withValues(alpha: 0.20) : Colors.transparent,
+        color: widget.active
+            ? cs.primary.withValues(alpha: 0.22)
+            : Colors.transparent,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -119,7 +124,7 @@ class _ExpressiveBtnState extends State<_ExpressiveBtn>
             height: widget.size,
             child: Center(
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
+                duration: const Duration(milliseconds: 200),
                 switchInCurve: Curves.easeOutBack,
                 switchOutCurve: Curves.easeInCubic,
                 transitionBuilder: (child, anim) => ScaleTransition(
@@ -133,8 +138,8 @@ class _ExpressiveBtnState extends State<_ExpressiveBtn>
                     color: iconColor,
                     size: widget.iconSize,
                     filled: isFilled,
-                    weight: isFilled ? 650 : 550,
-                    grade: widget.active ? 150 : 0,
+                    weight: isFilled ? 680 : widget.baseWeight,
+                    grade: widget.active ? 180 : 40,
                     opticalSize: widget.iconSize,
                     shadows: [
                       Shadow(
@@ -252,12 +257,13 @@ class PlayerTopBar extends StatelessWidget {
                     children: [
                       _ExpressiveBtn(
                         icon: Symbols.arrow_back_rounded,
-                        weight: 600,
+                        baseWeight: 600,
                         onTap: onBack,
                       ),
                       const SizedBox(width: 2),
                       _ExpressiveBtn(
                         icon: Symbols.picture_in_picture_alt_rounded,
+                        activeIcon: Symbols.picture_in_picture_alt_rounded,
                         iconSize: 22,
                         onTap: onPip,
                       ),
@@ -294,6 +300,7 @@ class PlayerTopBar extends StatelessWidget {
                       ),
                       _ExpressiveBtn(
                         icon: Symbols.graphic_eq_rounded,
+                        activeIcon: Symbols.graphic_eq_rounded,
                         active: isAudioActive,
                         onTap: onAudio,
                       ),
@@ -391,9 +398,11 @@ class _SpeedBtn extends StatelessWidget {
                 Symbols.speed_rounded,
                 size: 19,
                 filled: highlighted,
-                weight: highlighted ? 650 : 550,
-                color:
-                    highlighted ? cs.primary : Colors.white.withValues(alpha: 0.94),
+                weight: highlighted ? 680 : 560,
+                grade: highlighted ? 150 : 0,
+                color: highlighted
+                    ? cs.primary
+                    : Colors.white.withValues(alpha: 0.94),
                 shadows: const [Shadow(color: Colors.black87, blurRadius: 8)],
               ),
               Text(
@@ -471,6 +480,7 @@ class _StatusInfoState extends State<_StatusInfo> {
             color: Colors.white70,
             size: 15,
             filled: true,
+            weight: 600,
           ),
           const SizedBox(width: 2),
           Text('$_battery%', style: style),
