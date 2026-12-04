@@ -16,6 +16,7 @@ class LibraryTab extends StatelessWidget {
   final void Function(VideoItem) onOpen;
   final void Function(VideoItem) onMore;
   final void Function(VideoItem)? onDismiss;
+  final void Function(VideoItem)? onFavoriteSwipe;
   final void Function(VideoItem)? onDismissContinueWatching;
   final bool loading;
   final Set<VideoItem> selectedVideos;
@@ -33,6 +34,7 @@ class LibraryTab extends StatelessWidget {
     required this.onOpen,
     required this.onMore,
     this.onDismiss,
+    this.onFavoriteSwipe,
     this.onDismissContinueWatching,
     this.loading = false,
     this.selectedVideos = const {},
@@ -44,7 +46,7 @@ class LibraryTab extends StatelessWidget {
     required this.onSeriesViewChanged,
   });
 
-  Widget _dismissBackground(BuildContext context) {
+  Widget _deleteBackground(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
@@ -53,7 +55,7 @@ class LibraryTab extends StatelessWidget {
         color: cs.errorContainer,
         borderRadius: BorderRadius.circular(24),
       ),
-      alignment: AlignmentDirectional.centerEnd,
+      alignment: Alignment.centerRight,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -63,6 +65,36 @@ class LibraryTab extends StatelessWidget {
             t.delete,
             style: TextStyle(
               color: cs.onErrorContainer,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _favoriteBackground(BuildContext context, bool isFav) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: BoxDecoration(
+        color: cs.tertiaryContainer,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isFav ? Symbols.favorite_rounded : Symbols.favorite_border_rounded,
+            color: cs.onTertiaryContainer,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            t.favoritesLabel,
+            style: TextStyle(
+              color: cs.onTertiaryContainer,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -157,8 +189,8 @@ class LibraryTab extends StatelessWidget {
             ? Dismissible(
                 key: ValueKey('cw_${targetHero.path}_${heroPosition.inSeconds}'),
                 direction: DismissDirection.horizontal,
-                background: _dismissBackground(context),
-                secondaryBackground: _dismissBackground(context),
+                background: _deleteBackground(context),
+                secondaryBackground: _deleteBackground(context),
                 onDismissed: (_) => onDismissContinueWatching!(targetHero),
                 child: card,
               )
@@ -213,13 +245,28 @@ class LibraryTab extends StatelessWidget {
                     onMoreTap: () => onMore(v),
                     onLongPress: () => onSelectionToggle(v),
                   );
-                  if (selectionMode || onDismiss == null) return rowCard;
+                  if (selectionMode ||
+                      (onDismiss == null && onFavoriteSwipe == null)) {
+                    return rowCard;
+                  }
+                  final isFav = lib.isFavorite(v.path);
                   return Dismissible(
-                    key: ValueKey('vid_${v.path}'),
+                    key: ValueKey('vid_${v.path}_$isFav'),
                     direction: DismissDirection.horizontal,
-                    background: _dismissBackground(context),
-                    secondaryBackground: _dismissBackground(context),
-                    onDismissed: (_) => onDismiss!(v),
+                    background: _favoriteBackground(context, isFav),
+                    secondaryBackground: _deleteBackground(context),
+                    confirmDismiss: (direction) async {
+                      if (direction == DismissDirection.startToEnd) {
+                        onFavoriteSwipe?.call(v);
+                        return false;
+                      }
+                      return onDismiss != null;
+                    },
+                    onDismissed: (direction) {
+                      if (direction == DismissDirection.endToStart) {
+                        onDismiss?.call(v);
+                      }
+                    },
                     child: rowCard,
                   );
                 },

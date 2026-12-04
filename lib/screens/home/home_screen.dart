@@ -24,11 +24,11 @@ import 'home_search_delegate.dart';
 enum _LibrarySubFilter {
   videos,
   series,
-  favorites,
-  privateFile,
-  playlist,
   recent,
+  playlist,
+  favorites,
   queue,
+  privateFile,
 }
 
 class HomeScreen extends StatefulWidget {
@@ -43,6 +43,7 @@ class _HomeScreenState extends State<HomeScreen>
   String? _browsingFolder;
   _LibrarySubFilter _subFilter = _LibrarySubFilter.videos;
   bool _musicVisited = false;
+  bool _compactSearch = false;
 
   late AnimationController _tuneController;
   late Animation<double> _tuneAnimation;
@@ -171,6 +172,32 @@ class _HomeScreenState extends State<HomeScreen>
           onPressed: () => lib.unhideVideo(video.path),
         ),
       ),
+    );
+  }
+
+  void _handleFavoriteSwipe(VideoItem video) {
+    final t = AppLocalizations.of(context)!;
+    final lib = context.read<LibraryProvider>();
+    final wasFav = lib.isFavorite(video.path);
+    lib.toggleFavorite(video.path);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          wasFav
+              ? '${t.removeFromFavorites}: ${video.name}'
+              : '${t.addToFavorites}: ${video.name}',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openSearch(LibraryProvider lib, AppLocalizations t) async {
+    await _searchController.forward();
+    await _searchController.reverse();
+    if (!mounted) return;
+    showSearch(
+      context: context,
+      delegate: VideoSearchDelegate(lib.videos, _openPlayer, t),
     );
   }
 
@@ -549,13 +576,31 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                   ),
                 ),
+                const SizedBox(width: 8),
+                Material(
+                  color: cs.secondaryContainer,
+                  borderRadius: BorderRadius.circular(20),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const SettingsScreen())),
+                    child: SizedBox(
+                      width: 54,
+                      height: 54,
+                      child: Icon(Icons.settings_rounded,
+                          size: 24, color: cs.onSecondaryContainer),
+                    ),
+                  ),
+                ),
                 AnimatedSize(
                   duration: const Duration(milliseconds: 220),
                   curve: Curves.easeOutCubic,
                   child: showFab
                       ? Padding(
                           padding:
-                              const EdgeInsetsDirectional.only(start: 10),
+                              const EdgeInsetsDirectional.only(start: 8),
                           child: Material(
                             color: cs.tertiary,
                             borderRadius: BorderRadius.circular(20),
@@ -606,6 +651,41 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  Widget _gridTogglePill(ColorScheme cs, SettingsProvider settings) {
+    final isGrid =
+        _currentIndex == 0 ? settings.libraryGridView : settings.foldersGridView;
+    void toggleGrid() {
+      if (_currentIndex == 0) {
+        settings.setLibraryGridView(!isGrid);
+      } else {
+        settings.setFoldersGridView(!isGrid);
+      }
+    }
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: toggleGrid,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        width: 40,
+        height: 36,
+        decoration: BoxDecoration(
+          color: isGrid ? cs.secondaryContainer : cs.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(isGrid ? 14 : 10),
+          border: Border.all(
+            color: isGrid ? cs.outlineVariant : Colors.transparent,
+          ),
+        ),
+        child: Icon(
+          isGrid ? Icons.view_list_rounded : Icons.grid_view_rounded,
+          size: 19,
+          color: isGrid ? cs.onSecondaryContainer : cs.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
   Widget _filterChip(
       ColorScheme cs, String label, bool selected, VoidCallback onTap) {
     return InkWell(
@@ -635,8 +715,8 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _buildExpressiveHeader(
-      ColorScheme cs, AppLocalizations t, LibraryProvider lib) {
+  Widget _buildExpressiveHeader(ColorScheme cs, AppLocalizations t,
+      LibraryProvider lib, SettingsProvider settings) {
     final titles = [t.libraryTab, t.myFilesTab, t.musicTab];
     final title =
         _currentIndex < titles.length ? titles[_currentIndex] : t.appTitle;
@@ -663,7 +743,16 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                   ),
                 ),
-                if (_currentIndex != 2) ...[
+                if (_currentIndex != 2 && _compactSearch) ...[
+                  _headerRoundBtn(
+                    cs,
+                    Icons.search_rounded,
+                    () => _openSearch(lib, t),
+                    tooltip: t.searchVideosHint,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                if (_currentIndex != 2)
                   AnimatedBuilder(
                     animation: _tuneAnimation,
                     builder: (context, child) => Transform.rotate(
@@ -673,33 +762,16 @@ class _HomeScreenState extends State<HomeScreen>
                           tooltip: t.viewOptionsTooltip),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                ],
-                _headerRoundBtn(
-                  cs,
-                  Icons.settings_rounded,
-                  () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const SettingsScreen())),
-                  tooltip: t.settingsTitle,
-                ),
               ],
             ),
-            if (_currentIndex != 2) ...[
+            if (_currentIndex != 2 && !_compactSearch) ...[
               const SizedBox(height: 12),
               Material(
                 color: cs.surfaceContainerHigh,
                 shape: const StadiumBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: () async {
-                    await _searchController.forward();
-                    await _searchController.reverse();
-                    if (!mounted) return;
-                    showSearch(
-                        context: context,
-                        delegate:
-                            VideoSearchDelegate(lib.videos, _openPlayer, t));
-                  },
+                  onTap: () => _openSearch(lib, t),
                   child: Container(
                     height: 52,
                     padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -721,63 +793,68 @@ class _HomeScreenState extends State<HomeScreen>
             ],
             if (showChips) ...[
               const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _filterChip(
-                          cs,
-                          t.videosTab,
-                          _subFilter == _LibrarySubFilter.videos,
-                          () => setState(
-                              () => _subFilter = _LibrarySubFilter.videos)),
-                      const SizedBox(width: 8),
-                      _filterChip(
-                          cs,
-                          t.seriesTab,
-                          _subFilter == _LibrarySubFilter.series,
-                          () => setState(
-                              () => _subFilter = _LibrarySubFilter.series)),
-                      const SizedBox(width: 8),
-                      _filterChip(
-                          cs,
-                          t.favoritesLabel,
-                          _subFilter == _LibrarySubFilter.favorites,
-                          () => setState(
-                              () => _subFilter = _LibrarySubFilter.favorites)),
-                      const SizedBox(width: 8),
-                      _filterChip(
-                          cs,
-                          'Private File',
-                          _subFilter == _LibrarySubFilter.privateFile,
-                          () => setState(() =>
-                              _subFilter = _LibrarySubFilter.privateFile)),
-                      const SizedBox(width: 8),
-                      _filterChip(
-                          cs,
-                          'Playlist',
-                          _subFilter == _LibrarySubFilter.playlist,
-                          () => setState(
-                              () => _subFilter = _LibrarySubFilter.playlist)),
-                      const SizedBox(width: 8),
-                      _filterChip(
-                          cs,
-                          'Recent',
-                          _subFilter == _LibrarySubFilter.recent,
-                          () => setState(
-                              () => _subFilter = _LibrarySubFilter.recent)),
-                      const SizedBox(width: 8),
-                      _filterChip(
-                          cs,
-                          'Queue',
-                          _subFilter == _LibrarySubFilter.queue,
-                          () => setState(
-                              () => _subFilter = _LibrarySubFilter.queue)),
-                    ],
+              Row(
+                children: [
+                  _gridTogglePill(cs, settings),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _filterChip(
+                              cs,
+                              t.videosTab,
+                              _subFilter == _LibrarySubFilter.videos,
+                              () => setState(() =>
+                                  _subFilter = _LibrarySubFilter.videos)),
+                          const SizedBox(width: 8),
+                          _filterChip(
+                              cs,
+                              t.seriesTab,
+                              _subFilter == _LibrarySubFilter.series,
+                              () => setState(() =>
+                                  _subFilter = _LibrarySubFilter.series)),
+                          const SizedBox(width: 8),
+                          _filterChip(
+                              cs,
+                              'Recent',
+                              _subFilter == _LibrarySubFilter.recent,
+                              () => setState(() =>
+                                  _subFilter = _LibrarySubFilter.recent)),
+                          const SizedBox(width: 8),
+                          _filterChip(
+                              cs,
+                              'Playlist',
+                              _subFilter == _LibrarySubFilter.playlist,
+                              () => setState(() =>
+                                  _subFilter = _LibrarySubFilter.playlist)),
+                          const SizedBox(width: 8),
+                          _filterChip(
+                              cs,
+                              t.favoritesLabel,
+                              _subFilter == _LibrarySubFilter.favorites,
+                              () => setState(() =>
+                                  _subFilter = _LibrarySubFilter.favorites)),
+                          const SizedBox(width: 8),
+                          _filterChip(
+                              cs,
+                              'Queue',
+                              _subFilter == _LibrarySubFilter.queue,
+                              () => setState(
+                                  () => _subFilter = _LibrarySubFilter.queue)),
+                          const SizedBox(width: 8),
+                          _filterChip(
+                              cs,
+                              'Private File',
+                              _subFilter == _LibrarySubFilter.privateFile,
+                              () => setState(() =>
+                                  _subFilter = _LibrarySubFilter.privateFile)),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ],
           ],
@@ -902,6 +979,7 @@ class _HomeScreenState extends State<HomeScreen>
           onOpen: _openPlayer,
           onMore: _buildVideoOptionsSheet,
           onDismiss: _handleDismissVideo,
+          onFavoriteSwipe: _handleFavoriteSwipe,
           loading: false,
           selectedVideos: _selectedVideos,
           onSelectionToggle: _toggleSelection,
@@ -922,6 +1000,7 @@ class _HomeScreenState extends State<HomeScreen>
           onOpen: _openPlayer,
           onMore: _buildVideoOptionsSheet,
           onDismiss: _handleDismissVideo,
+          onFavoriteSwipe: _handleFavoriteSwipe,
           onDismissContinueWatching: _handleDismissContinueWatching,
           loading: lib.loading,
           selectedVideos: _selectedVideos,
@@ -941,9 +1020,19 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _onScrollUpdate(double delta) {
     if (delta < -3) {
-      if (_isFabVisible) setState(() => _isFabVisible = false);
+      if (_isFabVisible || !_compactSearch) {
+        setState(() {
+          _isFabVisible = false;
+          _compactSearch = true;
+        });
+      }
     } else if (delta > 3) {
-      if (!_isFabVisible) setState(() => _isFabVisible = true);
+      if (!_isFabVisible || _compactSearch) {
+        setState(() {
+          _isFabVisible = true;
+          _compactSearch = false;
+        });
+      }
     }
   }
 
@@ -970,7 +1059,7 @@ class _HomeScreenState extends State<HomeScreen>
         extendBody: true,
         appBar: isSelectionMode ? _buildSelectionAppBar() : null,
         body: Column(children: [
-          if (!isSelectionMode) _buildExpressiveHeader(cs, t, lib),
+          if (!isSelectionMode) _buildExpressiveHeader(cs, t, lib, settings),
           Expanded(
               child: Padding(
             padding: EdgeInsets.only(
@@ -1045,6 +1134,7 @@ class _HomeScreenState extends State<HomeScreen>
           onOpen: _openPlayer,
           onMore: _buildVideoOptionsSheet,
           onDismiss: _handleDismissVideo,
+          onFavoriteSwipe: _handleFavoriteSwipe,
           loading: false,
           selectedVideos: _selectedVideos,
           onSelectionToggle: _toggleSelection,
