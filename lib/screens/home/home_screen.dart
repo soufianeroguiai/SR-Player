@@ -578,10 +578,20 @@ class _HomeScreenState extends State<HomeScreen>
                         const SizedBox(width: 4),
                         InkWell(
                           borderRadius: BorderRadius.circular(24),
-                          onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const SettingsScreen())),
+                          onTap: () async {
+                            // الإعدادات تُرجع رقم التبويب الذي ضغط عليه المستخدم
+                            // في الشريط العائم لننتقل إليه فعلاً.
+                            final tab = await Navigator.push<int>(
+                                context,
+                                MaterialPageRoute<int>(
+                                    builder: (_) => const SettingsScreen()));
+                            if (tab != null && mounted) {
+                              setState(() {
+                                _currentIndex = tab;
+                                if (tab == 0) _browsingFolder = null;
+                              });
+                            }
+                          },
                           child: SizedBox(
                             width: 44,
                             height: 48,

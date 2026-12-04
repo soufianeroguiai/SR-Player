@@ -24,7 +24,8 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   int _openSection = -1;
   int? _cacheSizeBytes;
-  int _navIndex = 0;
+  // يمنع تنفيذ pop أكثر من مرة أثناء سحب الإصبع فوق الشريط.
+  bool _leaving = false;
 
   @override
   void initState() {
@@ -401,10 +402,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildFloatingNavBar(BuildContext context, AppLocalizations t) {
+  /// الشريط العائم في الإعدادات: نفس شكل شريط الشاشة الرئيسية، لكن عنصر
+  /// "الإعدادات" هو المحدَّد (الكبسولة الممتلئة). الضغط على أي تبويب يُغلق
+  /// الإعدادات ويُرجع رقم التبويب إلى الشاشة الرئيسية لتنتقل إليه فعلاً.
+  Widget _buildFloatingNavBar(BuildContext context, AppLocalizations t,
+      {VoidCallback? onSettingsTap}) {
     final cs = Theme.of(context).colorScheme;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final tabs = [
+    final items = [
       (
         label: t.libraryTab,
         active: Icons.video_library_rounded,
@@ -420,11 +425,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         active: Icons.music_note_rounded,
         inactive: Icons.music_note_outlined
       ),
+      (
+        label: t.settingsTitle,
+        active: Icons.settings_rounded,
+        inactive: Icons.settings_outlined
+      ),
     ];
+    final selected = items.length - 1; // الإعدادات
 
-    void navigateToTab(int index) {
-      setState(() => _navIndex = index);
-      Navigator.popUntil(context, (route) => route.isFirst);
+    void select(int index) {
+      if (index == selected) {
+        // داخل مجموعة إعدادات: الضغط على الكبسولة يرجع للقائمة الرئيسية.
+        onSettingsTap?.call();
+        return;
+      }
+      if (_leaving) return;
+      _leaving = true;
+      Navigator.pop(context, index);
     }
 
     return SafeArea(
@@ -438,93 +455,81 @@ class _SettingsScreenState extends State<SettingsScreen> {
             color: cs.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(32),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final total = constraints.maxWidth;
-                    final selectedWidth = math.max(total * 0.34, 92.0);
-                    final otherWidth =
-                        (total - selectedWidth) / (tabs.length - 1);
-                    double widthOf(int i) =>
-                        i == _navIndex ? selectedWidth : otherWidth;
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final total = constraints.maxWidth;
+              final selectedWidth = math.max(total * 0.34, 92.0);
+              final otherWidth = (total - selectedWidth) / (items.length - 1);
+              double widthOf(int i) => i == selected ? selectedWidth : otherWidth;
 
-                    int indexAt(double dx) {
-                      final x = rtl ? total - dx : dx;
-                      var acc = 0.0;
-                      for (var i = 0; i < tabs.length; i++) {
-                        acc += widthOf(i);
-                        if (x < acc) return i;
-                      }
-                      return tabs.length - 1;
-                    }
+              int indexAt(double dx) {
+                final x = rtl ? total - dx : dx;
+                var acc = 0.0;
+                for (var i = 0; i < items.length; i++) {
+                  acc += widthOf(i);
+                  if (x < acc) return i;
+                }
+                return items.length - 1;
+              }
 
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onHorizontalDragUpdate: (d) {
-                        final i = indexAt(d.localPosition.dx);
-                        if (i != _navIndex) navigateToTab(i);
-                      },
-                      child: Row(
-                        children: List.generate(tabs.length, (index) {
-                          final tab = tabs[index];
-                          final active = _navIndex == index;
-                          return GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => navigateToTab(index),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 260),
-                              curve: Curves.easeOutCubic,
-                              width: widthOf(index),
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: active ? cs.primary : Colors.transparent,
-                                borderRadius: BorderRadius.circular(24),
-                              ),
-                              alignment: Alignment.center,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: active
-                                    ? Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(tab.active,
-                                              size: 21, color: cs.onPrimary),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            tab.label,
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: cs.onPrimary,
-                                            ),
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragUpdate: (d) {
+                  final i = indexAt(d.localPosition.dx);
+                  if (i != selected) select(i);
+                },
+                child: Row(
+                  children: List.generate(items.length, (index) {
+                    final item = items[index];
+                    final active = index == selected;
+                    return Semantics(
+                      button: true,
+                      selected: active,
+                      label: item.label,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => select(index),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutCubic,
+                          width: widthOf(index),
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: active ? cs.primary : Colors.transparent,
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          alignment: Alignment.center,
+                          child: ExcludeSemantics(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: active
+                                  ? Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(item.active,
+                                            size: 21, color: cs.onPrimary),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          item.label,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: cs.onPrimary,
                                           ),
-                                        ],
-                                      )
-                                    : Icon(tab.inactive,
-                                        size: 23, color: cs.onSurfaceVariant),
-                              ),
+                                        ),
+                                      ],
+                                    )
+                                  : Icon(item.inactive,
+                                      size: 23, color: cs.onSurfaceVariant),
                             ),
-                          );
-                        }),
+                          ),
+                        ),
                       ),
                     );
-                  },
+                  }),
                 ),
-              ),
-              const SizedBox(width: 4),
-              InkWell(
-                borderRadius: BorderRadius.circular(24),
-                onTap: () => Navigator.pop(context),
-                child: SizedBox(
-                  width: 44,
-                  height: 48,
-                  child: Icon(Icons.settings_rounded,
-                      size: 22, color: cs.onSurfaceVariant),
-                ),
-              ),
-            ],
+              );
+            },
           ),
         ),
       ),
@@ -610,7 +615,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-        bottomNavigationBar: _buildFloatingNavBar(context, t),
+        bottomNavigationBar:
+            _buildFloatingNavBar(context, t, onSettingsTap: inGroup ? back : null),
       ),
     );
   }
