@@ -1706,9 +1706,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _showSimpleMenu(context, items, s.hwDecoderMode, (v) => s.setHwDecoderMode(v));
   }
 
-    void _showSimpleMenu(
+  void _showSimpleMenu(
     BuildContext context,
-    List> items,
+    List items,
     String currentValue,
     ValueChanged<String> onSelected,
   ) {
@@ -1735,6 +1735,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
+
 
 
   String hwDecoderName(String mode, AppLocalizations t) {
