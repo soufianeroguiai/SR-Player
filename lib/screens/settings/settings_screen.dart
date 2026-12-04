@@ -1706,30 +1706,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _showSimpleMenu(context, items, s.hwDecoderMode, (v) => s.setHwDecoderMode(v));
   }
 
-  void _showSimpleMenu(BuildContext context, List> items,
-      String currentValue, ValueChanged<String> onSelected) {
+    void _showSimpleMenu(
+    BuildContext context,
+    List> items,
+    String currentValue,
+    ValueChanged<String> onSelected,
+  ) {
     final cs = Theme.of(context).colorScheme;
     showModalBottomSheet(
       context: context,
       builder: (_) => SafeArea(
         child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: items.map((e) {
-              final isSelected = e['value'] == currentValue;
-              return ListTile(
-                title: Text(e['label']!),
-                trailing: isSelected
-                    ? Icon(Symbols.check_rounded, color: cs.primary)
-                    : null,
-                onTap: () {
-                  onSelected(e['value']!);
-                  Navigator.pop(context);
-                },
-              );
-            }).toList()),
+          mainAxisSize: MainAxisSize.min,
+          children: items.map((e) {
+            final isSelected = e['value'] == currentValue;
+            return ListTile(
+              title: Text(e['label']!),
+              trailing: isSelected
+                  ? Icon(Symbols.check_rounded, color: cs.primary)
+                  : null,
+              onTap: () {
+                onSelected(e['value']!);
+                Navigator.pop(context);
+              },
+            );
+          }).toList(),
+        ),
       ),
     );
   }
+
 
   String hwDecoderName(String mode, AppLocalizations t) {
     switch (mode) {
