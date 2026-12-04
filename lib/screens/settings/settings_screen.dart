@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -23,6 +24,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   int _openSection = -1;
   int? _cacheSizeBytes;
+  int _navIndex = 0;
 
   @override
   void initState() {
@@ -185,7 +187,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: on ? cs.primary : cs.surfaceContainerHigh,
-            // الشكل يتغير عند التفعيل (Expressive)
             borderRadius: BorderRadius.circular(on ? 28 : 18),
           ),
           child: Column(
@@ -395,8 +396,138 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
       children: [searchField, const SizedBox(height: 12), ...content],
+    );
+  }
+
+  Widget _buildFloatingNavBar(BuildContext context, AppLocalizations t) {
+    final cs = Theme.of(context).colorScheme;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final tabs = [
+      (
+        label: t.libraryTab,
+        active: Icons.video_library_rounded,
+        inactive: Icons.video_library_outlined
+      ),
+      (
+        label: t.myFilesTab,
+        active: Icons.folder_rounded,
+        inactive: Icons.folder_outlined
+      ),
+      (
+        label: t.musicTab,
+        active: Icons.music_note_rounded,
+        inactive: Icons.music_note_outlined
+      ),
+    ];
+
+    void navigateToTab(int index) {
+      setState(() => _navIndex = index);
+      Navigator.popUntil(context, (route) => route.isFirst);
+    }
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+        child: Container(
+          height: 64,
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(32),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final total = constraints.maxWidth;
+                    final selectedWidth = math.max(total * 0.34, 92.0);
+                    final otherWidth =
+                        (total - selectedWidth) / (tabs.length - 1);
+                    double widthOf(int i) =>
+                        i == _navIndex ? selectedWidth : otherWidth;
+
+                    int indexAt(double dx) {
+                      final x = rtl ? total - dx : dx;
+                      var acc = 0.0;
+                      for (var i = 0; i < tabs.length; i++) {
+                        acc += widthOf(i);
+                        if (x < acc) return i;
+                      }
+                      return tabs.length - 1;
+                    }
+
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragUpdate: (d) {
+                        final i = indexAt(d.localPosition.dx);
+                        if (i != _navIndex) navigateToTab(i);
+                      },
+                      child: Row(
+                        children: List.generate(tabs.length, (index) {
+                          final tab = tabs[index];
+                          final active = _navIndex == index;
+                          return GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => navigateToTab(index),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 260),
+                              curve: Curves.easeOutCubic,
+                              width: widthOf(index),
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: active ? cs.primary : Colors.transparent,
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                              alignment: Alignment.center,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: active
+                                    ? Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(tab.active,
+                                              size: 21, color: cs.onPrimary),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            tab.label,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: cs.onPrimary,
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : Icon(tab.inactive,
+                                        size: 23, color: cs.onSurfaceVariant),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 4),
+              InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onTap: () => Navigator.pop(context),
+                child: SizedBox(
+                  width: 44,
+                  height: 48,
+                  child: Icon(Icons.settings_rounded,
+                      size: 22, color: cs.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -424,7 +555,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (!didPop && inGroup) back();
       },
       child: Scaffold(
+        extendBody: true,
         body: SafeArea(
+          bottom: false,
           child: Column(
             children: [
               Padding(
@@ -467,7 +600,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     key: ValueKey(_group),
                     child: inGroup
                         ? ListView(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                             children: _groupChildren(_group, context, s, cs, t),
                           )
                         : _buildMainPage(context, s, cs, t),
@@ -477,6 +610,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
+        bottomNavigationBar: _buildFloatingNavBar(context, t),
       ),
     );
   }
@@ -1578,7 +1712,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _showSimpleMenu(context, items, s.hwDecoderMode, (v) => s.setHwDecoderMode(v));
   }
 
-  void _showSimpleMenu(BuildContext context, List<Map<String, String>> items,
+  void _showSimpleMenu(BuildContext context, List> items,
       String currentValue, ValueChanged<String> onSelected) {
     final cs = Theme.of(context).colorScheme;
     showModalBottomSheet(
@@ -2263,8 +2397,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// مجموعة صفوف بنمط Expressive: كل صف حاوية مستقلة بينها فواصل 2px،
-  /// الأول والأخير بحواف كبيرة والأوسط بحواف صغيرة (كالقائمة الرئيسية).
   Widget _card(BuildContext context, List<Widget> children) {
     final cs = Theme.of(context).colorScheme;
     final items = children.where((w) => w is! Divider).toList();

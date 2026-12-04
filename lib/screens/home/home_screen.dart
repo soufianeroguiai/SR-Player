@@ -510,7 +510,10 @@ class _HomeScreenState extends State<HomeScreen>
                                 onHorizontalDragUpdate: (d) {
                                   final i = indexAt(d.localPosition.dx);
                                   if (i != _currentIndex) {
-                                    setState(() => _currentIndex = i);
+                                    setState(() {
+                                      _currentIndex = i;
+                                      if (i == 0) _browsingFolder = null;
+                                    });
                                   }
                                 },
                                 child: Row(
@@ -520,8 +523,10 @@ class _HomeScreenState extends State<HomeScreen>
                                     final active = _currentIndex == index;
                                     return GestureDetector(
                                       behavior: HitTestBehavior.opaque,
-                                      onTap: () =>
-                                          setState(() => _currentIndex = index),
+                                      onTap: () => setState(() {
+                                        _currentIndex = index;
+                                        if (index == 0) _browsingFolder = null;
+                                      }),
                                       child: AnimatedContainer(
                                         duration:
                                             const Duration(milliseconds: 260),
@@ -1079,7 +1084,7 @@ class _HomeScreenState extends State<HomeScreen>
 
     if (_currentIndex == 2) _musicVisited = true;
     return PopScope(
-      canPop: _browsingFolder == null && !isSelectionMode,
+      canPop: !isSelectionMode && !(_currentIndex == 0 && _browsingFolder != null),
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (isSelectionMode) {
