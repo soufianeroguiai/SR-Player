@@ -168,13 +168,13 @@ class _ExpressiveBtnState extends State<_ExpressiveBtn>
 // ───────────────────────── الشريط العلوي ─────────────────────────
 
 /// يعرض اسم الفيديو في الأعلى، وتحته صف أفقي:
-/// - يسار: زر الرجوع + أيقونة PIP
+/// - يسار: زر الرجوع + أيقونة Queue
 /// - يمين: سهم استخراج الاختصارات + الصوت + الترجمة + المزيد
 class PlayerTopBar extends StatelessWidget {
   final String videoName;
   final VoidCallback onBack;
+  final VoidCallback onQueue;
   final VoidCallback onQuickActions;
-  final VoidCallback onPip;
   final VoidCallback onAudio;
   final VoidCallback onSubtitle;
   final VoidCallback onSettings;
@@ -190,8 +190,8 @@ class PlayerTopBar extends StatelessWidget {
     super.key,
     required this.videoName,
     required this.onBack,
+    required this.onQueue,
     required this.onQuickActions,
-    required this.onPip,
     required this.onAudio,
     required this.onSubtitle,
     required this.onSettings,
@@ -249,7 +249,7 @@ class PlayerTopBar extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 2),
-              // صف أفقي تحت اسم الفيديو: (رجوع + PIP) يساراً، و(سهم الاختصارات + صوت + ترجمة + مزيد) يميناً
+              // صف أفقي تحت اسم الفيديو: (رجوع + Queue) يساراً، و(سهم الاختصارات + صوت + ترجمة + مزيد) يميناً
               Row(
                 children: [
                   Row(
@@ -262,10 +262,10 @@ class PlayerTopBar extends StatelessWidget {
                       ),
                       const SizedBox(width: 2),
                       _ExpressiveBtn(
-                        icon: Symbols.picture_in_picture_alt_rounded,
-                        activeIcon: Symbols.picture_in_picture_alt_rounded,
-                        iconSize: 22,
-                        onTap: onPip,
+                        icon: Symbols.queue_music_rounded,
+                        activeIcon: Symbols.playlist_play_rounded,
+                        iconSize: 23,
+                        onTap: onQueue,
                       ),
                     ],
                   ),
@@ -299,14 +299,14 @@ class PlayerTopBar extends StatelessWidget {
                         onTap: onQuickActions,
                       ),
                       _ExpressiveBtn(
-                        icon: Symbols.graphic_eq_rounded,
-                        activeIcon: Symbols.graphic_eq_rounded,
+                        icon: Symbols.volume_up_rounded,
+                        activeIcon: Symbols.volume_up_rounded,
                         active: isAudioActive,
                         onTap: onAudio,
                       ),
                       _ExpressiveBtn(
-                        icon: Symbols.closed_caption_rounded,
-                        activeIcon: Symbols.closed_caption_rounded,
+                        icon: Symbols.subtitles_rounded,
+                        activeIcon: Symbols.subtitles_rounded,
                         active: isSubtitleActive,
                         onTap: onSubtitle,
                       ),
@@ -319,103 +319,6 @@ class PlayerTopBar extends StatelessWidget {
                     ],
                   ),
                 ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ───────────────────────── التحكم الجانبي الأيمن ─────────────────────────
-
-/// شريط جانبي خفيف للسرعة بأسلوب Material 3 Expressive.
-class PlayerSideRail extends StatelessWidget {
-  final VoidCallback onAudio;
-  final VoidCallback onSubtitle;
-  final VoidCallback onSpeed;
-  final VoidCallback onFit;
-  final VoidCallback onSettings;
-  final bool isAudioActive;
-  final bool isSubtitleActive;
-  final VideoFitMode fitMode;
-  final double speed;
-
-  const PlayerSideRail({
-    super.key,
-    required this.onAudio,
-    required this.onSubtitle,
-    required this.onSpeed,
-    required this.onFit,
-    required this.onSettings,
-    required this.isAudioActive,
-    required this.isSubtitleActive,
-    required this.fitMode,
-    required this.speed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final speedChanged = (speed - 1.0).abs() > 0.001;
-    return _SpeedBtn(
-      speed: speed,
-      highlighted: speedChanged,
-      onTap: onSpeed,
-    );
-  }
-}
-
-class _SpeedBtn extends StatelessWidget {
-  final double speed;
-  final bool highlighted;
-  final VoidCallback onTap;
-  const _SpeedBtn({
-    required this.speed,
-    required this.highlighted,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = PlayerPalette.of(context);
-    final label = speed == speed.roundToDouble()
-        ? '${speed.toInt()}x'
-        : '${speed.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '')}x';
-    return Material(
-      color: highlighted ? cs.primary.withValues(alpha: 0.22) : Colors.transparent,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _expressiveIcon(
-                Symbols.speed_rounded,
-                size: 19,
-                filled: highlighted,
-                weight: highlighted ? 680 : 560,
-                grade: highlighted ? 150 : 0,
-                color: highlighted
-                    ? cs.primary
-                    : Colors.white.withValues(alpha: 0.94),
-                shadows: const [Shadow(color: Colors.black87, blurRadius: 8)],
-              ),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10,
-                  height: 1.05,
-                  fontWeight: FontWeight.w700,
-                  color: highlighted
-                      ? cs.primary
-                      : Colors.white.withValues(alpha: 0.88),
-                  shadows: const [Shadow(color: Colors.black87, blurRadius: 6)],
-                ),
               ),
             ],
           ),
@@ -657,18 +560,26 @@ class _MarqueeTextState extends State<_MarqueeText>
 // ───────────────────────── الشريط السفلي ─────────────────────────
 
 /// يعرض:
-/// - وقت الفيديو على طرفي خط التقدم المتموّج (المنقضي يساراً والمدة الكلية يميناً)
-/// - في الأسفل: القفل يساراً، (السابق - تشغيل/إيقاف - التالي) في المنتصف، وأيقونة التكبير/الملاءمة يميناً بأسلوب Material 3 Expressive.
+/// - وقت الفيديو على طرفي خط التقدم المتموّج (مع الحفاظ على نقاط الفصول وحذف تسميتها وإنزال الخط قليلاً)
+/// - في الأسفل يساراً: القفل + كتم الصوت + السرعة
+/// - في المنتصف: (السابق - تشغيل/إيقاف - التالي)
+/// - في الأسفل يميناً: أيقونة تدوير الشاشة + أيقونة PIP + أيقونة التكبير/الملاءمة
 class PlayerBottomBar extends StatefulWidget {
   final Duration position;
   final Duration duration;
   final ValueChanged<double> onSeek;
   final bool isPlaying;
   final bool isLocked;
+  final bool isMuted;
+  final double speed;
   final VoidCallback onPlayPause;
   final VoidCallback onSkipBack;
   final VoidCallback onSkipForward;
   final VoidCallback onToggleLock;
+  final VoidCallback onToggleMute;
+  final VoidCallback onShowSpeed;
+  final VoidCallback onRotate;
+  final VoidCallback onPip;
   final VoidCallback onFit;
   final VideoFitMode fitMode;
   final List<({String title, Duration start})> chapters;
@@ -688,10 +599,16 @@ class PlayerBottomBar extends StatefulWidget {
     required this.onSeek,
     required this.isPlaying,
     this.isLocked = false,
+    this.isMuted = false,
+    this.speed = 1.0,
     required this.onPlayPause,
     required this.onSkipBack,
     required this.onSkipForward,
     required this.onToggleLock,
+    required this.onToggleMute,
+    required this.onShowSpeed,
+    required this.onRotate,
+    required this.onPip,
     required this.onFit,
     this.fitMode = VideoFitMode.contain,
     this.chapters = const [],
@@ -713,21 +630,6 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
   bool _isSliding = false;
   double? _tempSliderValue;
   int _seekToken = 0;
-
-  String? get _currentChapter {
-    if (widget.chapters.isEmpty || widget.duration.inMilliseconds == 0) {
-      return null;
-    }
-    String? name;
-    for (final ch in widget.chapters) {
-      if (widget.position >= ch.start) {
-        name = ch.title;
-      } else {
-        break;
-      }
-    }
-    return name;
-  }
 
   String _fmt(Duration d) {
     final h = d.inHours;
@@ -764,8 +666,8 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
             .where((r) => r > 0 && r < 1)
             .toList()
         : <double>[];
-    final chapterName = widget.showVideoTitle ? _currentChapter : null;
     final highlightTime = _isSliding && widget.showSeekPreview;
+    final speedChanged = (widget.speed - 1.0).abs() > 0.001;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -787,7 +689,8 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // وقت الفيديو على طرفي خط التقدم المتموّج
+              // إنزال خط الوقت إلى الأسفل قليلاً مع إبقاء نقاط الفصول وحذف تسميتها
+              const SizedBox(height: 10),
               Row(
                 children: [
                   if (widget.showElapsedTime)
@@ -832,34 +735,43 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                     ),
                 ],
               ),
-              if (chapterName != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 1),
-                  child: Text(
-                    chapterName,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.72),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      shadows: const [
-                        Shadow(color: Colors.black87, blurRadius: 6)
-                      ],
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 4),
-              // الصف السفلي: القفل يساراً، (السابق - تشغيل/إيقاف - التالي) في المنتصف، وأيقونة التكبير/التصغير يميناً
+              const SizedBox(height: 6),
+              // الصف السفلي:
+              // يسار: القفل + كتم الصوت + السرعة
+              // وسط: السابق - تشغيل/إيقاف - التالي
+              // يمين: تدوير الشاشة + PIP + التكبير/التصغير
               Row(
                 children: [
-                  _ExpressiveBtn(
-                    icon: Symbols.lock_rounded,
-                    activeIcon: Symbols.lock_open_rounded,
-                    active: widget.isLocked,
-                    iconSize: 22,
-                    onTap: widget.onToggleLock,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ExpressiveBtn(
+                        icon: Symbols.lock_rounded,
+                        activeIcon: Symbols.lock_open_rounded,
+                        active: widget.isLocked,
+                        size: 38,
+                        iconSize: 21,
+                        onTap: widget.onToggleLock,
+                      ),
+                      const SizedBox(width: 2),
+                      _ExpressiveBtn(
+                        icon: Symbols.volume_off_rounded,
+                        activeIcon: Symbols.volume_off_rounded,
+                        active: widget.isMuted,
+                        size: 38,
+                        iconSize: 21,
+                        onTap: widget.onToggleMute,
+                      ),
+                      const SizedBox(width: 2),
+                      _ExpressiveBtn(
+                        icon: Symbols.speed_rounded,
+                        activeIcon: Symbols.speed_rounded,
+                        active: speedChanged,
+                        size: 38,
+                        iconSize: 21,
+                        onTap: widget.onShowSpeed,
+                      ),
+                    ],
                   ),
                   Expanded(
                     child: Row(
@@ -888,12 +800,34 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                       ],
                     ),
                   ),
-                  _ExpressiveBtn(
-                    icon: modeIcon(widget.fitMode),
-                    alwaysFilled: widget.fitMode != VideoFitMode.contain,
-                    active: widget.fitMode != VideoFitMode.contain,
-                    iconSize: 23,
-                    onTap: widget.onFit,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ExpressiveBtn(
+                        icon: Symbols.screen_rotation_rounded,
+                        activeIcon: Symbols.screen_rotation_rounded,
+                        size: 38,
+                        iconSize: 21,
+                        onTap: widget.onRotate,
+                      ),
+                      const SizedBox(width: 2),
+                      _ExpressiveBtn(
+                        icon: Symbols.picture_in_picture_alt_rounded,
+                        activeIcon: Symbols.picture_in_picture_alt_rounded,
+                        size: 38,
+                        iconSize: 21,
+                        onTap: widget.onPip,
+                      ),
+                      const SizedBox(width: 2),
+                      _ExpressiveBtn(
+                        icon: modeIcon(widget.fitMode),
+                        alwaysFilled: widget.fitMode != VideoFitMode.contain,
+                        active: widget.fitMode != VideoFitMode.contain,
+                        size: 38,
+                        iconSize: 22,
+                        onTap: widget.onFit,
+                      ),
+                    ],
                   ),
                 ],
               ),
