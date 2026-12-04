@@ -6,48 +6,156 @@ import '../../services/pip_service.dart';
 import 'player_fit_mode.dart';
 import 'player_panel_kit.dart';
 
-/// زر أيقونة نظيف بدون كبسولة أو ضبابية (مع ripple وحالة "نشط" واضحة).
-class _CleanBtn extends StatelessWidget {
+/// أداة مساعدة لبناء أيقونة Material Symbols بأسلوب Material 3 Expressive.
+Widget _expressiveIcon(
+  IconData icon, {
+  required Color color,
+  required double size,
+  bool filled = false,
+  double weight = 550,
+  double grade = 0,
+  double opticalSize = 24,
+  List<Shadow>? shadows,
+}) {
+  return Icon(
+    icon,
+    size: size,
+    color: color,
+    fill: filled ? 1.0 : 0.0,
+    weight: filled ? (weight + 100).clamp(100, 900) : weight,
+    grade: filled ? grade.clamp(-50, 200) : 0,
+    opticalSize: opticalSize,
+    shadows: shadows,
+  );
+}
+
+/// زر أيقونة تعبيري نظيف بدون كبسولة أو ضبابية (Material 3 Expressive).
+class _ExpressiveBtn extends StatefulWidget {
   final IconData icon;
+  final IconData? activeIcon;
   final VoidCallback onTap;
   final bool active;
+  final bool alwaysFilled;
   final double size;
   final double iconSize;
   final String? tooltip;
 
-  const _CleanBtn({
+  const _ExpressiveBtn({
     required this.icon,
     required this.onTap,
+    this.activeIcon,
     this.active = false,
-    this.size = 40,
-    this.iconSize = 22,
+    this.alwaysFilled = false,
+    this.size = 42,
+    this.iconSize = 23,
     this.tooltip,
   });
 
   @override
+  State<_ExpressiveBtn> createState() => _ExpressiveBtnState();
+}
+
+class _ExpressiveBtnState extends State<_ExpressiveBtn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pressCtrl;
+  late final Animation<double> _scaleAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _pressCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+      reverseDuration: const Duration(milliseconds: 280),
+    );
+    _scaleAnim = Tween<double>(begin: 1.0, end: 0.86).animate(
+      CurvedAnimation(
+        parent: _pressCtrl,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeOutBack,
+      ),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _ExpressiveBtn oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active && widget.active) {
+      _pressCtrl.forward().then((_) {
+        if (mounted) _pressCtrl.reverse();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _pressCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final cs = PlayerPalette.of(context);
-    Widget btn = Material(
-      color: active ? cs.primary.withValues(alpha: 0.22) : Colors.transparent,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Icon(
-            icon,
-            size: iconSize,
-            color: active ? cs.primary : Colors.white.withValues(alpha: 0.94),
-            shadows: const [
-              Shadow(color: Colors.black87, blurRadius: 8),
-            ],
+    final shownIcon =
+        (widget.active && widget.activeIcon != null) ? widget.activeIcon! : widget.icon;
+    final isFilled = widget.active || widget.alwaysFilled;
+    final iconColor =
+        widget.active ? cs.primary : Colors.white.withValues(alpha: 0.95);
+
+    Widget btn = ScaleTransition(
+      scale: _scaleAnim,
+      child: Material(
+        color:
+            widget.active ? cs.primary.withValues(alpha: 0.20) : Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTapDown: (_) => _pressCtrl.forward(),
+          onTapUp: (_) => _pressCtrl.reverse(),
+          onTapCancel: () => _pressCtrl.reverse(),
+          onTap: widget.onTap,
+          child: SizedBox(
+            width: widget.size,
+            height: widget.size,
+            child: Center(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                switchInCurve: Curves.easeOutBack,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, anim) => ScaleTransition(
+                  scale: anim,
+                  child: FadeTransition(opacity: anim, child: child),
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey<String>('${shownIcon.codePoint}_${widget.active}'),
+                  child: _expressiveIcon(
+                    shownIcon,
+                    color: iconColor,
+                    size: widget.iconSize,
+                    filled: isFilled,
+                    weight: isFilled ? 650 : 550,
+                    grade: widget.active ? 150 : 0,
+                    opticalSize: widget.iconSize,
+                    shadows: [
+                      Shadow(
+                        color: widget.active
+                            ? cs.primary.withValues(alpha: 0.45)
+                            : Colors.black87,
+                        blurRadius: widget.active ? 12 : 8,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
     );
-    if (tooltip != null) btn = Tooltip(message: tooltip!, child: btn);
+
+    if (widget.tooltip != null) {
+      btn = Tooltip(message: widget.tooltip!, child: btn);
+    }
     return btn;
   }
 }
@@ -67,6 +175,7 @@ class PlayerTopBar extends StatelessWidget {
   final VoidCallback onSettings;
   final bool isAudioActive;
   final bool isSubtitleActive;
+  final bool isSettingsActive;
   final bool isQuickActionsActive;
   final List<Widget> quickActionWidgets;
   final bool showClock;
@@ -83,6 +192,7 @@ class PlayerTopBar extends StatelessWidget {
     required this.onSettings,
     this.isAudioActive = false,
     this.isSubtitleActive = false,
+    this.isSettingsActive = false,
     this.isQuickActionsActive = false,
     this.quickActionWidgets = const [],
     this.showClock = false,
@@ -140,14 +250,15 @@ class PlayerTopBar extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _CleanBtn(
+                      _ExpressiveBtn(
                         icon: Symbols.arrow_back_rounded,
+                        weight: 600,
                         onTap: onBack,
                       ),
                       const SizedBox(width: 2),
-                      _CleanBtn(
-                        icon: Symbols.picture_in_picture_rounded,
-                        iconSize: 21,
+                      _ExpressiveBtn(
+                        icon: Symbols.picture_in_picture_alt_rounded,
+                        iconSize: 22,
                         onTap: onPip,
                       ),
                     ],
@@ -157,8 +268,8 @@ class PlayerTopBar extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       AnimatedSize(
-                        duration: const Duration(milliseconds: 240),
-                        curve: Curves.easeOutCubic,
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutBack,
                         alignment: Alignment.centerRight,
                         child: isQuickActionsActive
                             ? Container(
@@ -175,27 +286,27 @@ class PlayerTopBar extends StatelessWidget {
                               )
                             : const SizedBox(width: 0, height: 40),
                       ),
-                      _CleanBtn(
-                        icon: isQuickActionsActive
-                            ? Symbols.keyboard_arrow_right_rounded
-                            : Symbols.keyboard_arrow_left_rounded,
+                      _ExpressiveBtn(
+                        icon: Symbols.keyboard_arrow_left_rounded,
+                        activeIcon: Symbols.keyboard_arrow_right_rounded,
                         active: isQuickActionsActive,
                         onTap: onQuickActions,
                       ),
-                      _CleanBtn(
+                      _ExpressiveBtn(
                         icon: Symbols.graphic_eq_rounded,
                         active: isAudioActive,
                         onTap: onAudio,
                       ),
-                      _CleanBtn(
-                        icon: isSubtitleActive
-                            ? Symbols.closed_caption_rounded
-                            : Symbols.closed_caption_off_rounded,
+                      _ExpressiveBtn(
+                        icon: Symbols.closed_caption_rounded,
+                        activeIcon: Symbols.closed_caption_rounded,
                         active: isSubtitleActive,
                         onTap: onSubtitle,
                       ),
-                      _CleanBtn(
+                      _ExpressiveBtn(
                         icon: Symbols.more_vert_rounded,
+                        activeIcon: Symbols.tune_rounded,
+                        active: isSettingsActive,
                         onTap: onSettings,
                       ),
                     ],
@@ -212,7 +323,7 @@ class PlayerTopBar extends StatelessWidget {
 
 // ───────────────────────── التحكم الجانبي الأيمن ─────────────────────────
 
-/// شريط جانبي خفيف للسرعة (مع إبقاء واجهته متوافقة مع PlayerScreen).
+/// شريط جانبي خفيف للسرعة بأسلوب Material 3 Expressive.
 class PlayerSideRail extends StatelessWidget {
   final VoidCallback onAudio;
   final VoidCallback onSubtitle;
@@ -276,11 +387,13 @@ class _SpeedBtn extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
+              _expressiveIcon(
                 Symbols.speed_rounded,
-                size: 18,
+                size: 19,
+                filled: highlighted,
+                weight: highlighted ? 650 : 550,
                 color:
-                    highlighted ? cs.primary : Colors.white.withValues(alpha: 0.92),
+                    highlighted ? cs.primary : Colors.white.withValues(alpha: 0.94),
                 shadows: const [Shadow(color: Colors.black87, blurRadius: 8)],
               ),
               Text(
@@ -288,10 +401,10 @@ class _SpeedBtn extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10,
                   height: 1.05,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   color: highlighted
                       ? cs.primary
-                      : Colors.white.withValues(alpha: 0.85),
+                      : Colors.white.withValues(alpha: 0.88),
                   shadows: const [Shadow(color: Colors.black87, blurRadius: 6)],
                 ),
               ),
@@ -353,8 +466,12 @@ class _StatusInfoState extends State<_StatusInfo> {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (widget.showBattery && _battery >= 0) ...[
-          const Icon(Symbols.battery_full_rounded,
-              color: Colors.white70, size: 14),
+          _expressiveIcon(
+            Symbols.battery_full_rounded,
+            color: Colors.white70,
+            size: 15,
+            filled: true,
+          ),
           const SizedBox(width: 2),
           Text('$_battery%', style: style),
         ],
@@ -531,12 +648,13 @@ class _MarqueeTextState extends State<_MarqueeText>
 
 /// يعرض:
 /// - وقت الفيديو على طرفي خط التقدم المتموّج (المنقضي يساراً والمدة الكلية يميناً)
-/// - في الأسفل: القفل يساراً، (السابق - تشغيل/إيقاف - التالي) في المنتصف، وأيقونة التكبير/الملاءمة يميناً.
+/// - في الأسفل: القفل يساراً، (السابق - تشغيل/إيقاف - التالي) في المنتصف، وأيقونة التكبير/الملاءمة يميناً بأسلوب Material 3 Expressive.
 class PlayerBottomBar extends StatefulWidget {
   final Duration position;
   final Duration duration;
   final ValueChanged<double> onSeek;
   final bool isPlaying;
+  final bool isLocked;
   final VoidCallback onPlayPause;
   final VoidCallback onSkipBack;
   final VoidCallback onSkipForward;
@@ -559,6 +677,7 @@ class PlayerBottomBar extends StatefulWidget {
     required this.duration,
     required this.onSeek,
     required this.isPlaying,
+    this.isLocked = false,
     required this.onPlayPause,
     required this.onSkipBack,
     required this.onSkipForward,
@@ -725,9 +844,11 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
               // الصف السفلي: القفل يساراً، (السابق - تشغيل/إيقاف - التالي) في المنتصف، وأيقونة التكبير/التصغير يميناً
               Row(
                 children: [
-                  _CleanBtn(
+                  _ExpressiveBtn(
                     icon: Symbols.lock_rounded,
-                    iconSize: 21,
+                    activeIcon: Symbols.lock_open_rounded,
+                    active: widget.isLocked,
+                    iconSize: 22,
                     onTap: widget.onToggleLock,
                   ),
                   Expanded(
@@ -735,9 +856,10 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         if (widget.onPrevious != null)
-                          _CleanBtn(
+                          _ExpressiveBtn(
                             icon: Symbols.skip_previous_rounded,
-                            iconSize: 28,
+                            alwaysFilled: true,
+                            iconSize: 29,
                             onTap: widget.onPrevious!,
                           ),
                         const SizedBox(width: 16),
@@ -747,16 +869,19 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                         ),
                         const SizedBox(width: 16),
                         if (widget.onNext != null)
-                          _CleanBtn(
+                          _ExpressiveBtn(
                             icon: Symbols.skip_next_rounded,
-                            iconSize: 28,
+                            alwaysFilled: true,
+                            iconSize: 29,
                             onTap: widget.onNext!,
                           ),
                       ],
                     ),
                   ),
-                  _CleanBtn(
+                  _ExpressiveBtn(
                     icon: modeIcon(widget.fitMode),
+                    alwaysFilled: widget.fitMode != VideoFitMode.contain,
+                    active: widget.fitMode != VideoFitMode.contain,
                     iconSize: 23,
                     onTap: widget.onFit,
                   ),
@@ -783,11 +908,12 @@ class _TimeLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutBack,
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
       decoration: BoxDecoration(
         color: highlighted ? cs.primary : Colors.transparent,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         text,
@@ -815,8 +941,8 @@ class _PlayButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = PlayerPalette.of(context);
     return SizedBox(
-      width: 48,
-      height: 48,
+      width: 50,
+      height: 50,
       child: Material(
         color: Colors.transparent,
         shape: const CircleBorder(),
@@ -825,15 +951,28 @@ class _PlayButton extends StatelessWidget {
           onTap: onTap,
           child: Center(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              transitionBuilder: (child, animation) =>
-                  ScaleTransition(scale: animation, child: child),
-              child: Icon(
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutBack,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => ScaleTransition(
+                scale: animation,
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: _expressiveIcon(
                 isPlaying ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
                 key: ValueKey<bool>(isPlaying),
                 color: cs.primary,
-                size: 36,
-                shadows: const [Shadow(color: Colors.black87, blurRadius: 10)],
+                size: 38,
+                filled: true,
+                weight: 700,
+                grade: 200,
+                opticalSize: 40,
+                shadows: [
+                  Shadow(
+                    color: cs.primary.withValues(alpha: 0.4),
+                    blurRadius: 12,
+                  ),
+                ],
               ),
             ),
           ),

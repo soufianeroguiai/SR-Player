@@ -1622,7 +1622,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               final provider = context.read<PlayerProvider>();
                               provider.minimizeAndStartPipIfNeeded();
                             },
-                            isAudioActive:
+                            
+                    isSettingsActive: _state.currentMenu == ActiveMenu.settings,
+                            
+                    isAudioActive:
                                 _state.currentMenu == ActiveMenu.audio,
                             isSubtitleActive:
                                 _state.currentMenu == ActiveMenu.subtitles,
