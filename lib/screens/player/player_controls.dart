@@ -968,21 +968,23 @@ class _PlayButton extends StatelessWidget {
                 scale: animation,
                 child: FadeTransition(opacity: animation, child: child),
               ),
-              child: _expressiveIcon(
-                isPlaying ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
+              child: KeyedSubtree(
                 key: ValueKey<bool>(isPlaying),
-                color: cs.primary,
-                size: 38,
-                filled: true,
-                weight: 700,
-                grade: 200,
-                opticalSize: 40,
-                shadows: [
-                  Shadow(
-                    color: cs.primary.withValues(alpha: 0.4),
-                    blurRadius: 12,
-                  ),
-                ],
+                child: _expressiveIcon(
+                  isPlaying ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
+                  color: cs.primary,
+                  size: 38,
+                  filled: true,
+                  weight: 700,
+                  grade: 200,
+                  opticalSize: 40,
+                  shadows: [
+                    Shadow(
+                      color: cs.primary.withValues(alpha: 0.4),
+                      blurRadius: 12,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
