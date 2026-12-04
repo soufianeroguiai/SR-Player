@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../models/video_item.dart';
 import '../../providers/library_provider.dart';
@@ -15,15 +14,22 @@ import '../../providers/player_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../settings/settings_screen.dart';
 import '../info_screen.dart';
-import '../favorites_screen.dart';
 import '../playlist_screen.dart';
-import '../playlists_screen.dart';
-import '../recent_screen.dart';
 import 'home_tabs.dart';
 import '../../providers/music_provider.dart';
 import '../music/music_tab.dart';
 import '../music/music_mini_player.dart';
 import 'home_search_delegate.dart';
+
+enum _LibrarySubFilter {
+  videos,
+  series,
+  favorites,
+  privateFile,
+  playlist,
+  recent,
+  queue,
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -35,33 +41,38 @@ class _HomeScreenState extends State<HomeScreen>
     with TickerProviderStateMixin {
   int _currentIndex = 0;
   String? _browsingFolder;
-  bool _seriesView = false;
-  bool _favoritesOnly = false;
+  _LibrarySubFilter _subFilter = _LibrarySubFilter.videos;
   bool _musicVisited = false;
 
   late AnimationController _tuneController;
   late Animation<double> _tuneAnimation;
 
-  late AnimationController _collectionsController;
-  late Animation<double> _collectionsAnimation;
-
   late AnimationController _searchController;
   late Animation<double> _searchAnimation;
-
-  bool _collectionsOpen = false;
-  OverlayEntry? _collectionsOverlay;
-  final GlobalKey _collectionsKey = GlobalKey();
 
   bool _isFabVisible = true;
   Timer? _showFabTimer;
   final Set<VideoItem> _selectedVideos = {};
 
-  List<({String label, IconData active, IconData inactive})> _tabData(AppLocalizations t) => [
-    (label: t.libraryTab, active: Icons.video_library_rounded, inactive: Icons.video_library_outlined),
-    (label: t.myFilesTab, active: Icons.folder_rounded, inactive: Icons.folder_outlined),
-    (label: t.musicTab, active: Icons.music_note_rounded, inactive: Icons.music_note_outlined),
-    (label: t.recentTab, active: Icons.history_rounded, inactive: Icons.history_rounded),
-  ];
+  List<({String label, IconData active, IconData inactive})> _tabData(
+          AppLocalizations t) =>
+      [
+        (
+          label: t.libraryTab,
+          active: Icons.video_library_rounded,
+          inactive: Icons.video_library_outlined
+        ),
+        (
+          label: t.myFilesTab,
+          active: Icons.folder_rounded,
+          inactive: Icons.folder_outlined
+        ),
+        (
+          label: t.musicTab,
+          active: Icons.music_note_rounded,
+          inactive: Icons.music_note_outlined
+        ),
+      ];
 
   @override
   void initState() {
@@ -77,18 +88,13 @@ class _HomeScreenState extends State<HomeScreen>
 
     _tuneController = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 300));
-    _tuneAnimation = Tween<double>(begin: 0, end: 0.25)
-        .animate(CurvedAnimation(parent: _tuneController, curve: Curves.easeInOut));
-
-    _collectionsController = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 300));
-    _collectionsAnimation = Tween<double>(begin: 0, end: 1)
-        .animate(CurvedAnimation(parent: _collectionsController, curve: Curves.easeInOut));
+    _tuneAnimation = Tween<double>(begin: 0, end: 0.25).animate(
+        CurvedAnimation(parent: _tuneController, curve: Curves.easeInOut));
 
     _searchController = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 200));
-    _searchAnimation = Tween<double>(begin: 1.0, end: 0.85)
-        .animate(CurvedAnimation(parent: _searchController, curve: Curves.easeInOut));
+    _searchAnimation = Tween<double>(begin: 1.0, end: 0.85).animate(
+        CurvedAnimation(parent: _searchController, curve: Curves.easeInOut));
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _initLibrary());
   }
@@ -96,10 +102,8 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void dispose() {
     _tuneController.dispose();
-    _collectionsController.dispose();
     _searchController.dispose();
     _showFabTimer?.cancel();
-    _collectionsOverlay?.remove();
     super.dispose();
   }
 
@@ -125,8 +129,8 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _openByPath(String path) async {
     if (!File(path).existsSync()) return;
     final stat = File(path).statSync();
-    await _openPlayer(
-        VideoItem.fromPath(path: path, size: stat.size, modified: stat.modified));
+    await _openPlayer(VideoItem.fromPath(
+        path: path, size: stat.size, modified: stat.modified));
   }
 
   void _playLastVideo() {
@@ -165,174 +169,6 @@ class _HomeScreenState extends State<HomeScreen>
     _showViewOptionsPopup();
   }
 
-  void _onCollectionsPressed() {
-    if (_collectionsOpen) {
-      _closeCollections();
-    } else {
-      _openCollections();
-    }
-  }
-
-  void _openCollections() {
-    _collectionsController.forward();
-    setState(() => _collectionsOpen = true);
-    _showCollectionsDropdown();
-  }
-
-  void _closeCollections() {
-    _collectionsController.reverse();
-    setState(() => _collectionsOpen = false);
-    _collectionsOverlay?.remove();
-    _collectionsOverlay = null;
-  }
-
-  void _showCollectionsDropdown() {
-    final t = AppLocalizations.of(context)!;
-    final RenderBox? box =
-        _collectionsKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null) return;
-    final pos = box.localToGlobal(Offset.zero);
-    final size = box.size;
-    final cs = Theme.of(context).colorScheme;
-    final lib = context.read<LibraryProvider>();
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
-    final screenWidth = MediaQuery.of(context).size.width;
-
-    _collectionsOverlay = OverlayEntry(
-      builder: (ctx) => GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: _closeCollections,
-        child: Stack(
-          children: [
-            Positioned.directional(
-              textDirection: Directionality.of(context),
-              top: pos.dy + size.height + 8,
-              start: isRtl ? pos.dx : screenWidth - pos.dx - size.width,
-              child: Material(
-                elevation: 6,
-                shadowColor: Colors.black54,
-                borderRadius: BorderRadius.circular(28),
-                color: cs.surfaceContainerHigh,
-                child: Container(
-                  width: 252,
-                  padding: const EdgeInsets.all(6),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _dropItem(
-                        icon: Icons.favorite_rounded,
-                        iconOut: Icons.favorite_border_rounded,
-                        label: t.favoritesLabel,
-                        count: lib.favoritePaths.length,
-                        color: Colors.redAccent,
-                        cs: cs,
-                        onTap: () {
-                          _closeCollections();
-                          Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const FavoritesScreen()));
-                        },
-                      ),
-                      const SizedBox(height: 2),
-                      _dropItem(
-                        icon: Icons.queue_music_rounded,
-                        iconOut: Icons.queue_music_rounded,
-                        label: t.playlistLabel,
-                        count: lib.playlists.length,
-                        color: cs.primary,
-                        cs: cs,
-                        onTap: () {
-                          _closeCollections();
-                          Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const PlaylistsScreen()));
-                        },
-                      ),
-                      const SizedBox(height: 2),
-                      _dropItem(
-                        icon: Icons.playlist_play_rounded,
-                        iconOut: Icons.playlist_play_rounded,
-                        label: t.queueLabel,
-                        count: lib.recentPaths.length,
-                        color: Colors.orange,
-                        cs: cs,
-                        onTap: () {
-                          _closeCollections();
-                          Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const RecentScreen()));
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    Overlay.of(context).insert(_collectionsOverlay!);
-  }
-
-  Widget _dropItem({
-    required IconData icon,
-    required IconData iconOut,
-    required String label,
-    required int count,
-    required Color color,
-    required ColorScheme cs,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(22),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(count > 0 ? icon : iconOut, color: color, size: 22),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(label,
-                  style: TextStyle(
-                      color: cs.onSurface,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500)),
-            ),
-            if (count > 0)
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  color: cs.primaryContainer.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text('$count',
-                    style: TextStyle(
-                        color: cs.onPrimaryContainer,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700)),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// خيارات العرض والترتيب: ورقة سفلية بنمط Expressive تُطبّق الاختيار فوراً
-  /// (بدل القائمة المنبثقة القديمة)، وتبقى مفتوحة لترى النتيجة.
   void _showViewOptionsPopup() {
     final t = AppLocalizations.of(context)!;
     final index = _currentIndex;
@@ -347,24 +183,19 @@ class _HomeScreenState extends State<HomeScreen>
       builder: (ctx) => Consumer<SettingsProvider>(
         builder: (ctx, s, _) {
           final cs = Theme.of(ctx).colorScheme;
-          final grid = index == 0
-              ? s.libraryGridView
-              : index == 1
-                  ? s.foldersGridView
-                  : s.recentGridView;
+          final grid = index == 0 ? s.libraryGridView : s.foldersGridView;
 
           void setGrid(bool v) {
             if (index == 0) {
               s.setLibraryGridView(v);
-            } else if (index == 1) {
-              s.setFoldersGridView(v);
             } else {
-              s.setRecentGridView(v);
+              s.setFoldersGridView(v);
             }
           }
 
           Widget choiceTile(IconData icon, String label, bool selected,
-              VoidCallback onTap, {double height = 76}) {
+              VoidCallback onTap,
+              {double height = 76}) {
             return Expanded(
               child: InkWell(
                 borderRadius: BorderRadius.circular(28),
@@ -375,7 +206,6 @@ class _HomeScreenState extends State<HomeScreen>
                   height: height,
                   decoration: BoxDecoration(
                     color: selected ? cs.primary : cs.surfaceContainerHigh,
-                    // الشكل يتحول عند الاختيار (Expressive)
                     borderRadius: BorderRadius.circular(selected ? 20 : 28),
                   ),
                   child: Column(
@@ -525,8 +355,10 @@ class _HomeScreenState extends State<HomeScreen>
           IconButton(
             icon: Icon(Icons.info_rounded, color: cs.onPrimaryContainer),
             onPressed: () {
-              Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => InfoScreen(video: firstVideo)));
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => InfoScreen(video: firstVideo)));
               setState(() => _selectedVideos.clear());
             },
           ),
@@ -539,13 +371,14 @@ class _HomeScreenState extends State<HomeScreen>
               for (final v in _selectedVideos) {
                 context.read<LibraryProvider>().hideVideo(v.path);
               }
-              ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(t.hideFilesToast(_selectedVideos.length))));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(t.hideFilesToast(_selectedVideos.length))));
             }
             setState(() => _selectedVideos.clear());
           },
           itemBuilder: (context) => [
-            if (isSingle) PopupMenuItem(value: 'rename', child: Text(t.renameFile)),
+            if (isSingle)
+              PopupMenuItem(value: 'rename', child: Text(t.renameFile)),
             PopupMenuItem(value: 'hide', child: Text(t.hide)),
           ],
         ),
@@ -561,7 +394,8 @@ class _HomeScreenState extends State<HomeScreen>
         title: Text(t.deleteFilesTitle),
         content: Text(t.deleteFilesConfirm(videos.length)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
@@ -579,135 +413,140 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// شريط الأدوات العائم (Material 3 Expressive): كبسولة فيها الوجهات
-  /// (المختارة تتوسع بنص)، وبجانبها زر تشغيل آخر فيديو بشكل شبه مربع.
   Widget _buildFloatingNavBar() {
     final t = AppLocalizations.of(context)!;
     final tabs = _tabData(t);
     final cs = Theme.of(context).colorScheme;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final showFab = _isFabVisible && _selectedVideos.isEmpty && _currentIndex != 2;
+    final showFab =
+        _isFabVisible && _selectedVideos.isEmpty && _currentIndex != 2;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         const MusicMiniPlayer(),
         SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Container(
-                height: 64,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(32),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final total = constraints.maxWidth;
-                    final selectedWidth = math.max(total * 0.30, 92.0);
-                    final otherWidth = (total - selectedWidth) / (tabs.length - 1);
-                    double widthOf(int i) =>
-                        i == _currentIndex ? selectedWidth : otherWidth;
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 64,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(32),
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final total = constraints.maxWidth;
+                        final selectedWidth = math.max(total * 0.34, 96.0);
+                        final otherWidth =
+                            (total - selectedWidth) / (tabs.length - 1);
+                        double widthOf(int i) =>
+                            i == _currentIndex ? selectedWidth : otherWidth;
 
-                    // الوجهة تحت الإصبع بحسب الأعراض الحالية (تراعي RTL).
-                    int indexAt(double dx) {
-                      final x = rtl ? total - dx : dx;
-                      var acc = 0.0;
-                      for (var i = 0; i < tabs.length; i++) {
-                        acc += widthOf(i);
-                        if (x < acc) return i;
-                      }
-                      return tabs.length - 1;
-                    }
-
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onHorizontalDragUpdate: (d) {
-                        final i = indexAt(d.localPosition.dx);
-                        if (i != _currentIndex) {
-                          setState(() => _currentIndex = i);
+                        int indexAt(double dx) {
+                          final x = rtl ? total - dx : dx;
+                          var acc = 0.0;
+                          for (var i = 0; i < tabs.length; i++) {
+                            acc += widthOf(i);
+                            if (x < acc) return i;
+                          }
+                          return tabs.length - 1;
                         }
+
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onHorizontalDragUpdate: (d) {
+                            final i = indexAt(d.localPosition.dx);
+                            if (i != _currentIndex) {
+                              setState(() => _currentIndex = i);
+                            }
+                          },
+                          child: Row(
+                            children: List.generate(tabs.length, (index) {
+                              final tab = tabs[index];
+                              final active = _currentIndex == index;
+                              return GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () =>
+                                    setState(() => _currentIndex = index),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 260),
+                                  curve: Curves.easeOutCubic,
+                                  width: widthOf(index),
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: active
+                                        ? cs.primary
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(24),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: active
+                                        ? Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(tab.active,
+                                                  size: 21,
+                                                  color: cs.onPrimary),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                tab.label,
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: cs.onPrimary,
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        : Icon(tab.inactive,
+                                            size: 23,
+                                            color: cs.onSurfaceVariant),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        );
                       },
-                      child: Row(
-                        children: List.generate(tabs.length, (index) {
-                          final tab = tabs[index];
-                          final active = _currentIndex == index;
-                          return GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => setState(() => _currentIndex = index),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 260),
-                              curve: Curves.easeOutCubic,
-                              width: widthOf(index),
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: active ? cs.primary : Colors.transparent,
-                                borderRadius: BorderRadius.circular(24),
-                              ),
-                              alignment: Alignment.center,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: active
-                                    ? Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(tab.active,
-                                              size: 21, color: cs.onPrimary),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            tab.label,
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: cs.onPrimary,
-                                            ),
-                                          ),
-                                        ],
-                                      )
-                                    : Icon(tab.inactive,
-                                        size: 23, color: cs.onSurfaceVariant),
+                    ),
+                  ),
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: showFab
+                      ? Padding(
+                          padding:
+                              const EdgeInsetsDirectional.only(start: 10),
+                          child: Material(
+                            color: cs.tertiary,
+                            borderRadius: BorderRadius.circular(20),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: _playLastVideo,
+                              child: SizedBox(
+                                width: 54,
+                                height: 54,
+                                child: Icon(Icons.play_arrow_rounded,
+                                    size: 30, color: cs.onTertiary),
                               ),
                             ),
-                          );
-                        }),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              child: showFab
-                  ? Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 10),
-                      child: Material(
-                        color: cs.tertiary,
-                        borderRadius: BorderRadius.circular(20),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: _playLastVideo,
-                          child: SizedBox(
-                            width: 54,
-                            height: 54,
-                            child: Icon(Icons.play_arrow_rounded,
-                                size: 30, color: cs.onTertiary),
                           ),
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
-    ),
       ],
     );
   }
@@ -728,14 +567,17 @@ class _HomeScreenState extends State<HomeScreen>
             height: 48,
             child: Icon(icon,
                 size: 22,
-                color: active ? cs.onPrimaryContainer : cs.onSecondaryContainer),
+                color: active
+                    ? cs.onPrimaryContainer
+                    : cs.onSecondaryContainer),
           ),
         ),
       ),
     );
   }
 
-  Widget _filterChip(ColorScheme cs, String label, bool selected, VoidCallback onTap) {
+  Widget _filterChip(
+      ColorScheme cs, String label, bool selected, VoidCallback onTap) {
     return InkWell(
       borderRadius: BorderRadius.circular(18),
       onTap: onTap,
@@ -743,11 +585,10 @@ class _HomeScreenState extends State<HomeScreen>
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
         height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 15),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? cs.primary : Colors.transparent,
-          // الشكل يتحول من كبسولة إلى شبه مربع عند الاختيار (Expressive)
           borderRadius: BorderRadius.circular(selected ? 11 : 18),
           border: Border.all(
               color: selected ? Colors.transparent : cs.outlineVariant),
@@ -764,11 +605,11 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// رأس الصفحة (Material 3 Expressive): عنوان كبير، شريط بحث كبسولي،
-  /// ورقائق تصفية (في تبويب المكتبة فقط).
-  Widget _buildExpressiveHeader(ColorScheme cs, AppLocalizations t, LibraryProvider lib) {
-    final titles = [t.libraryTab, t.myFilesTab, t.musicTab, t.recentTab];
-    final title = _currentIndex < titles.length ? titles[_currentIndex] : t.appTitle;
+  Widget _buildExpressiveHeader(
+      ColorScheme cs, AppLocalizations t, LibraryProvider lib) {
+    final titles = [t.libraryTab, t.myFilesTab, t.musicTab];
+    final title =
+        _currentIndex < titles.length ? titles[_currentIndex] : t.appTitle;
     final showChips = _currentIndex == 0 && _browsingFolder == null;
 
     return SafeArea(
@@ -793,33 +634,17 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ),
                 if (_currentIndex != 2) ...[
-                AnimatedBuilder(
-                  animation: _collectionsAnimation,
-                  builder: (context, child) => Transform.scale(
-                    scale: 1.0 + (_collectionsAnimation.value * 0.12),
-                    child: _headerRoundBtn(
-                      cs,
-                      _collectionsOpen
-                          ? Icons.collections_bookmark
-                          : Icons.collections_bookmark_outlined,
-                      _onCollectionsPressed,
-                      key: _collectionsKey,
-                      active: _collectionsOpen,
-                      tooltip: t.collectionsTooltip,
+                  AnimatedBuilder(
+                    animation: _tuneAnimation,
+                    builder: (context, child) => Transform.rotate(
+                      angle: _tuneAnimation.value * 2 * 3.14159,
+                      child: _headerRoundBtn(
+                          cs, Icons.tune_rounded, _onTunePressed,
+                          tooltip: t.viewOptionsTooltip),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                AnimatedBuilder(
-                  animation: _tuneAnimation,
-                  builder: (context, child) => Transform.rotate(
-                    angle: _tuneAnimation.value * 2 * 3.14159,
-                    child: _headerRoundBtn(cs, Icons.tune_rounded, _onTunePressed,
-                        tooltip: t.viewOptionsTooltip),
-                  ),
-                ),
+                  const SizedBox(width: 8),
                 ],
-                const SizedBox(width: 8),
                 _headerRoundBtn(
                   cs,
                   Icons.settings_rounded,
@@ -830,36 +655,39 @@ class _HomeScreenState extends State<HomeScreen>
               ],
             ),
             if (_currentIndex != 2) ...[
-            const SizedBox(height: 12),
-            Material(
-              color: cs.surfaceContainerHigh,
-              shape: const StadiumBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () async {
-                  await _searchController.forward();
-                  await _searchController.reverse();
-                  if (!mounted) return;
-                  showSearch(
-                      context: context,
-                      delegate: VideoSearchDelegate(lib.videos, _openPlayer, t));
-                },
-                child: Container(
-                  height: 52,
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: Row(
-                    children: [
-                      Icon(Icons.search_rounded, color: cs.onSurfaceVariant),
-                      const SizedBox(width: 12),
-                      Text(
-                        t.searchVideosHint,
-                        style: TextStyle(color: cs.onSurfaceVariant, fontSize: 14),
-                      ),
-                    ],
+              const SizedBox(height: 12),
+              Material(
+                color: cs.surfaceContainerHigh,
+                shape: const StadiumBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () async {
+                    await _searchController.forward();
+                    await _searchController.reverse();
+                    if (!mounted) return;
+                    showSearch(
+                        context: context,
+                        delegate:
+                            VideoSearchDelegate(lib.videos, _openPlayer, t));
+                  },
+                  child: Container(
+                    height: 52,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: Row(
+                      children: [
+                        Icon(Icons.search_rounded,
+                            color: cs.onSurfaceVariant),
+                        const SizedBox(width: 12),
+                        Text(
+                          t.searchVideosHint,
+                          style: TextStyle(
+                              color: cs.onSurfaceVariant, fontSize: 14),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
             ],
             if (showChips) ...[
               const SizedBox(height: 12),
@@ -869,26 +697,54 @@ class _HomeScreenState extends State<HomeScreen>
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      _filterChip(cs, t.videosTab, !_seriesView && !_favoritesOnly, () {
-                        setState(() {
-                          _seriesView = false;
-                          _favoritesOnly = false;
-                        });
-                      }),
+                      _filterChip(
+                          cs,
+                          t.videosTab,
+                          _subFilter == _LibrarySubFilter.videos,
+                          () => setState(
+                              () => _subFilter = _LibrarySubFilter.videos)),
                       const SizedBox(width: 8),
-                      _filterChip(cs, t.seriesTab, _seriesView, () {
-                        setState(() {
-                          _seriesView = true;
-                          _favoritesOnly = false;
-                        });
-                      }),
+                      _filterChip(
+                          cs,
+                          t.seriesTab,
+                          _subFilter == _LibrarySubFilter.series,
+                          () => setState(
+                              () => _subFilter = _LibrarySubFilter.series)),
                       const SizedBox(width: 8),
-                      _filterChip(cs, t.favoritesLabel, _favoritesOnly, () {
-                        setState(() {
-                          _seriesView = false;
-                          _favoritesOnly = true;
-                        });
-                      }),
+                      _filterChip(
+                          cs,
+                          t.favoritesLabel,
+                          _subFilter == _LibrarySubFilter.favorites,
+                          () => setState(
+                              () => _subFilter = _LibrarySubFilter.favorites)),
+                      const SizedBox(width: 8),
+                      _filterChip(
+                          cs,
+                          'ملف خاص',
+                          _subFilter == _LibrarySubFilter.privateFile,
+                          () => setState(() =>
+                              _subFilter = _LibrarySubFilter.privateFile)),
+                      const SizedBox(width: 8),
+                      _filterChip(
+                          cs,
+                          'بلاي ليست',
+                          _subFilter == _LibrarySubFilter.playlist,
+                          () => setState(
+                              () => _subFilter = _LibrarySubFilter.playlist)),
+                      const SizedBox(width: 8),
+                      _filterChip(
+                          cs,
+                          'رسنت',
+                          _subFilter == _LibrarySubFilter.recent,
+                          () => setState(
+                              () => _subFilter = _LibrarySubFilter.recent)),
+                      const SizedBox(width: 8),
+                      _filterChip(
+                          cs,
+                          'Queue',
+                          _subFilter == _LibrarySubFilter.queue,
+                          () => setState(
+                              () => _subFilter = _LibrarySubFilter.queue)),
                     ],
                   ),
                 ),
@@ -898,6 +754,156 @@ class _HomeScreenState extends State<HomeScreen>
         ),
       ),
     );
+  }
+
+  Widget _buildSubFilterContent(
+      LibraryProvider lib, SettingsProvider settings, AppLocalizations t) {
+    final cs = Theme.of(context).colorScheme;
+
+    switch (_subFilter) {
+      case _LibrarySubFilter.privateFile:
+        final hiddenVideos = lib.allVideos
+            .where((v) => lib.hiddenPaths.contains(v.path))
+            .toList();
+        if (hiddenVideos.isEmpty) {
+          return EmptyState(
+              'لا توجد ملفات خاصة مخفية', Symbols.lock_rounded, t);
+        }
+        return LibraryTab(
+          videos: _sorted(hiddenVideos),
+          gridView: settings.libraryGridView,
+          onOpen: _openPlayer,
+          onMore: _buildVideoOptionsSheet,
+          loading: false,
+          selectedVideos: _selectedVideos,
+          onSelectionToggle: _toggleSelection,
+          t: t,
+          seriesView: false,
+          onSeriesViewChanged: (_) {},
+        );
+
+      case _LibrarySubFilter.playlist:
+        final playlists = lib.playlists;
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+          children: [
+            Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                leading: const Icon(Symbols.playlist_add_rounded),
+                title: Text(t.createNewPlaylistOption),
+                onTap: () => _createPlaylistDialog(),
+              ),
+            ),
+            if (playlists.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 32),
+                child: EmptyState(
+                    t.noPlaylistsYetMessage, Symbols.queue_music_rounded, t),
+              )
+            else
+              ...playlists.map((pl) {
+                final videos = pl.videoPaths
+                    .map((p) => lib.allVideos
+                        .where((v) => v.path == p)
+                        .firstOrNull)
+                    .whereType<VideoItem>()
+                    .toList();
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: cs.primaryContainer,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(Symbols.queue_music_rounded,
+                          color: cs.onPrimaryContainer),
+                    ),
+                    title: Text(pl.name,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text(t.fileCount(videos.length)),
+                    trailing: const Icon(Symbols.chevron_right_rounded),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PlaylistScreen(playlist: pl),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              }),
+          ],
+        );
+
+      case _LibrarySubFilter.recent:
+        return RecentTab(
+          paths: lib.recentPaths,
+          all: lib.videos,
+          gridView: settings.recentGridView,
+          onOpen: _openByPath,
+          onClear: lib.clearRecent,
+          selectedVideos: _selectedVideos,
+          onSelectionToggle: _toggleSelection,
+          t: t,
+        );
+
+      case _LibrarySubFilter.queue:
+        final current = context.watch<PlayerProvider>().currentVideo;
+        final queueVideos = current != null
+            ? _sorted(
+                lib.videos.where((v) => v.folder == current.folder).toList())
+            : _sorted(lib.recentPaths
+                .map((p) =>
+                    lib.videos.where((v) => v.path == p).firstOrNull)
+                .whereType<VideoItem>()
+                .toList());
+        if (queueVideos.isEmpty) {
+          return EmptyState(
+              'قائمة الانتظار فارغة', Symbols.playlist_play_rounded, t);
+        }
+        return LibraryTab(
+          videos: queueVideos,
+          gridView: settings.libraryGridView,
+          onOpen: _openPlayer,
+          onMore: _buildVideoOptionsSheet,
+          loading: false,
+          selectedVideos: _selectedVideos,
+          onSelectionToggle: _toggleSelection,
+          t: t,
+          seriesView: false,
+          onSeriesViewChanged: (_) {},
+        );
+
+      case _LibrarySubFilter.videos:
+      case _LibrarySubFilter.series:
+      case _LibrarySubFilter.favorites:
+        final filteredVideos = _subFilter == _LibrarySubFilter.favorites
+            ? lib.videos.where((v) => lib.isFavorite(v.path)).toList()
+            : lib.videos;
+        return LibraryTab(
+          videos: _sorted(filteredVideos),
+          gridView: settings.libraryGridView,
+          onOpen: _openPlayer,
+          onMore: _buildVideoOptionsSheet,
+          loading: lib.loading,
+          selectedVideos: _selectedVideos,
+          onSelectionToggle: _toggleSelection,
+          t: t,
+          errorType: lib.errorType,
+          onRetry: _refreshLibrary,
+          seriesView: _subFilter == _LibrarySubFilter.series,
+          onSeriesViewChanged: (value) => setState(() {
+            _subFilter = value
+                ? _LibrarySubFilter.series
+                : _LibrarySubFilter.videos;
+          }),
+        );
+    }
   }
 
   void _onScrollUpdate(double delta) {
@@ -916,12 +922,6 @@ class _HomeScreenState extends State<HomeScreen>
     final lib = context.watch<LibraryProvider>();
     final bool isSelectionMode = _selectedVideos.isNotEmpty;
 
-    // مهم: التنقّل داخل المجلدات ووضع التحديد المتعدد ما كايستعملوش
-    // Navigator.push (كيتبدّلو غير بحالة داخلية عبر setState)، فما
-    // كاينش أي Route جديدة فوق المكدّس (stack) يقدر النظام يرجع ليها.
-    // بدون هاذ PopScope، زر الرجوع (أو إيماءة الرجوع) فالهاتف كان
-    // كيطبَّق مباشرة على الـ Route الوحيدة الموجودة (RootScreen نفسها)
-    // فيخرج التطبيق كاملاً بدل ما يرجع للمجلدات أو يلغي التحديد.
     if (_currentIndex == 2) _musicVisited = true;
     return PopScope(
       canPop: _browsingFolder == null && !isSelectionMode,
@@ -934,75 +934,50 @@ class _HomeScreenState extends State<HomeScreen>
         }
       },
       child: Scaffold(
-      extendBody: true,
-      appBar: isSelectionMode ? _buildSelectionAppBar() : null,
-      body: Column(children: [
-      if (!isSelectionMode) _buildExpressiveHeader(cs, t, lib),
-      Expanded(child: Padding(
-        padding: EdgeInsets.only(
-            bottom: context.watch<MusicProvider>().current != null ? 88 : 0),
-        child: NotificationListener<ScrollUpdateNotification>(
-        onNotification: (notification) {
-          if (notification.dragDetails != null) {
-            _onScrollUpdate(notification.dragDetails!.delta.dy);
-          }
-          return false;
-        },
-        child: GestureDetector(
-          onTap: () {
-            if (isSelectionMode) setState(() => _selectedVideos.clear());
-            if (_collectionsOpen) _closeCollections();
-          },
-          child: IndexedStack(
-            index: _currentIndex,
-            children: [
-              RefreshIndicator(
-                onRefresh: _refreshLibrary,
-                child: LibraryTab(
-                  videos: _sorted(_favoritesOnly
-                      ? lib.videos.where((v) => lib.isFavorite(v.path)).toList()
-                      : lib.videos),
-                  gridView: settings.libraryGridView,
-                  onOpen: _openPlayer,
-                  onMore: _buildVideoOptionsSheet,
-                  loading: lib.loading,
-                  selectedVideos: _selectedVideos,
-                  onSelectionToggle: _toggleSelection,
-                  t: t,
-                  errorType: lib.errorType,
-                  onRetry: _refreshLibrary,
-                  seriesView: _seriesView,
-                  onSeriesViewChanged: (value) => setState(() => _seriesView = value),
+        extendBody: true,
+        appBar: isSelectionMode ? _buildSelectionAppBar() : null,
+        body: Column(children: [
+          if (!isSelectionMode) _buildExpressiveHeader(cs, t, lib),
+          Expanded(
+              child: Padding(
+            padding: EdgeInsets.only(
+                bottom:
+                    context.watch<MusicProvider>().current != null ? 88 : 0),
+            child: NotificationListener<ScrollUpdateNotification>(
+              onNotification: (notification) {
+                if (notification.dragDetails != null) {
+                  _onScrollUpdate(notification.dragDetails!.delta.dy);
+                }
+                return false;
+              },
+              child: GestureDetector(
+                onTap: () {
+                  if (isSelectionMode) setState(() => _selectedVideos.clear());
+                },
+                child: IndexedStack(
+                  index: _currentIndex,
+                  children: [
+                    RefreshIndicator(
+                      onRefresh: _refreshLibrary,
+                      child: _buildSubFilterContent(lib, settings, t),
+                    ),
+                    _buildFoldersTab(lib, settings, t),
+                    _musicVisited
+                        ? const MusicTab()
+                        : const SizedBox.shrink(),
+                  ],
                 ),
               ),
-              _buildFoldersTab(lib, settings, t),
-              // IndexedStack يبني كل أبنائه عند البدء؛ نؤخّر بناء تبويب الموسيقى
-              // حتى أول زيارة كي لا يُطلب إذن الصوت ولا يبدأ المسح مع فتح التطبيق.
-              _musicVisited ? const MusicTab() : const SizedBox.shrink(),
-              RefreshIndicator(
-                onRefresh: _refreshLibrary,
-                child: RecentTab(
-                  paths: lib.recentPaths,
-                  all: lib.videos,
-                  gridView: settings.recentGridView,
-                  onOpen: _openByPath,
-                  onClear: lib.clearRecent,
-                  selectedVideos: _selectedVideos,
-                  onSelectionToggle: _toggleSelection,
-                  t: t,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ))),
-      ]),
-      bottomNavigationBar: _buildFloatingNavBar(),
+            ),
+          )),
+        ]),
+        bottomNavigationBar: _buildFloatingNavBar(),
       ),
     );
   }
 
-  Widget _buildFoldersTab(LibraryProvider lib, SettingsProvider settings, AppLocalizations t) {
+  Widget _buildFoldersTab(
+      LibraryProvider lib, SettingsProvider settings, AppLocalizations t) {
     if (_browsingFolder != null) {
       final folderVideos = _sorted(
           lib.videos.where((v) => v.folder == _browsingFolder).toList());
@@ -1040,9 +1015,10 @@ class _HomeScreenState extends State<HomeScreen>
           selectedVideos: _selectedVideos,
           onSelectionToggle: _toggleSelection,
           t: t,
-          // ✅ التصحيح: تمرير الباراميترين المطلوبين
-          seriesView: _seriesView,
-          onSeriesViewChanged: (value) => setState(() => _seriesView = value),
+          seriesView: _subFilter == _LibrarySubFilter.series,
+          onSeriesViewChanged: (value) => setState(() => _subFilter = value
+              ? _LibrarySubFilter.series
+              : _LibrarySubFilter.videos),
         )),
       ]);
     }
@@ -1092,7 +1068,10 @@ class _HomeScreenState extends State<HomeScreen>
                   title: t.playVideo,
                   iconBg: cs.primaryContainer,
                   iconColor: cs.onPrimaryContainer,
-                  onTap: () { Navigator.pop(context); _openPlayer(video); }),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _openPlayer(video);
+                  }),
               _sheetTile(
                   icon: Icons.info_rounded,
                   title: t.videoInfo,
@@ -1100,16 +1079,23 @@ class _HomeScreenState extends State<HomeScreen>
                   iconColor: cs.onSecondaryContainer,
                   onTap: () {
                     Navigator.pop(context);
-                    Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => InfoScreen(video: video)));
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => InfoScreen(video: video)));
                   }),
               const SizedBox(height: 6),
               _sheetTile(
-                  icon: isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  icon: isFav
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
                   title: isFav ? t.removeFromFavorites : t.addToFavorites,
                   iconBg: cs.tertiaryContainer,
                   iconColor: cs.onTertiaryContainer,
-                  onTap: () { Navigator.pop(context); lib.toggleFavorite(video.path); }),
+                  onTap: () {
+                    Navigator.pop(context);
+                    lib.toggleFavorite(video.path);
+                  }),
               _sheetTile(
                   icon: lib.isInPlaylist(video.path)
                       ? Icons.playlist_add_check_rounded
@@ -1126,7 +1112,10 @@ class _HomeScreenState extends State<HomeScreen>
                   title: t.renameFile,
                   iconBg: cs.surfaceContainerHighest,
                   iconColor: cs.onSurfaceVariant,
-                  onTap: () { Navigator.pop(context); _renameFile(video); }),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _renameFile(video);
+                  }),
               const SizedBox(height: 6),
               _sheetTile(
                   icon: Icons.share_rounded,
@@ -1153,23 +1142,34 @@ class _HomeScreenState extends State<HomeScreen>
                   title: t.openInFileManager,
                   iconBg: cs.surfaceContainerHighest,
                   iconColor: cs.onSurfaceVariant,
-                  onTap: () { Navigator.pop(context); _openInFileManager(video); }),
-              const SizedBox(height: 6),
-              _sheetTile(
-                  icon: isHidden ? Icons.visibility_rounded : Icons.visibility_off_rounded,
-                  title: isHidden ? t.unhide : t.hide,
-                  iconBg: isHidden ? cs.secondaryContainer : cs.errorContainer,
-                  iconColor: isHidden ? cs.onSecondaryContainer : cs.onErrorContainer,
                   onTap: () {
                     Navigator.pop(context);
-                    isHidden ? lib.unhideVideo(video.path) : lib.hideVideo(video.path);
+                    _openInFileManager(video);
+                  }),
+              const SizedBox(height: 6),
+              _sheetTile(
+                  icon: isHidden
+                      ? Icons.visibility_rounded
+                      : Icons.visibility_off_rounded,
+                  title: isHidden ? t.unhide : t.hide,
+                  iconBg: isHidden ? cs.secondaryContainer : cs.errorContainer,
+                  iconColor:
+                      isHidden ? cs.onSecondaryContainer : cs.onErrorContainer,
+                  onTap: () {
+                    Navigator.pop(context);
+                    isHidden
+                        ? lib.unhideVideo(video.path)
+                        : lib.hideVideo(video.path);
                   }),
               _sheetTile(
                   icon: Icons.delete_rounded,
                   title: t.delete,
                   iconBg: cs.errorContainer,
                   iconColor: cs.onErrorContainer,
-                  onTap: () { Navigator.pop(context); _confirmDeleteFile(video); }),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _confirmDeleteFile(video);
+                  }),
             ]),
           ),
         ),
@@ -1185,7 +1185,8 @@ class _HomeScreenState extends State<HomeScreen>
     final sizeStr = totalSize < 1024 * 1024 * 1024
         ? '${(totalSize / (1024 * 1024)).toStringAsFixed(0)} MB'
         : '${(totalSize / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
-    final allHidden = folderVideos.every((v) => lib.hiddenPaths.contains(v.path));
+    final allHidden =
+        folderVideos.every((v) => lib.hiddenPaths.contains(v.path));
     final isFolderFav = lib.isFavorite(folderName);
 
     showModalBottomSheet(
@@ -1213,7 +1214,8 @@ class _HomeScreenState extends State<HomeScreen>
                           fontSize: 14)),
                   const SizedBox(height: 4),
                   Text(t.folderVideosCount(folderVideos.length, sizeStr),
-                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+                      style:
+                          TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
                 ]),
               ),
               const SizedBox(height: 6),
@@ -1240,21 +1242,30 @@ class _HomeScreenState extends State<HomeScreen>
                   }),
               const SizedBox(height: 6),
               _sheetTile(
-                  icon: isFolderFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  icon: isFolderFav
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
                   title: isFolderFav ? t.removeFromFavorites : t.addToFavorites,
                   iconBg: cs.tertiaryContainer,
                   iconColor: cs.onTertiaryContainer,
-                  onTap: () { Navigator.pop(context); lib.toggleFavorite(folderName); }),
+                  onTap: () {
+                    Navigator.pop(context);
+                    lib.toggleFavorite(folderName);
+                  }),
               const SizedBox(height: 6),
               _sheetTile(
-                  icon: allHidden ? Icons.visibility_rounded : Icons.visibility_off_rounded,
+                  icon: allHidden
+                      ? Icons.visibility_rounded
+                      : Icons.visibility_off_rounded,
                   title: allHidden ? t.unhideAll : t.hideAll,
                   iconBg: cs.errorContainer,
                   iconColor: cs.onErrorContainer,
                   onTap: () {
                     Navigator.pop(context);
                     for (final v in folderVideos) {
-                      allHidden ? lib.unhideVideo(v.path) : lib.hideVideo(v.path);
+                      allHidden
+                          ? lib.unhideVideo(v.path)
+                          : lib.hideVideo(v.path);
                     }
                   }),
               _sheetTile(
@@ -1262,7 +1273,10 @@ class _HomeScreenState extends State<HomeScreen>
                   title: t.deleteFolder,
                   iconBg: cs.errorContainer,
                   iconColor: cs.onErrorContainer,
-                  onTap: () { Navigator.pop(context); _confirmDeleteFolder(folderVideos); }),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _confirmDeleteFolder(folderVideos);
+                  }),
             ]),
           ),
         ),
@@ -1335,7 +1349,10 @@ class _HomeScreenState extends State<HomeScreen>
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Text(t.noPlaylistsYetMessage,
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                          style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant)),
                     )
                   else
                     Flexible(
@@ -1393,14 +1410,18 @@ class _HomeScreenState extends State<HomeScreen>
             decoration: InputDecoration(hintText: t.newPlaylistNameHint),
             autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
           TextButton(
             onPressed: () async {
               final name = controller.text.trim();
               if (name.isEmpty) return;
-              final playlist = await context.read<LibraryProvider>().createPlaylist(name);
+              final playlist =
+                  await context.read<LibraryProvider>().createPlaylist(name);
               if (addVideo != null) {
-                await context.read<LibraryProvider>().addToPlaylist(playlist.id, addVideo.path);
+                await context
+                    .read<LibraryProvider>()
+                    .addToPlaylist(playlist.id, addVideo.path);
               }
               if (ctx.mounted) Navigator.pop(ctx);
             },
@@ -1423,7 +1444,8 @@ class _HomeScreenState extends State<HomeScreen>
             decoration: InputDecoration(hintText: t.newNameHint),
             autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
           TextButton(
             onPressed: () {
               final newName = controller.text.trim();
@@ -1456,7 +1478,8 @@ class _HomeScreenState extends State<HomeScreen>
         title: Text(t.deleteFileTitle),
         content: Text(t.deleteFileConfirm(video.name)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
@@ -1482,7 +1505,8 @@ class _HomeScreenState extends State<HomeScreen>
         title: Text(t.deleteFolderTitle),
         content: Text(t.deleteFolderConfirm(videos.length)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
@@ -1507,8 +1531,8 @@ class _HomeScreenState extends State<HomeScreen>
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.fileManagerError)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.fileManagerError)));
     }
   }
 }
