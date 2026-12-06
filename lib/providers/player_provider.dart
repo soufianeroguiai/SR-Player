@@ -19,6 +19,7 @@ class PlayerProvider extends ChangeNotifier {
   StreamSubscription<List<String>>? _subtitleSubscription;
   VoidCallback? _onSkipNext;
   VoidCallback? _onSkipPrevious;
+  bool Function()? _canSkip;
 
   /// نص الترجمة الخام (غير منظَّف) القادم مباشرة من mpv. هذا هو **المصدر
   /// المشترك الوحيد** للترجمة بين الشاشة الكاملة والشاشة المصغّرة، لأنه
@@ -76,9 +77,11 @@ class PlayerProvider extends ChangeNotifier {
   void setSkipHandlers({
     VoidCallback? onNext,
     VoidCallback? onPrevious,
+    bool Function()? canSkip,
   }) {
     _onSkipNext = onNext;
     _onSkipPrevious = onPrevious;
+    _canSkip = canSkip;
   }
 
   void skipNext() {
@@ -88,6 +91,10 @@ class PlayerProvider extends ChangeNotifier {
   void skipPrevious() {
     _onSkipPrevious?.call();
   }
+
+  /// هل يوجد أكثر من فيديو في قائمة التشغيل؟ تُستخدم من شاشة القفل
+  /// وأزرار الإشعارات لإظهار/إخفاء زر "التالي".
+  bool get canSkip => _canSkip?.call() ?? false;
 
   // يُحدَّد من إعداد autoPipOnBackground (تضبطه PlayerScreen). بدونه كان
   // Kotlin يدخل PiP تلقائياً كلما كان الفيديو يعمل، حتى لو أوقف المستخدم
@@ -222,6 +229,11 @@ class PlayerProvider extends ChangeNotifier {
     rawSubtitleText.value = null;
     PipService.setEligible(false);
     _stopServiceUnlessMusic();
+
+    // تصفير مراجع أزرار التخطّي حتى لا تُستدعى بعد إغلاق المشغّل.
+    _onSkipNext = null;
+    _onSkipPrevious = null;
+    _canSkip = null;
 
     if (playerToDispose != null) {
       // dispose عملية async، لذا try/catch العادي لا يلتقط أخطاءها

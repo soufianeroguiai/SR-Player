@@ -26,6 +26,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   int? _cacheSizeBytes;
   // يمنع تنفيذ pop أكثر من مرة أثناء سحب الإصبع فوق الشريط.
   bool _leaving = false;
+  // يتتبع التبويب المستهدف أثناء تمرير الإصبع قبل الإفلات.
+  int? _dragTargetTab;
 
   @override
   void initState() {
@@ -43,6 +45,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final mb = bytes / (1024 * 1024);
     if (mb < 1) return '${(bytes / 1024).toStringAsFixed(0)} KB';
     return '${mb.toStringAsFixed(1)} MB';
+  }
+
+  ThemeMode _nextThemeMode(ThemeMode current) {
+    switch (current) {
+      case ThemeMode.system:
+        return ThemeMode.dark;
+      case ThemeMode.dark:
+        return ThemeMode.light;
+      case ThemeMode.light:
+        return ThemeMode.system;
+    }
+  }
+
+  IconData _themeModeIcon(ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.system:
+        return Symbols.brightness_auto_rounded;
+      case ThemeMode.dark:
+        return Symbols.dark_mode_rounded;
+      case ThemeMode.light:
+        return Symbols.light_mode_rounded;
+    }
   }
 
   // ───────────── واجهة Material 3 Expressive: صفحة رئيسية + صفحات مجموعات ─────────────
@@ -301,7 +325,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildMainPage(BuildContext context, SettingsProvider s,
       ColorScheme cs, AppLocalizations t) {
     final q = _query.trim().toLowerCase();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final mode = s.themeMode;
+    final isHighlight = mode != ThemeMode.light;
 
     final searchField = Material(
       color: cs.surfaceContainerHigh,
@@ -383,8 +408,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       content = [
         Row(
           children: [
-            _quickTile(cs, Symbols.dark_mode_rounded, t.themeDark, isDark,
-                () => s.setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark)),
+            _quickTile(
+              cs,
+              _themeModeIcon(mode),
+              themeName(mode, t),
+              isHighlight,
+              () => s.setThemeMode(_nextThemeMode(mode)),
+            ),
             const SizedBox(width: 8),
             _quickTile(cs, Symbols.play_arrow_rounded, t.autoPlayOption,
                 s.autoPlay, () => s.setAutoPlay(!s.autoPlay)),
@@ -426,8 +456,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   /// الشريط العائم في الإعدادات: نفس شكل شريط الشاشة الرئيسية، لكن عنصر
-  /// "الإعدادات" هو المحدَّد (الكبسولة الممتلئة). الضغط على أي تبويب يُغلق
-  /// الإعدادات ويُرجع رقم التبويب إلى الشاشة الرئيسية لتنتقل إليه فعلاً.
+  /// "الإعدادات" هو المحدَّد (الكبسولة الممتلئة). الضغط أو تمرير الإصبع على
+  /// أي تبويب يُغلق الإعدادات ويُرجع رقم التبويب إلى الشاشة الرئيسية لتنتقل إليه فعلاً.
   Widget _buildFloatingNavBar(BuildContext context, AppLocalizations t,
       {VoidCallback? onSettingsTap}) {
     final cs = Theme.of(context).colorScheme;
@@ -456,7 +486,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ];
     final selected = items.length - 1; // الإعدادات
 
-    void select(int index) {
+    void goToTab(int index) {
       if (index == selected) {
         // داخل مجموعة إعدادات: الضغط على الكبسولة يرجع للقائمة الرئيسية.
         onSettingsTap?.call();
@@ -486,7 +516,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               double widthOf(int i) => i == selected ? selectedWidth : otherWidth;
 
               int indexAt(double dx) {
-                final x = rtl ? total - dx : dx;
+                final clampedDx = dx.clamp(0.0, total - 0.01);
+                final x = rtl ? total - clampedDx : clampedDx;
                 var acc = 0.0;
                 for (var i = 0; i < items.length; i++) {
                   acc += widthOf(i);
@@ -497,21 +528,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: (d) {
+                  _dragTargetTab = indexAt(d.localPosition.dx);
+                },
                 onHorizontalDragUpdate: (d) {
                   final i = indexAt(d.localPosition.dx);
-                  if (i != selected) select(i);
+                  if (i != _dragTargetTab) {
+                    setState(() => _dragTargetTab = i);
+                  }
+                },
+                onHorizontalDragEnd: (_) {
+                  final target = _dragTargetTab;
+                  _dragTargetTab = null;
+                  if (target != null) {
+                    goToTab(target);
+                  }
+                },
+                onHorizontalDragCancel: () {
+                  _dragTargetTab = null;
                 },
                 child: Row(
                   children: List.generate(items.length, (index) {
                     final item = items[index];
-                    final active = index == selected;
+                    final active = (_dragTargetTab ?? selected) == index;
                     return Semantics(
                       button: true,
                       selected: active,
                       label: item.label,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => select(index),
+                        onTap: () => goToTab(index),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 260),
                           curve: Curves.easeOutCubic,
