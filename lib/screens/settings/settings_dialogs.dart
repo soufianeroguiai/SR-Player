@@ -416,7 +416,44 @@ void showGestureSensitivityDialog(BuildContext ctx, SettingsProvider s) {
   );
 }
 
-void showThemeColorPicker(BuildContext ctx, SettingsProvider s) async {
-  final picked = await showColorPickerDialog(ctx, s.themeSeedColor);
-  s.setThemeSeedColor(picked);
+void showThemeColorPicker(BuildContext ctx, SettingsProvider s) {
+  final t = AppLocalizations.of(ctx)!;
+  Color selected = s.themeSeedColor;
+  showDialog(
+    context: ctx,
+    builder: (dialogCtx) => AlertDialog(
+      title: Text(t.themeColorOption),
+      content: SingleChildScrollView(
+        child: ColorPicker(
+          color: selected,
+          onColorChanged: (c) => selected = c,
+          pickersEnabled: const <ColorPickerType, bool>{
+            ColorPickerType.both: false,
+            ColorPickerType.primary: true,
+            ColorPickerType.accent: false,
+            ColorPickerType.wheel: true,
+          },
+          enableShadesSelection: true,
+          showColorName: false,
+          showColorCode: false,
+          heading: null,
+          subheading: null,
+          wheelSubheading: null,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogCtx),
+          child: Text(t.cancel),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            s.setThemeSeedColor(selected);
+            Navigator.pop(dialogCtx);
+          },
+          child: Text(t.okButton),
+        ),
+      ],
+    ),
+  );
 }

@@ -1807,8 +1807,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-
-
   String hwDecoderName(String mode, AppLocalizations t) {
     switch (mode) {
       case 'hw':
@@ -2632,9 +2630,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _colorRow(BuildContext ctx, String label, Color color,
       ValueChanged<Color> onChanged) {
-    Future<void> pick() async {
-      final picked = await showColorPickerDialog(ctx, color);
-      onChanged(picked);
+    void pick() {
+      final t = AppLocalizations.of(ctx)!;
+      Color selected = color;
+      showDialog(
+        context: ctx,
+        builder: (dialogCtx) => AlertDialog(
+          title: Text(label),
+          content: SingleChildScrollView(
+            child: ColorPicker(
+              color: selected,
+              onColorChanged: (c) => selected = c,
+              pickersEnabled: const <ColorPickerType, bool>{
+                ColorPickerType.both: false,
+                ColorPickerType.primary: true,
+                ColorPickerType.accent: false,
+                ColorPickerType.wheel: true,
+              },
+              enableShadesSelection: true,
+              showColorName: false,
+              showColorCode: false,
+              heading: null,
+              subheading: null,
+              wheelSubheading: null,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: Text(t.cancelButton),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                onChanged(selected);
+                Navigator.pop(dialogCtx);
+              },
+              child: Text(t.okButton),
+            ),
+          ],
+        ),
+      );
     }
 
     return ListTile(
