@@ -4,16 +4,10 @@ import 'package:provider/provider.dart';
 import '../../providers/music_provider.dart';
 import '../../widgets/wavy_progress.dart';
 import 'music_player_screen.dart';
+import 'music_widgets.dart';
 
-String _fmt(Duration d) {
-  final h = d.inHours;
-  final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-  final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-  return h > 0 ? '$h:$m:$s' : '$m:$s';
-}
-
-/// مشغّل مصغّر عائم فوق شريط التنقل: يظهر عند وجود أغنية قيد التشغيل،
-/// وضغطه يفتح شاشة "قيد التشغيل".
+/// مشغّل مصغّر عائم فوق شريط التنقل: يظهر عند وجود أغنية (قيد التشغيل أو
+/// مستعادة من الجلسة السابقة)، وضغطه يفتح شاشة "قيد التشغيل".
 class MusicMiniPlayer extends StatelessWidget {
   const MusicMiniPlayer({super.key});
 
@@ -39,17 +33,12 @@ class MusicMiniPlayer extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: cs.primary,
-                        borderRadius:
-                            BorderRadius.circular(music.isPlaying ? 21 : 15),
-                      ),
-                      child: Icon(Symbols.music_note_rounded,
-                          size: 22, color: cs.onPrimary),
+                    SongArt(
+                      song: song,
+                      size: 42,
+                      radius: music.isPlaying ? 21 : 15,
+                      bg: cs.primary,
+                      fg: cs.onPrimary,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -71,7 +60,10 @@ class MusicMiniPlayer extends StatelessWidget {
                             animation: Listenable.merge(
                                 [music.position, music.duration]),
                             builder: (_, __) => Text(
-                              '${_fmt(music.position.value)} / ${_fmt(music.duration.value)}',
+                              '${song.artist.isNotEmpty ? '${song.artist} · ' : ''}'
+                              '${fmtDuration(music.position.value)} / ${fmtDuration(music.duration.value)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                   color: cs.onSecondaryContainer
                                       .withValues(alpha: 0.7),
@@ -115,7 +107,9 @@ class MusicMiniPlayer extends StatelessWidget {
                   builder: (_, __) {
                     final total = music.duration.value.inMilliseconds;
                     final progress = total > 0
-                        ? music.position.value.inMilliseconds / total
+                        ? (music.position.value.inMilliseconds / total)
+                            .clamp(0.0, 1.0)
+                            .toDouble()
                         : 0.0;
                     return WavyProgress(
                       progress: progress,

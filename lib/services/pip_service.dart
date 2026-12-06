@@ -26,6 +26,11 @@ class PipService {
   /// والتطبيق مفتوح مسبقاً. المعامل: {path, name}.
   static void Function(Map<String, String> video)? onExternalVideo;
 
+  /// أوامر الوسائط القادمة من إشعار الموسيقى وشاشة القفل وسماعات
+  /// البلوتوث: play / pause / playPause / next / previous / stop / seek.
+  /// المعامل الثاني: موضع seek بالميلي ثانية (أو -1).
+  static void Function(String action, int positionMs)? onMediaAction;
+
   static void _ensureListener() {
     if (_listenerAttached) return;
     _listenerAttached = true;
@@ -36,6 +41,14 @@ class PipService {
           break;
         case 'onVolumeKey':
           volumeKeyEvents.add(call.arguments as int? ?? 0);
+          break;
+        case 'onMediaAction':
+          final m = call.arguments;
+          if (m is Map) {
+            final pos = m['position'];
+            onMediaAction?.call(
+                m['action']?.toString() ?? '', pos is num ? pos.toInt() : -1);
+          }
           break;
         case 'onOpenVideo':
           final args = call.arguments;

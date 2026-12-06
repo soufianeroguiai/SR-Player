@@ -3,15 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/music_strings.dart';
 import '../../providers/music_provider.dart';
 import '../player/player_controls.dart' show WavySeekBar;
-
-String _fmt(Duration d) {
-  final h = d.inHours;
-  final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-  final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-  return h > 0 ? '$h:$m:$s' : '$m:$s';
-}
+import 'music_sheets.dart';
+import 'music_widgets.dart';
 
 /// يفتح شاشة "قيد التشغيل" بانتقال انزلاقي من الأسفل.
 Future<void> openMusicPlayer(BuildContext context) {
@@ -39,6 +35,7 @@ class MusicPlayerScreen extends StatelessWidget {
     final song = music.current;
     final cs = Theme.of(context).colorScheme;
     final t = AppLocalizations.of(context)!;
+    final s = MusicStrings.of(context);
 
     // أُفرغت القائمة (إيقاف التشغيل): نغلق الشاشة.
     if (song == null) {
@@ -49,8 +46,21 @@ class MusicPlayerScreen extends StatelessWidget {
     }
 
     final size = MediaQuery.of(context).size;
-    final artSize = math.min(math.min(size.width * 0.7, size.height * 0.34), 300.0);
+    final artSize =
+        math.min(math.min(size.width * 0.72, size.height * 0.34), 320.0);
     final isFav = music.isFavorite(song.path);
+
+    // السطر الثاني: الفنان · الألبوم، وإلا اسم المجلد.
+    final subtitle = [song.artist, song.album]
+        .where((e) => e.isNotEmpty)
+        .join(' · ');
+    final subLine = subtitle.isNotEmpty ? subtitle : song.folder;
+
+    final sleepLabel = music.sleepEndOfSong
+        ? s.sleepEndOfSong
+        : (music.sleepRemaining != null
+            ? '${(music.sleepRemaining!.inSeconds / 60).ceil()} ${t.minutesUnit}'
+            : t.sleepTimerTitle);
 
     return Scaffold(
       backgroundColor: cs.surface,
@@ -82,9 +92,13 @@ class MusicPlayerScreen extends StatelessWidget {
                     onSelected: (v) async {
                       if (v == 'stop') {
                         await music.stopAll();
+                      } else if (v == 'playlist') {
+                        await showAddToPlaylistSheet(context, [song.path]);
                       }
                     },
                     itemBuilder: (_) => [
+                      PopupMenuItem(
+                          value: 'playlist', child: Text(s.addToPlaylist)),
                       PopupMenuItem(value: 'stop', child: Text(t.stopMusicAction)),
                     ],
                   ),
@@ -92,18 +106,18 @@ class MusicPlayerScreen extends StatelessWidget {
               ),
               const SizedBox(height: 18),
               // الغلاف (شكله يتحول عند التشغيل/الإيقاف)
-              AnimatedContainer(
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(
+                    end: music.isPlaying ? artSize * 0.3 : artSize * 0.2),
                 duration: const Duration(milliseconds: 320),
                 curve: Curves.easeOutCubic,
-                width: artSize,
-                height: artSize,
-                decoration: BoxDecoration(
-                  color: cs.primaryContainer,
-                  borderRadius: BorderRadius.circular(
-                      music.isPlaying ? artSize * 0.3 : artSize * 0.2),
+                builder: (_, radius, __) => SongArt(
+                  song: song,
+                  size: artSize,
+                  radius: radius,
+                  bg: cs.primaryContainer,
+                  fg: cs.onPrimaryContainer,
                 ),
-                child: Icon(Symbols.music_note_rounded,
-                    size: artSize * 0.42, color: cs.onPrimaryContainer),
               ),
               const SizedBox(height: 24),
               // العنوان والمفضلة
@@ -123,10 +137,10 @@ class MusicPlayerScreen extends StatelessWidget {
                               fontWeight: FontWeight.w500,
                               height: 1.2),
                         ),
-                        if (song.folder.isNotEmpty)
+                        if (subLine.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
-                            child: Text(song.folder,
+                            child: Text(subLine,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -213,29 +227,42 @@ class MusicPlayerScreen extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: () => _showQueue(context),
-                      icon: const Icon(Symbols.queue_music_rounded),
-                      label: Text(t.queueTitle),
-                      style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(46),
-                          shape: const StadiumBorder()),
+                    child: _PillButton(
+                      icon: Symbols.queue_music_rounded,
+                      label: t.queueTitle,
+                      onTap: () => _showQueue(context),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: () => _showSleepTimer(context),
-                      icon: Icon(music.hasSleepTimer
-                          ? Symbols.bedtime_rounded
-                          : Symbols.bedtime_rounded,
-                          fill: music.hasSleepTimer ? 1 : 0),
-                      label: Text(music.hasSleepTimer
-                          ? '${(music.sleepRemaining!.inSeconds / 60).ceil()} ${t.minutesUnit}'
-                          : t.sleepTimerTitle),
-                      style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(46),
-                          shape: const StadiumBorder()),
+                    child: _PillButton(
+                      icon: Symbols.bedtime_rounded,
+                      label: sleepLabel,
+                      filledIcon: music.hasSleepTimer,
+                      onTap: () => _showSleepTimer(context),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              // الكلمات + الصوت والسرعة
+              Row(
+                children: [
+                  Expanded(
+                    child: _PillButton(
+                      icon: Symbols.lyrics_rounded,
+                      label: s.lyrics,
+                      onTap: () => showMusicLyricsSheet(context),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PillButton(
+                      icon: Symbols.graphic_eq_rounded,
+                      label: s.soundSettings,
+                      filledIcon:
+                          music.eqPreset != 'off' || (music.speed - 1).abs() > 0.01,
+                      onTap: () => showMusicEqSheet(context),
                     ),
                   ),
                 ],
@@ -261,6 +288,33 @@ class MusicPlayerScreen extends StatelessWidget {
       context: context,
       showDragHandle: true,
       builder: (_) => const _SleepSheet(),
+    );
+  }
+}
+
+/// زر كبسولة موحّد (أيقونة + نص مقصوص).
+class _PillButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool filledIcon;
+  const _PillButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.filledIcon = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.tonalIcon(
+      onPressed: onTap,
+      icon: Icon(icon, fill: filledIcon ? 1 : 0),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(46),
+        shape: const StadiumBorder(),
+      ),
     );
   }
 }
@@ -313,7 +367,9 @@ class _NowPlayingSeekState extends State<_NowPlayingSeek> {
         final total = music.duration.value;
         final pos = music.position.value;
         final progress = total.inMilliseconds > 0
-            ? (pos.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0).toDouble()
+            ? (pos.inMilliseconds / total.inMilliseconds)
+                .clamp(0.0, 1.0)
+                .toDouble()
             : 0.0;
         final shown = _dragValue ?? progress;
         final shownPos = _dragging
@@ -336,8 +392,8 @@ class _NowPlayingSeekState extends State<_NowPlayingSeek> {
               }),
               onSeekUpdate: (v) => setState(() => _dragValue = v),
               onSeekEnd: (v) async {
-                music.seek(Duration(
-                    milliseconds: (v * total.inMilliseconds).round()));
+                music.seek(
+                    Duration(milliseconds: (v * total.inMilliseconds).round()));
                 final tk = ++_token;
                 setState(() => _dragValue = v);
                 await Future.delayed(const Duration(milliseconds: 400));
@@ -354,13 +410,13 @@ class _NowPlayingSeekState extends State<_NowPlayingSeek> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(_fmt(shownPos),
+                  Text(fmtDuration(shownPos),
                       style: TextStyle(
                           color: _dragging ? cs.primary : cs.onSurfaceVariant,
                           fontSize: 12,
                           fontWeight:
                               _dragging ? FontWeight.w700 : FontWeight.w400)),
-                  Text(_fmt(total),
+                  Text(fmtDuration(total),
                       style:
                           TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
                 ],
@@ -373,6 +429,8 @@ class _NowPlayingSeekState extends State<_NowPlayingSeek> {
   }
 }
 
+// ═══════════════════════════ قائمة الانتظار (إعادة ترتيب بالسحب) ═══════════════════════════
+
 class _QueueSheet extends StatelessWidget {
   const _QueueSheet();
 
@@ -382,7 +440,13 @@ class _QueueSheet extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final t = AppLocalizations.of(context)!;
     final queue = music.queue;
-    final maxHeight = MediaQuery.of(context).size.height * 0.7;
+    final maxHeight = MediaQuery.of(context).size.height * 0.72;
+
+    // مفاتيح فريدة ومستقرة حتى مع تكرار نفس الأغنية في القائمة.
+    final seen = <String, int>{};
+    final keys = <String>[
+      for (final q in queue) '${q.path}#${seen.update(q.path, (v) => v + 1, ifAbsent: () => 1)}',
+    ];
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
@@ -391,50 +455,76 @@ class _QueueSheet extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(t.queueTitle,
-                  style: TextStyle(
-                      color: cs.onSurface,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600)),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(t.queueTitle,
+                      style: TextStyle(
+                          color: cs.onSurface,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600)),
+                ),
+                Text('${queue.length}',
+                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+              ],
             ),
           ),
           Flexible(
-            child: ListView.builder(
+            child: ReorderableListView.builder(
               shrinkWrap: true,
+              buildDefaultDragHandles: false,
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
               itemCount: queue.length,
+              onReorder: music.moveInQueue,
               itemBuilder: (_, i) {
                 final song = queue[i];
                 final current = i == music.currentIndex;
+                final sub = [
+                  if (song.artist.isNotEmpty) song.artist,
+                  fmtDuration(song.duration),
+                ].join(' · ');
                 return ListTile(
+                  key: ValueKey(keys[i]),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18)),
                   tileColor: current ? cs.primaryContainer : null,
-                  leading: CircleAvatar(
-                    backgroundColor:
-                        current ? cs.primary : cs.surfaceContainerHighest,
-                    child: Icon(
-                      current
-                          ? Symbols.equalizer_rounded
-                          : Symbols.music_note_rounded,
-                      size: 20,
-                      color: current ? cs.onPrimary : cs.onSurfaceVariant,
-                    ),
+                  contentPadding: const EdgeInsetsDirectional.only(
+                      start: 12, end: 4),
+                  leading: SongArt(
+                    song: song,
+                    size: 42,
+                    radius: 14,
+                    bg: current ? cs.primary : cs.surfaceContainerHighest,
+                    fg: current ? cs.onPrimary : cs.onSurfaceVariant,
+                    icon: current
+                        ? Symbols.equalizer_rounded
+                        : Symbols.music_note_rounded,
                   ),
                   title: Text(song.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          color: current ? cs.onPrimaryContainer : cs.onSurface)),
-                  subtitle: Text(_fmt(song.duration)),
-                  trailing: current
-                      ? null
-                      : IconButton(
+                          color:
+                              current ? cs.onPrimaryContainer : cs.onSurface)),
+                  subtitle: Text(sub),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!current)
+                        IconButton(
                           icon: const Icon(Symbols.close_rounded),
                           onPressed: () => music.removeFromQueue(i),
                         ),
+                      ReorderableDragStartListener(
+                        index: i,
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Icon(Symbols.drag_handle_rounded,
+                              color: cs.onSurfaceVariant),
+                        ),
+                      ),
+                    ],
+                  ),
                   onTap: () => music.jumpTo(i),
                 );
               },
@@ -446,6 +536,8 @@ class _QueueSheet extends StatelessWidget {
   }
 }
 
+// ═══════════════════════════ مؤقت النوم ═══════════════════════════
+
 class _SleepSheet extends StatelessWidget {
   const _SleepSheet();
 
@@ -454,43 +546,57 @@ class _SleepSheet extends StatelessWidget {
     final music = context.watch<MusicProvider>();
     final cs = Theme.of(context).colorScheme;
     final t = AppLocalizations.of(context)!;
+    final s = MusicStrings.of(context);
     const options = [15, 30, 45, 60, 90];
 
     return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(t.sleepTimerTitle,
-                  style: TextStyle(
-                      color: cs.onSurface,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600)),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(t.sleepTimerTitle,
+                    style: TextStyle(
+                        color: cs.onSurface,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600)),
+              ),
             ),
-          ),
-          if (music.hasSleepTimer)
+            if (music.hasSleepTimer)
+              ListTile(
+                leading: const Icon(Symbols.timer_off_rounded),
+                title: Text(t.sleepTimerOff),
+                onTap: () {
+                  music.setSleepTimer(null);
+                  Navigator.pop(context);
+                },
+              ),
             ListTile(
-              leading: const Icon(Symbols.timer_off_rounded),
-              title: Text(t.sleepTimerOff),
+              leading: const Icon(Symbols.music_note_rounded),
+              title: Text(s.sleepEndOfSong),
+              trailing: music.sleepEndOfSong
+                  ? Icon(Symbols.check_rounded, color: cs.primary)
+                  : null,
               onTap: () {
-                music.setSleepTimer(null);
+                music.setSleepEndOfSong();
                 Navigator.pop(context);
               },
             ),
-          for (final m in options)
-            ListTile(
-              leading: const Icon(Symbols.bedtime_rounded),
-              title: Text('$m ${t.minutesUnit}'),
-              onTap: () {
-                music.setSleepTimer(Duration(minutes: m));
-                Navigator.pop(context);
-              },
-            ),
-          const SizedBox(height: 8),
-        ],
+            for (final m in options)
+              ListTile(
+                leading: const Icon(Symbols.bedtime_rounded),
+                title: Text('$m ${t.minutesUnit}'),
+                onTap: () {
+                  music.setSleepTimer(Duration(minutes: m));
+                  Navigator.pop(context);
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
   }

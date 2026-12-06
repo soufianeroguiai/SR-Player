@@ -19,6 +19,9 @@ dependencies:
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
 
+  # 🎧 إدارة تركيز الصوت (مكالمات، فصل السماعة، تطبيقات أخرى)
+  audio_session: ^0.2.4
+
   # 📁 File & Media
   file_picker: ^13.4.1
   photo_manager: ^3.12.0

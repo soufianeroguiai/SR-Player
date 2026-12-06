@@ -88,7 +88,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       case 1:
         return (bg: cs.tertiaryContainer, fg: cs.onTertiaryContainer);
       case 2:
-        return (bg: const Color(0xFF324F34), fg: const Color(0xFFCEEBCB));
+        return (
+          bg: Color.alphaBlend(
+              cs.primary.withValues(alpha: 0.22), cs.surfaceContainerHighest),
+          fg: cs.primary
+        );
       default:
         return (bg: cs.secondaryContainer, fg: cs.onSecondaryContainer);
     }
@@ -179,34 +183,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _quickTile(ColorScheme cs, IconData icon, String label, bool on,
       VoidCallback onTap) {
     return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-          height: 88,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: on ? cs.primary : cs.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(on ? 28 : 18),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Icon(icon,
-                  size: 22, color: on ? cs.onPrimary : cs.onSurfaceVariant),
-              Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: on ? cs.onPrimary : cs.onSurfaceVariant,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(on ? 30 : 20)),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutBack,
+            height: 96,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: on ? cs.primary : cs.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(on ? 30 : 20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Icon(icon,
+                    size: 24,
+                    fill: on ? 1 : 0,
+                    color: on ? cs.onPrimary : cs.onSurfaceVariant),
+                Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    color: on ? cs.onPrimary : cs.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -220,52 +232,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final last = i == count - 1;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return Padding(
-      padding: EdgeInsets.only(bottom: last ? 0 : 2),
+      padding: EdgeInsets.only(bottom: last ? 0 : 3),
       child: Material(
         color: cs.surfaceContainerHigh,
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(first ? 24 : 6),
-          bottom: Radius.circular(last ? 24 : 6),
+          top: Radius.circular(first ? 28 : 8),
+          bottom: Radius.circular(last ? 28 : 8),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 60),
+            constraints: const BoxConstraints(minHeight: 68),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 46,
+                    height: 46,
                     decoration: BoxDecoration(
                       color: colors.bg,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(17),
                     ),
                     child: Icon(iconOverride ?? _groupIcons[i],
-                        size: 21, color: colors.fg),
+                        size: 23, color: colors.fg),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 color: cs.onSurface,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500)),
-                        if (subtitle != null && subtitle.isNotEmpty)
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w600)),
+                        if (subtitle != null && subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 2),
                           Text(subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  color: cs.onSurfaceVariant, fontSize: 11.5)),
+                                  color: cs.onSurfaceVariant, fontSize: 12.5)),
+                        ],
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Icon(
                     rtl
                         ? Symbols.chevron_left_rounded
@@ -385,11 +402,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _groupRow(cs, g, _groupIcons.length, _groupTitle(g, t),
               _groupSubtitle(g, s, t), () => setState(() => _group = g)),
         const SizedBox(height: 24),
-        Center(
-          child: TextButton.icon(
-            onPressed: () => _confirmReset(context, s),
-            icon: Icon(Symbols.restart_alt_rounded, color: cs.error),
-            label: Text(t.resetAllButton, style: TextStyle(color: cs.error)),
+        FilledButton.tonalIcon(
+          onPressed: () => _confirmReset(context, s),
+          icon: const Icon(Symbols.restart_alt_rounded),
+          label: Text(t.resetAllButton),
+          style: FilledButton.styleFrom(
+            backgroundColor: cs.errorContainer,
+            foregroundColor: cs.onErrorContainer,
+            minimumSize: const Size.fromHeight(54),
+            shape: const StadiumBorder(),
+            textStyle:
+                const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
           ),
         ),
         const SizedBox(height: 32),
@@ -538,10 +561,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // الثيم يُطبَّق فوق كل شيء (بما فيه النوافذ السفلية والحوارات التي تُفتح
+    // من هذه الصفحة) لتوحيد الأشكال والخطوط والمسافات.
+    return Theme(
+      data: _expressiveTheme(Theme.of(context)),
+      child: Builder(builder: _buildScaffold),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     final s = context.watch<SettingsProvider>();
     final cs = Theme.of(context).colorScheme;
     final t = AppLocalizations.of(context)!;
     final inGroup = _group >= 0;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
 
     void back() {
       if (inGroup) {
@@ -553,6 +586,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Navigator.pop(context);
       }
     }
+
+    final groupColors = _groupColors(cs, inGroup ? _group : 0);
+    final headerSubtitle = inGroup ? _groupSubtitle(_group, s, t) : null;
 
     return PopScope(
       canPop: !inGroup,
@@ -566,22 +602,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
                 child: Row(
                   children: [
                     _roundBtn(cs, Symbols.arrow_back_rounded, back),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        inGroup ? _groupTitle(_group, t) : t.settingsTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: cs.onSurface,
-                          fontSize: 30,
-                          fontWeight: FontWeight.w500,
-                          height: 1.1,
+                    const SizedBox(width: 14),
+                    if (inGroup) ...[
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: groupColors.bg,
+                          borderRadius: BorderRadius.circular(18),
                         ),
+                        child: Icon(_groupIcons[_group],
+                            size: 26, color: groupColors.fg),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            inGroup ? _groupTitle(_group, t) : t.settingsTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: cs.onSurface,
+                              fontSize: inGroup ? 24 : 32,
+                              fontWeight: FontWeight.w600,
+                              height: 1.15,
+                            ),
+                          ),
+                          if (headerSubtitle != null &&
+                              headerSubtitle.isNotEmpty)
+                            Text(
+                              headerSubtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: cs.onSurfaceVariant, fontSize: 13),
+                            ),
+                        ],
                       ),
                     ),
                   ],
@@ -589,14 +653,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               Expanded(
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 260),
+                  duration: const Duration(milliseconds: 280),
                   switchInCurve: Curves.easeOutCubic,
                   switchOutCurve: Curves.easeIn,
                   transitionBuilder: (child, anim) => FadeTransition(
                     opacity: anim,
                     child: SlideTransition(
                       position: Tween<Offset>(
-                              begin: const Offset(0.05, 0), end: Offset.zero)
+                              begin: Offset(rtl ? -0.05 : 0.05, 0),
+                              end: Offset.zero)
                           .animate(anim),
                       child: child,
                     ),
@@ -605,7 +670,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     key: ValueKey(_group),
                     child: inGroup
                         ? ListView(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
                             children: _groupChildren(_group, context, s, cs, t),
                           )
                         : _buildMainPage(context, s, cs, t),
@@ -2364,43 +2429,139 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ]);
   }
 
-  Widget _sectionFoldHeader(BuildContext context, String title, IconData icon,
-      bool isOpen, VoidCallback onTap) {
-    final cs = Theme.of(context).colorScheme;
-    return ListTile(
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: isOpen ? cs.primaryContainer : cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(14),
+  /// ثيم موحّد لصفحة الإعدادات (Material 3 Expressive): مفاتيح بأيقونة،
+  /// عناصر قوائم بنفس الأبعاد، نوافذ سفلية وحوارات بزوايا 28.
+  ThemeData _expressiveTheme(ThemeData base) {
+    final cs = base.colorScheme;
+    return base.copyWith(
+      switchTheme: SwitchThemeData(
+        thumbIcon: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? const Icon(Icons.check_rounded)
+              : null,
         ),
-        child: Icon(icon,
-            color: isOpen ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-            size: 22),
       ),
-      title: Text(title),
-      trailing: Icon(
-        isOpen ? Symbols.expand_less_rounded : Symbols.expand_more_rounded,
-        color: cs.onSurfaceVariant,
+      listTileTheme: ListTileThemeData(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        minVerticalPadding: 10,
+        horizontalTitleGap: 16,
+        iconColor: cs.onSurfaceVariant,
+        titleTextStyle: TextStyle(
+            color: cs.onSurface, fontSize: 15, fontWeight: FontWeight.w500),
+        subtitleTextStyle:
+            TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5, height: 1.3),
       ),
-      onTap: onTap,
+      dividerTheme: DividerThemeData(
+        color: cs.outlineVariant.withValues(alpha: 0.35),
+        space: 1,
+        thickness: 1,
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        showDragHandle: true,
+        backgroundColor: cs.surfaceContainerLow,
+        dragHandleColor: cs.onSurfaceVariant.withValues(alpha: 0.4),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: cs.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      ),
     );
   }
 
+  /// أيقونة العنصر: مربع دائري ناعم، ويتحوّل لدائرة وبلون المجموعة عند التفعيل.
+  Widget _leading(BuildContext ctx, IconData icon, {bool active = false}) {
+    final cs = Theme.of(ctx).colorScheme;
+    final c = _groupColors(cs, _group < 0 ? 0 : _group);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutBack,
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: active ? c.bg : cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(active ? 20 : 14),
+      ),
+      child: Icon(icon,
+          size: 21, color: active ? c.fg : cs.onSurfaceVariant),
+    );
+  }
+
+  /// رأس قسم قابل للطي: أيقونة بلون المجموعة + عنوان + سهم يدور.
+  Widget _sectionFoldHeader(BuildContext context, String title, IconData icon,
+      bool isOpen, VoidCallback onTap) {
+    final cs = Theme.of(context).colorScheme;
+    final c = _groupColors(cs, _group < 0 ? 0 : _group);
+    // الخلفية خارج InkWell حتى يظهر تأثير اللمس فوقها.
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 240),
+      color: isOpen ? c.bg.withValues(alpha: 0.38) : Colors.transparent,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  _leading(context, icon, active: true),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        color: cs.onSurface,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: isOpen ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    child: Icon(Symbols.expand_more_rounded,
+                        color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// بطاقة قسم:
+  /// • إن احتوت على قسم قابل للطي (AnimatedSize) تُرسم كبطاقة واحدة متصلة.
+  /// • وإلا تُرسم كقائمة عناصر متصلة (زوايا خارجية كبيرة وداخلية صغيرة).
   Widget _card(BuildContext context, List<Widget> children) {
     final cs = Theme.of(context).colorScheme;
     final items = children.where((w) => w is! Divider).toList();
+
+    if (items.any((w) => w is AnimatedSize)) {
+      return Material(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(28),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: items),
+      );
+    }
+
     return Column(
       children: [
         for (var i = 0; i < items.length; i++)
           Padding(
-            padding: EdgeInsets.only(bottom: i == items.length - 1 ? 0 : 2),
+            padding: EdgeInsets.only(bottom: i == items.length - 1 ? 0 : 3),
             child: Material(
               color: cs.surfaceContainerHigh,
               borderRadius: BorderRadius.vertical(
-                top: Radius.circular(i == 0 ? 24 : 6),
-                bottom: Radius.circular(i == items.length - 1 ? 24 : 6),
+                top: Radius.circular(i == 0 ? 28 : 8),
+                bottom: Radius.circular(i == items.length - 1 ? 28 : 8),
               ),
               clipBehavior: Clip.antiAlias,
               child: items[i],
@@ -2410,21 +2571,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _divider() => const Divider(height: 1, indent: 56);
+  // الفاصل يبدأ بعد الأيقونة (16 + 40 + 16).
+  Widget _divider() => const Divider(height: 1, indent: 72, endIndent: 16);
 
   Widget _switchTile(BuildContext ctx, IconData icon, String title,
       String subtitle, bool value, ValueChanged<bool> onChanged) {
-    final cs = Theme.of(ctx).colorScheme;
     return ListTile(
-      leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-              color: value ? cs.primaryContainer : cs.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(14)),
-          child: Icon(icon,
-              color: value ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-              size: 22)),
+      leading: _leading(ctx, icon, active: value),
       title: Text(title),
       subtitle: subtitle.isNotEmpty ? Text(subtitle) : null,
       trailing: Switch(value: value, onChanged: onChanged),
@@ -2432,42 +2585,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// عنصر اختيار: العنوان يمين/يسار، والقيمة الحالية في كبسولة، ثم سهم.
   Widget _choiceTile(BuildContext ctx, IconData icon, String title,
       String subtitle, VoidCallback onTap) {
     final cs = Theme.of(ctx).colorScheme;
     return ListTile(
-      leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(14)),
-          child: Icon(icon, color: cs.onSurfaceVariant, size: 22)),
+      leading: _leading(ctx, icon),
       title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: Icon(
-          Directionality.of(ctx) == TextDirection.rtl
-              ? Symbols.chevron_left_rounded
-              : Symbols.chevron_right_rounded,
-          color: cs.onSurfaceVariant,
-          size: 22),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (subtitle.isNotEmpty)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 130),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(
+                  color: cs.secondaryContainer.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: cs.onSecondaryContainer,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(width: 4),
+          Icon(
+              Directionality.of(ctx) == TextDirection.rtl
+                  ? Symbols.chevron_left_rounded
+                  : Symbols.chevron_right_rounded,
+              color: cs.onSurfaceVariant,
+              size: 22),
+        ],
+      ),
       onTap: onTap,
     );
   }
 
   Widget _colorRow(BuildContext ctx, String label, Color color,
       ValueChanged<Color> onChanged) {
+    Future<void> pick() async {
+      final picked = await showColorPickerDialog(ctx, color);
+      onChanged(picked);
+    }
+
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      leading: _leading(ctx, Symbols.palette_rounded),
       title: Text(label),
       trailing: GestureDetector(
-        onTap: () async {
-          final picked = await showColorPickerDialog(ctx, color);
-          onChanged(picked);
-        },
+        onTap: pick,
         child: ColorIndicator(
-            color: color, width: 30, height: 30, borderRadius: 8),
+            color: color, width: 32, height: 32, borderRadius: 12),
       ),
+      onTap: pick,
     );
   }
 
@@ -2475,32 +2653,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
       double max, String display, ValueChanged<double> onChanged) {
     final cs = Theme.of(ctx).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(label,
-              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+          Expanded(
+            child: Text(label,
+                style: TextStyle(
+                    color: cs.onSurface,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500)),
+          ),
+          const SizedBox(width: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
             decoration: BoxDecoration(
-              color: cs.primaryContainer.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(9),
+              color: cs.secondaryContainer.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Text(display,
                 style: TextStyle(
-                    color: cs.primary,
+                    color: cs.onSecondaryContainer,
                     fontWeight: FontWeight.w600,
                     fontSize: 12.5)),
           ),
         ]),
         SliderTheme(
           data: SliderTheme.of(ctx).copyWith(
-            trackHeight: 6,
+            trackHeight: 8,
             thumbShape: const RoundSliderThumbShape(
-                enabledThumbRadius: 9, elevation: 0, pressedElevation: 0),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
+                enabledThumbRadius: 10, elevation: 0, pressedElevation: 0),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 22),
             activeTrackColor: cs.primary,
-            inactiveTrackColor: cs.onSurface.withValues(alpha: 0.14),
+            inactiveTrackColor: cs.onSurface.withValues(alpha: 0.12),
             thumbColor: cs.primary,
           ),
           child: Slider(

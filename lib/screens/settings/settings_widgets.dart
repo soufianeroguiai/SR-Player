@@ -112,23 +112,53 @@ void showBottomPicker<T>(
   final cs = Theme.of(ctx).colorScheme;
   showModalBottomSheet(
     context: ctx,
+    isScrollControlled: true,
     builder: (_) => SafeArea(
       child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(
-              padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
-              child: Text(title, style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.w700, fontSize: 16))),
-          const Divider(height: 1),
-          ...items.map((item) => ListTile(
-                leading: Icon(item.$3),
-                title: Text(item.$2),
-                trailing: currentValue == item.$1 ? Icon(Symbols.check_rounded, color: cs.primary) : null,
-                onTap: () {
-                  onSelected(item.$1);
-                  Navigator.pop(ctx);
-                },
-              )),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 10),
+              child: Text(title,
+                  style: TextStyle(
+                      color: cs.onSurface,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 19)),
+            ),
+            ...items.map((item) {
+              final selected = currentValue == item.$1;
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(selected ? 28 : 18)),
+                  tileColor: selected ? cs.primaryContainer : null,
+                  leading: Icon(item.$3,
+                      color: selected
+                          ? cs.onPrimaryContainer
+                          : cs.onSurfaceVariant),
+                  title: Text(
+                    item.$2,
+                    style: TextStyle(
+                      color: selected ? cs.onPrimaryContainer : cs.onSurface,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                  trailing: selected
+                      ? Icon(Symbols.check_rounded, color: cs.onPrimaryContainer)
+                      : null,
+                  onTap: () {
+                    onSelected(item.$1);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              );
+            }),
+            const SizedBox(height: 12),
+          ],
+        ),
       ),
     ),
   );
