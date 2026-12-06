@@ -70,10 +70,25 @@ class MainActivity : FlutterActivity() {
                     stopPlaybackService()
                     result.success(null)
                 }
+                "updateMediaSession" -> {
+                    val m = call.arguments as? Map<*, *>
+                    if (m != null) updateMediaSession(m)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
         pipChannel = channel
+
+        // أوامر الإشعار وشاشة القفل وسماعات البلوتوث → Dart (MusicProvider).
+        PlaybackService.actionListener = { action, position ->
+            runOnUiThread {
+                pipChannel?.invokeMethod(
+                    "onMediaAction",
+                    mapOf("action" to action, "position" to position)
+                )
+            }
+        }
     }
 
     // singleTop: فتح فيديو جديد والتطبيق مفتوح يصل هنا بدل إنشاء نشاط جديد.
@@ -173,10 +188,30 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun stopPlaybackService() {
+        stopService(Intent(this, PlaybackService::class.java))
+    }
+
+    // تحديث MediaSession/الإشعار للموسيقى. إن كانت الخدمة تعمل نحدّثها
+    // مباشرة (startForegroundService من الخلفية ممنوع على أندرويد 12+).
+    private fun updateMediaSession(m: Map<*, *>) {
         val intent = Intent(this, PlaybackService::class.java).apply {
-            action = PlaybackService.ACTION_STOP
+            action = PlaybackService.ACTION_UPDATE_MEDIA
+            putExtra(PlaybackService.EXTRA_TITLE, m["title"] as? String ?: "SR Player")
+            putExtra(PlaybackService.EXTRA_ARTIST, m["artist"] as? String ?: "")
+            putExtra(PlaybackService.EXTRA_ALBUM, m["album"] as? String ?: "")
+            putExtra(PlaybackService.EXTRA_PLAYING, m["playing"] as? Boolean ?: false)
+            putExtra(PlaybackService.EXTRA_POSITION, (m["position"] as? Number)?.toLong() ?: 0L)
+            putExtra(PlaybackService.EXTRA_DURATION, (m["duration"] as? Number)?.toLong() ?: 0L)
+            putExtra(PlaybackService.EXTRA_SPEED, (m["speed"] as? Number)?.toFloat() ?: 1f)
+            putExtra(PlaybackService.EXTRA_ART, m["art"] as? String)
+            putExtra(PlaybackService.EXTRA_HAS_NEXT, m["hasNext"] as? Boolean ?: true)
         }
-        ContextCompat.startForegroundService(this, intent)
+        val running = PlaybackService.instance
+        if (running != null) {
+            running.handleMedia(intent)
+        } else {
+            ContextCompat.startForegroundService(this, intent)
+        }
     }
 
     private fun enterPipMode(): Boolean {
@@ -209,6 +244,10 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         try { openPfd?.close() } catch (e: Exception) {}
+        PlaybackService.actionListener = null
+        // الصوت يعيش داخل Flutter: عند إغلاق التطبيق فعلياً لا معنى لإبقاء
+        // الإشعار والخدمة (كانا يبقيان معلّقين بلا مشغّل).
+        if (isFinishing) stopPlaybackService()
         super.onDestroy()
     }
 }

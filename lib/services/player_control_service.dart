@@ -171,7 +171,7 @@ class PlayerControlService {
     await native.setProperty('replaygain', s.replayGain ? 'track' : 'no');
 
     // كل المرشحات تُبنى بصياغة libavfilter الأصلية وتُمرَّر لـ mpv داخل
-    // مرشح واحد `lavfi=[...]`. كانت الصياغة السابقة تمرّر وسائط مبهمة لـ mpv
+    // مرشح واحد `lavfi=[...]` . كانت الصياغة السابقة تمرّر وسائط مبهمة لـ mpv
     // (firequalizer=gain=5:4:..، superequalizer=1.2:1.1.. ، stereotools=mode=mono)
     // فيفشل المرشح فتفشل السلسلة كلها بصمت: لا معادل ولا تعزيز ولا موازنة.
     final List<String> filters = [];
@@ -473,8 +473,7 @@ class PlayerControlService {
               state.position.inSeconds > 5 &&
               (state.duration.inSeconds - state.position.inSeconds) > 5) {
             _lastPositionSave = now;
-            libraryProvider.savePosition(video.path, state.position,
-                notify: false);
+            libraryProvider.savePosition(video.path, state.position);
           }
         }
       }));

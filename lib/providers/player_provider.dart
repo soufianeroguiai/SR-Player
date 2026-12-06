@@ -17,6 +17,8 @@ class PlayerProvider extends ChangeNotifier {
   _AppLifecycleListener? _lifecycleListener;
   StreamSubscription<bool>? _playingSubscription;
   StreamSubscription<List<String>>? _subtitleSubscription;
+  VoidCallback? _onSkipNext;
+  VoidCallback? _onSkipPrevious;
 
   /// نص الترجمة الخام (غير منظَّف) القادم مباشرة من mpv. هذا هو **المصدر
   /// المشترك الوحيد** للترجمة بين الشاشة الكاملة والشاشة المصغّرة، لأنه
@@ -70,6 +72,22 @@ class PlayerProvider extends ChangeNotifier {
   bool get isHidden => _isHidden;
   VideoItem? get currentVideo => _currentVideo;
   bool get isPlaying => _isPlaying;
+
+  void setSkipHandlers({
+    VoidCallback? onNext,
+    VoidCallback? onPrevious,
+  }) {
+    _onSkipNext = onNext;
+    _onSkipPrevious = onPrevious;
+  }
+
+  void skipNext() {
+    _onSkipNext?.call();
+  }
+
+  void skipPrevious() {
+    _onSkipPrevious?.call();
+  }
 
   // يُحدَّد من إعداد autoPipOnBackground (تضبطه PlayerScreen). بدونه كان
   // Kotlin يدخل PiP تلقائياً كلما كان الفيديو يعمل، حتى لو أوقف المستخدم
