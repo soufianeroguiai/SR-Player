@@ -55,6 +55,7 @@ class SubtitleSettings {
   final bool fullUnicodeRtlSupport;
   final bool improveAntiAliasing;
   final bool hdrSupport;
+  final bool italic;
 
   SubtitleSettings({
     this.fontSize = 30.0,
@@ -106,6 +107,7 @@ class SubtitleSettings {
     this.fullUnicodeRtlSupport = true,
     this.improveAntiAliasing = true,
     this.hdrSupport = false,
+    this.italic = false,
   });
 
   SubtitleSettings copyWith({
@@ -158,6 +160,7 @@ class SubtitleSettings {
     bool? fullUnicodeRtlSupport,
     bool? improveAntiAliasing,
     bool? hdrSupport,
+    bool? italic,
   }) {
     return SubtitleSettings(
       fontSize: fontSize ?? this.fontSize,
@@ -210,6 +213,7 @@ class SubtitleSettings {
           fullUnicodeRtlSupport ?? this.fullUnicodeRtlSupport,
       improveAntiAliasing: improveAntiAliasing ?? this.improveAntiAliasing,
       hdrSupport: hdrSupport ?? this.hdrSupport,
+      italic: italic ?? this.italic,
     );
   }
 
@@ -264,6 +268,7 @@ class SubtitleSettings {
       'fullUnicodeRtlSupport': fullUnicodeRtlSupport,
       'improveAntiAliasing': improveAntiAliasing,
       'hdrSupport': hdrSupport,
+      'italic': italic,
     };
   }
 
@@ -329,6 +334,7 @@ class SubtitleSettings {
       fullUnicodeRtlSupport: map['fullUnicodeRtlSupport'] ?? true,
       improveAntiAliasing: map['improveAntiAliasing'] ?? true,
       hdrSupport: map['hdrSupport'] ?? false,
+      italic: map['italic'] ?? false,
     );
   }
 }

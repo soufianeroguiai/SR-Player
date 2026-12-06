@@ -37,6 +37,16 @@ TextStyle buildSubtitleTextStyle(SubtitleSettings s) {
     fontSize: effectiveFontSize,
     color: s.textColor.withValues(alpha: s.textOpacity),
     fontWeight: _fontWeight(s.fontWeightIndex),
+    fontStyle: s.italic ? FontStyle.italic : FontStyle.normal,
+    // "معالجة النصوص المعقدة" مفعّلة = كل ميزات الخط (الوصلات والبدائل
+    // السياقية)؛ معطّلة = رسم مبسّط بلا وصلات.
+    fontFeatures: s.complexTextRendering
+        ? null
+        : const [
+            FontFeature.disable('liga'),
+            FontFeature.disable('clig'),
+            FontFeature.disable('calt'),
+          ],
     letterSpacing: s.letterSpacing,
     wordSpacing: s.wordSpacing,
     height: effectiveHeight > 0 ? effectiveHeight : null,

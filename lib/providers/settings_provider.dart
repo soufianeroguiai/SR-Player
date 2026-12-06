@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,7 +43,12 @@ class SettingsProvider extends ChangeNotifier {
   void setSubtitleEncoding(String v) { _subtitleEncoding = v; notifyListeners(); _save(); }
   void setPreferredSubtitleLanguage(String v) { _preferredSubtitleLanguage = v; notifyListeners(); _save(); }
   void setDefaultSubtitleSync(double v) { _defaultSubtitleSync = v; notifyListeners(); _save(); }
-  void setSubtitleItalic(bool v) { _subtitleItalic = v; notifyListeners(); _save(); }
+  void setSubtitleItalic(bool v) {
+    _subtitleItalic = v;
+    _subtitleSettings = _subtitleSettings.copyWith(italic: v);
+    notifyListeners();
+    _save();
+  }
   void setSubtitleRTL(bool v) { _subtitleRTL = v; notifyListeners(); _save(); }
   void setOpenSubtitlesApiKey(String v) { _openSubtitlesApiKey = v.trim(); notifyListeners(); _save(); }
 
@@ -315,7 +321,7 @@ class SettingsProvider extends ChangeNotifier {
   double get defaultSubtitleSync => _defaultSubtitleSync;
 
   bool _subtitleItalic = false;
-  bool get subtitleItalic => _subtitleItalic;
+  bool get subtitleItalic => _subtitleSettings.italic;
 
   bool _subtitleRTL = false;
   bool get subtitleRTL => _subtitleRTL;
@@ -456,6 +462,10 @@ class SettingsProvider extends ChangeNotifier {
     _preferredSubtitleLanguage = p.getString('preferredSubtitleLanguage') ?? 'ara';
     _defaultSubtitleSync = p.getDouble('defaultSubtitleSync') ?? 0.0;
     _subtitleItalic = p.getBool('subtitleItalic') ?? false;
+    // ترحيل: القيمة القديمة كانت منفصلة عن إعدادات الترجمة ولا تُطبَّق.
+    if (_subtitleItalic && !_subtitleSettings.italic) {
+      _subtitleSettings = _subtitleSettings.copyWith(italic: true);
+    }
     _subtitleRTL = p.getBool('subtitleRTL') ?? false;
     _sortBy = p.getString('sortBy') ?? 'date';
     _sortDesc = p.getBool('sortDesc') ?? true;
@@ -476,7 +486,24 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _save() async {
+  Timer? _saveDebounce;
+
+  /// يؤجّل الكتابة 400ms ويدمج التغييرات المتتالية (مثل سحب slider) في كتابة واحدة.
+  void _save() {
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 400), _saveNow);
+  }
+
+  @override
+  void dispose() {
+    if (_saveDebounce?.isActive ?? false) {
+      _saveDebounce!.cancel();
+      _saveNow();
+    }
+    super.dispose();
+  }
+
+  Future<void> _saveNow() async {
     final p = await SharedPreferences.getInstance();
     await p.setString('subtitleSettingsData', json.encode(_subtitleSettings.toMap()));
     await p.setInt('themeMode', _themeMode.index);
@@ -855,6 +882,6 @@ class SettingsProvider extends ChangeNotifier {
     _colorFormat = read('colorFormat', _colorFormat);
 
     notifyListeners();
-    await _save();
+    await _saveNow();
   }
 }

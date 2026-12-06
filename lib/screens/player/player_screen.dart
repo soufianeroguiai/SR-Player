@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show File;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
@@ -121,6 +122,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       onVideoChanged: _onServiceVideoChanged,
     );
 
+    // أزرار التالي/السابق في إشعار الفيديو وشاشة القفل.
+    _playerProvider.setSkipHandlers(
+      next: _service.playNext,
+      previous: _service.playPrevious,
+      canSkip: () => _state.playlistVideos.length > 1,
+    );
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _setOrientations();
     });
@@ -141,6 +149,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         ? await VideoFitSettings.load()
         : _fitModeFromName(_settingsProvider.defaultVideoMode);
     _state.subtitleSync = _settingsProvider.defaultSubtitleSync;
+    // إعداد "إظهار معلومات الفيديو": فتح لوحة المعلومات عند بدء التشغيل.
+    _state.showStatsOverlay = _settingsProvider.showVideoInfo;
     _enableSmartRotation();
     await _service.initPlayer();
     _state.addListener(_onStateChanged);
@@ -483,6 +493,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           silent: true);
       _state.hasExternalSubtitle = true;
       _state.notifyListeners();
+      return;
+    }
+    // "تحميل آخر ترجمة مستخدمة": لا توجد ترجمة مجاورة، فنستعيد آخر ملف
+    // اختاره المستخدم لهذا الفيديو.
+    if (_settingsProvider.subtitleSettings.loadLastUsed) {
+      final prefs = await SharedPreferences.getInstance();
+      final last = prefs.getString('last_sub_${_currentVideo.path}');
+      if (last != null && File(last).existsSync()) {
+        await _loadSrtFile(last, _settingsProvider.subtitleEncoding,
+            silent: true);
+      }
     }
   }
 
@@ -501,6 +522,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _state.hasExternalSubtitle = true;
       _state.showSubtitles = true;
       _state.notifyListeners();
+      if (settings.loadLastUsed) {
+        SharedPreferences.getInstance().then(
+            (p) => p.setString('last_sub_${_currentVideo.path}', path));
+      }
       if (!silent) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(t.subtitleLoaded)));
@@ -528,6 +553,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final t = AppLocalizations.of(context)!;
     _state.hasExternalSubtitle = false;
     _state.lastSubtitleEntries = null;
+    SharedPreferences.getInstance()
+        .then((p) => p.remove('last_sub_${_currentVideo.path}'));
     _player.setSubtitleTrack(SubtitleTrack.no());
     if (_state.subtitleTracks.isNotEmpty) {
       _player.setSubtitleTrack(_state.subtitleTracks.first);
@@ -1929,6 +1956,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _saveTimer?.cancel();
     _fitOverlayTimer?.cancel();
     _sleepTimer?.cancel();
+    _playerProvider.setSkipHandlers();
     _service.dispose();
     WakelockPlus.disable();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);

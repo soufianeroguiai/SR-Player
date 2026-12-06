@@ -37,6 +37,7 @@ class PlayerControlService {
   final BuildContext context;
   SharedPreferences? _prefs;
   Timer? _saveTimer;
+  DateTime? _lastPositionSave;
   Timer? _hideTimer;
   double? _preLongPressSpeed;
   Timer? _sleepTimer;
@@ -169,6 +170,10 @@ class PlayerControlService {
     // من محاولة تصحيحها يدويًا بمرشح صوتي.
     await native.setProperty('replaygain', s.replayGain ? 'track' : 'no');
 
+    // كل المرشحات تُبنى بصياغة libavfilter الأصلية وتُمرَّر لـ mpv داخل
+    // مرشح واحد `lavfi=[...]`. كانت الصياغة السابقة تمرّر وسائط مبهمة لـ mpv
+    // (firequalizer=gain=5:4:..، superequalizer=1.2:1.1.. ، stereotools=mode=mono)
+    // فيفشل المرشح فتفشل السلسلة كلها بصمت: لا معادل ولا تعزيز ولا موازنة.
     final List<String> filters = [];
 
     // التعزيز (100%-300%) مستقل كليًا عن مستوى الصوت، مطبّق كمرشح صوتي حقيقي
@@ -180,12 +185,14 @@ class PlayerControlService {
     if (s.audioBalance.abs() > 0.01) {
       final left = (1.0 - s.audioBalance).clamp(0.0, 1.0);
       final right = (1.0 + s.audioBalance).clamp(0.0, 1.0);
-      filters.add('pan=stereo|c0=$left*c0|c1=$right*c1');
+      filters.add(
+          'pan=stereo|c0=${left.toStringAsFixed(3)}*c0|c1=${right.toStringAsFixed(3)}*c1');
     }
 
+    var surroundAdded = false;
     switch (s.audioOutputMode) {
       case 'mono':
-        filters.add('stereotools=mode=mono');
+        filters.add('pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1');
         break;
       case 'left':
         filters.add('pan=stereo|c0=c0|c1=c0');
@@ -194,33 +201,49 @@ class PlayerControlService {
         filters.add('pan=stereo|c0=c1|c1=c1');
         break;
       case 'downmix51':
-        filters.add('pan=stereo|c0=0.5*FL+0.5*FC+0.3*BL+0.3*LFE|c1=0.5*FR+0.5*FC+0.3*BR+0.3*LFE');
+      case 'stereo':
+        // تحويل أي تخطيط قنوات إلى ستيريو بمصفوفة الدمج الافتراضية (يعمل
+        // أيضًا مع ملفات الستيريو؛ pan بأسماء قنوات 5.1 كان يفشل معها).
+        filters.add('aformat=channel_layouts=stereo');
         break;
       case 'surround':
         filters.add('surround');
+        surroundAdded = true;
         break;
       case 'passthrough':
-      case 'stereo':
       default:
         break;
     }
 
     if (s.bassBoost) {
-      filters.add('superequalizer=1.2:1.1:1.05:1.0:1.0:1.0:1.0:1.0:1.0:1.0:1.0:1.0:1.0:1.0:1.0:1.0:1.0:1.0');
+      // رفع منخفضات ببساطة وبلا تأخير (superequalizer يضيف تأخيرًا ويحتاج
+      // 18 وسيطًا بأسماء).
+      filters.add('bass=g=6:f=100');
     }
 
-    if (s.surroundSound) {
+    if (s.surroundSound && !surroundAdded) {
       filters.add('surround');
     }
 
     // المعادل الرسومي: البريست المختار (غير "مخصص") كيغلب على النطاقات
     // اليدوية؛ "مخصص" كيستعمل القيم اللي ضبطها المستخدم يدويًا.
+    // سلسلة مرشحات equalizer (نطاق لكل تردد) مع خفض عام بمقدار أعلى تعزيز
+    // لتفادي التشويه.
     final eq = s.equalizerPreset == 'custom'
         ? s.equalizerBands
         : (equalizerPresets[s.equalizerPreset] ?? equalizerPresets['off']!);
-    if (eq.any((v) => v.abs() > 0.01)) {
-      final gains = eq.map((v) => v.toStringAsFixed(1)).join(':');
-      filters.add('firequalizer=gain=$gains');
+    const eqFreqs = [60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000];
+    var maxBoost = 0.0;
+    final eqParts = <String>[];
+    for (var i = 0; i < eq.length && i < eqFreqs.length; i++) {
+      if (eq[i].abs() < 0.05) continue;
+      if (eq[i] > maxBoost) maxBoost = eq[i];
+      eqParts.add(
+          'equalizer=f=${eqFreqs[i]}:t=o:w=1:g=${eq[i].toStringAsFixed(1)}');
+    }
+    if (eqParts.isNotEmpty) {
+      filters.addAll(eqParts);
+      if (maxBoost > 0) filters.add('volume=-${maxBoost.toStringAsFixed(1)}dB');
     }
 
     if (s.normalizeVolume) {
@@ -228,14 +251,15 @@ class PlayerControlService {
     }
 
     if (s.skipSilence) {
-      filters.add('silenceremove=start_periods=1:start_duration=0.3:start_threshold=-40dB:detection=peak');
+      filters.add(
+          'silenceremove=start_periods=1:start_duration=0.3:start_threshold=-40dB:detection=peak');
     }
 
-    if (filters.isNotEmpty) {
-      final filterString = filters.join(',');
-      await native.setProperty('af', filterString);
-    } else {
-      await native.setProperty('af', '');
+    try {
+      await native.setProperty(
+          'af', filters.isEmpty ? '' : 'lavfi=[${filters.join(',')}]');
+    } catch (e) {
+      debugPrint('فشل تطبيق مرشحات الصوت: $e');
     }
   }
 
@@ -439,14 +463,19 @@ class PlayerControlService {
 
         state.notifyListeners();
 
+        // حفظ دوري (throttle) كل 5 ثوانٍ أثناء التشغيل. المؤقّت السابق كان
+        // يُلغى مع كل تحديث للموضع فلا يُنفَّذ أبداً إلا عند التوقف.
         if (settingsProvider.rememberPosition && !state.showResumeDialog) {
-          _saveTimer?.cancel();
-          _saveTimer = Timer(const Duration(seconds: 3), () {
-            if (state.position.inSeconds > 5 &&
-                (state.duration.inSeconds - state.position.inSeconds) > 5) {
-              libraryProvider.savePosition(video.path, state.position);
-            }
-          });
+          final now = DateTime.now();
+          final last = _lastPositionSave;
+          if ((last == null ||
+                  now.difference(last) >= const Duration(seconds: 5)) &&
+              state.position.inSeconds > 5 &&
+              (state.duration.inSeconds - state.position.inSeconds) > 5) {
+            _lastPositionSave = now;
+            libraryProvider.savePosition(video.path, state.position,
+                notify: false);
+          }
         }
       }));
 
@@ -679,9 +708,11 @@ class PlayerControlService {
         await native.setProperty('hwdec', 'auto-safe');
     }
 
-    if (settingsProvider.fallbackToSoftware) {
-      await native.setProperty('hwdec', 'auto');
-    }
+    // العودة للفك البرمجي: كان هذا الخيار يستبدل hwdec بـ 'auto' فيلغي اختيار
+    // "برمجي فقط". الصحيح خاصية مستقلة: عدد الإطارات الفاشلة قبل العودة.
+    await native.setProperty(
+        'vd-lavc-software-fallback',
+        settingsProvider.fallbackToSoftware ? '3' : 'no');
 
     switch (settingsProvider.colorFormat) {
       case 'rgb_full':
@@ -699,6 +730,11 @@ class PlayerControlService {
         await native.setProperty('target-prim', 'auto');
         await native.setProperty('target-trc', 'auto');
     }
+
+    // دعم HDR: حساب ذروة السطوع وتحويل نغمي (tone mapping) بمعيار BT.2390.
+    final hdr = settingsProvider.subtitleSettings.hdrSupport;
+    await native.setProperty('hdr-compute-peak', hdr ? 'yes' : 'auto');
+    await native.setProperty('tone-mapping', hdr ? 'bt.2390' : 'auto');
   }
 
   void scheduleHide() {

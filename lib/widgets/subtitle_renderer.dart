@@ -157,7 +157,16 @@ class _SubtitleRendererState extends State<SubtitleRenderer> {
               // على النص — وليس حول الـ Positioned الكبير بحجم الفيديو كامل،
               // لتجنّب تخصيص طبقة تركيب بحجم الشاشة تظهر رمادية جزئيًا.
               child: RepaintBoundary(
-                child: textWidget,
+                // "تحسين حركة الخط": ظهور متدرّج عند تغيّر سطر الترجمة.
+                child: widget.settings.improveAnimation
+                    ? AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 160),
+                        child: KeyedSubtree(
+                          key: ValueKey(displayText),
+                          child: textWidget,
+                        ),
+                      )
+                    : textWidget,
               ),
             ),
           ),
