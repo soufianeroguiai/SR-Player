@@ -124,8 +124,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
     // أزرار التالي/السابق في إشعار الفيديو وشاشة القفل.
     _playerProvider.setSkipHandlers(
-      onNext: _service.playNext,
-      onPrevious: _service.playPrevious,
+      next: _service.playNext,
+      previous: _service.playPrevious,
       canSkip: () => _state.playlistVideos.length > 1,
     );
 

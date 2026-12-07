@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'background_playback_service.dart';
 
 /// يدير الدخول إلى وضع "صورة داخل صورة" (PiP) على أندرويد، ويعكس
 /// الحالة الحقيقية القادمة من النظام (وليس قيمة محلية مفترَضة).
@@ -31,6 +32,10 @@ class PipService {
   /// المعامل الثاني: موضع seek بالميلي ثانية (أو -1).
   static void Function(String action, int positionMs)? onMediaAction;
 
+  /// نفس الأوامر لكن لإشعار الفيديو (يملكها PlayerProvider). يُختار الوجهة
+  /// حسب صاحب الإشعار الحالي: الفيديو أو الموسيقى.
+  static void Function(String action, int positionMs)? onVideoMediaAction;
+
   static void _ensureListener() {
     if (_listenerAttached) return;
     _listenerAttached = true;
@@ -46,8 +51,13 @@ class PipService {
           final m = call.arguments;
           if (m is Map) {
             final pos = m['position'];
-            onMediaAction?.call(
-                m['action']?.toString() ?? '', pos is num ? pos.toInt() : -1);
+            final action = m['action']?.toString() ?? '';
+            final posMs = pos is num ? pos.toInt() : -1;
+            if (BackgroundPlaybackService.mode == 'video') {
+              onVideoMediaAction?.call(action, posMs);
+            } else {
+              onMediaAction?.call(action, posMs);
+            }
           }
           break;
         case 'onOpenVideo':

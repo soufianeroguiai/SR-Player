@@ -2,9 +2,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../models/video_item.dart';
 import '../services/thumbnail_service.dart';
-import '../l10n/app_localizations.dart';
 
-class VideoThumbnailLoader extends StatelessWidget {
+/// صورة مصغّرة لفيديو. تطلب الصورة عند الظهور وتُلغي الطلب إن خرجت من
+/// الشاشة قبل أن يبدأ (فلا يُهدر العمل على ما مرّ عنه المستخدم بالتمرير).
+/// عند الفشل لا تُعرض أي رسالة خطأ: أيقونة هادئة فقط، وتُعاد المحاولة تلقائياً
+/// عند ظهور الصورة من جديد (حتى 3 محاولات).
+class VideoThumbnailLoader extends StatefulWidget {
   final VideoItem video;
   final double width;
   final double height;
@@ -17,85 +20,78 @@ class VideoThumbnailLoader extends StatelessWidget {
   });
 
   @override
+  State<VideoThumbnailLoader> createState() => _VideoThumbnailLoaderState();
+}
+
+class _VideoThumbnailLoaderState extends State<VideoThumbnailLoader> {
+  late ValueNotifier<Uint8List?> _notifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _notifier = ThumbnailService().request(widget.video);
+  }
+
+  @override
+  void didUpdateWidget(covariant VideoThumbnailLoader old) {
+    super.didUpdateWidget(old);
+    if (old.video.path != widget.video.path) {
+      ThumbnailService().cancel(old.video);
+      _notifier = ThumbnailService().request(widget.video);
+    }
+  }
+
+  @override
+  void dispose() {
+    ThumbnailService().cancel(widget.video);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    final thumbnailService = ThumbnailService();
-    thumbnailService.prioritize(video);
-    final thumbnailNotifier = thumbnailService.getNotifier(video);
-    final errorNotifier = thumbnailService.getErrorNotifier(video);
+    final cs = Theme.of(context).colorScheme;
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    // فك الصورة بحجم العرض الفعلي فقط (أخف على الذاكرة والمعالج).
+    final cacheWidth = widget.width.isFinite && widget.width > 0
+        ? (widget.width * dpr).round()
+        : null;
+
+    final placeholder = Container(
+      color: cs.surfaceContainerHighest,
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.movie_outlined,
+        size: 30,
+        color: cs.onSurfaceVariant.withValues(alpha: 0.45),
+      ),
+    );
 
     return SizedBox(
-      width: width,
-      height: height,
+      width: widget.width,
+      height: widget.height,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: ValueListenableBuilder<Uint8List?>(
-          valueListenable: thumbnailNotifier,
-          builder: (context, bytes, child) {
-            if (bytes != null) {
-              return Image.memory(
-                bytes,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                errorBuilder: (_, __, ___) =>
-                    _buildPlaceholder(t.thumbnailError),
-              );
-            }
-            return ValueListenableBuilder<String?>(
-              valueListenable: errorNotifier,
-              builder: (context, errorCode, _) =>
-                  _buildPlaceholder(_localizedThumbnailError(t, errorCode)),
+          valueListenable: _notifier,
+          builder: (context, bytes, _) {
+            return AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              child: bytes == null
+                  ? SizedBox.expand(key: const ValueKey('ph'), child: placeholder)
+                  : Image.memory(
+                      bytes,
+                      key: const ValueKey('img'),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                      cacheWidth: cacheWidth,
+                      gaplessPlayback: true,
+                      filterQuality: FilterQuality.low,
+                      errorBuilder: (_, __, ___) => placeholder,
+                    ),
             );
           },
         ),
-      ),
-    );
-  }
-
-  // ThumbnailService كيخزّن كود خطأ ثابت (بلا لغة) بدل نص جاهز، حتى
-  // الواجهة هي اللي تقرر الترجمة المناسبة حسب لغة التطبيق الحالية.
-  String _localizedThumbnailError(AppLocalizations t, String? code) {
-    switch (code) {
-      case 'extract_failed':
-        return t.thumbnailExtractFailed;
-      case 'file_not_found':
-        return t.fileNotFoundMessage;
-      case 'empty_output':
-        return t.outputFileEmptyMessage;
-      case 'ffmpeg_failed':
-        return t.ffmpegFailedMessage;
-      case 'timeout':
-        return t.timeoutMessage;
-      case 'exception':
-      default:
-        return t.thumbnailError;
-    }
-  }
-
-  Widget _buildPlaceholder(String errorText) {
-    if (errorText.isNotEmpty) {
-      return Container(
-        color: const Color(0xFF1A1A1A),
-        padding: const EdgeInsets.all(4),
-        alignment: Alignment.center,
-        child: Text(
-          errorText,
-          style: const TextStyle(
-            color: Colors.redAccent,
-            fontSize: 8,
-            height: 1.2,
-          ),
-          textAlign: TextAlign.center,
-          maxLines: 4,
-          overflow: TextOverflow.ellipsis,
-        ),
-      );
-    }
-    return Container(
-      color: Colors.grey[900],
-      child: const Center(
-        child: Icon(Icons.video_file_rounded,
-            color: Colors.white30, size: 36),
       ),
     );
   }

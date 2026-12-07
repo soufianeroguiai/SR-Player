@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -17,9 +18,27 @@ class PlayerProvider extends ChangeNotifier {
   _AppLifecycleListener? _lifecycleListener;
   StreamSubscription<bool>? _playingSubscription;
   StreamSubscription<List<String>>? _subtitleSubscription;
-  VoidCallback? _onSkipNext;
-  VoidCallback? _onSkipPrevious;
+  StreamSubscription<Duration>? _positionSubscription;
+  StreamSubscription<Duration>? _durationSubscription;
+
+  // ── إشعار الفيديو وشاشة القفل ──
+  // أزرار التالي/السابق تحتاج طابور الفيديوهات الذي تملكه PlayerScreen، لذا
+  // تسجّل الشاشة دوالها هنا وتُلغيها عند إغلاقها.
+  Future<void> Function()? _onSkipNext;
+  Future<void> Function()? _onSkipPrevious;
   bool Function()? _canSkip;
+  Timer? _videoSessionDebounce;
+  DateTime _syncAt = DateTime.now();
+  int _syncPosMs = 0;
+  bool _syncPlaying = false;
+  double _syncRate = 1.0;
+
+  // ── تركيز الصوت (مكالمات، فصل السماعة، تطبيقات أخرى) ──
+  AudioSession? _audioSession;
+  bool _audioSessionInit = false;
+  bool _resumeAfterInterruption = false;
+  double? _preDuckVolume;
+  final List<StreamSubscription> _audioSubs = [];
 
   /// نص الترجمة الخام (غير منظَّف) القادم مباشرة من mpv. هذا هو **المصدر
   /// المشترك الوحيد** للترجمة بين الشاشة الكاملة والشاشة المصغّرة، لأنه
@@ -46,6 +65,7 @@ class PlayerProvider extends ChangeNotifier {
     // القادمة من أندرويد ونُزامن isMini معها فوراً بمجرد دخول PiP فعلياً،
     // بغض النظر عن كيف تم تفعيله.
     PipService.isInPipMode.addListener(_onSystemPipModeChanged);
+    PipService.onVideoMediaAction = _onVideoMediaAction;
   }
 
   void _onSystemPipModeChanged() {
@@ -74,28 +94,6 @@ class PlayerProvider extends ChangeNotifier {
   VideoItem? get currentVideo => _currentVideo;
   bool get isPlaying => _isPlaying;
 
-  void setSkipHandlers({
-    VoidCallback? onNext,
-    VoidCallback? onPrevious,
-    bool Function()? canSkip,
-  }) {
-    _onSkipNext = onNext;
-    _onSkipPrevious = onPrevious;
-    _canSkip = canSkip;
-  }
-
-  void skipNext() {
-    _onSkipNext?.call();
-  }
-
-  void skipPrevious() {
-    _onSkipPrevious?.call();
-  }
-
-  /// هل يوجد أكثر من فيديو في قائمة التشغيل؟ تُستخدم من شاشة القفل
-  /// وأزرار الإشعارات لإظهار/إخفاء زر "التالي".
-  bool get canSkip => _canSkip?.call() ?? false;
-
   // يُحدَّد من إعداد autoPipOnBackground (تضبطه PlayerScreen). بدونه كان
   // Kotlin يدخل PiP تلقائياً كلما كان الفيديو يعمل، حتى لو أوقف المستخدم
   // الإعداد.
@@ -123,15 +121,16 @@ class PlayerProvider extends ChangeNotifier {
       _playingSubscription = _player!.stream.playing.listen((playing) {
         _isPlaying = playing;
         _syncPipEligibility();
-        // خدمة أمامية تُبقي الصوت شغّالاً بعد قفل الشاشة - نُشغّلها فقط
-        // أثناء التشغيل الفعلي (وليس طيلة مدة فتح المشغّل) لتفادي استهلاك
-        // بطارية غير ضروري وقت الإيقاف المؤقت.
-        if (playing) {
-          BackgroundPlaybackService.start(_currentVideo?.name ?? 'SR Player');
-        } else {
-          _stopServiceUnlessMusic();
-        }
+        // عند بدء التشغيل: نطلب تركيز الصوت، ونبدأ الخدمة الأمامية/الإشعار
+        // (تُبقي الصوت شغّالاً بعد قفل الشاشة وتعرض أزرار التحكم). عند
+        // الإيقاف المؤقت يبقى الإشعار (بزر تشغيل) حتى إغلاق المشغّل.
+        if (playing) _activateAudioFocus();
+        _pushVideoSession();
         notifyListeners();
+      });
+      _positionSubscription = _player!.stream.position.listen(_onPositionTick);
+      _durationSubscription = _player!.stream.duration.listen((d) {
+        if (d > Duration.zero) _pushVideoSession();
       });
       // مصدر الترجمة الوحيد المشترك بين الشاشة الكاملة والمصغّرة - يبقى
       // حياً طالما الفيديو مفتوح، بغض النظر عن حالة isMini.
@@ -148,6 +147,164 @@ class PlayerProvider extends ChangeNotifier {
     BackgroundPlaybackService.stop();
   }
 
+  // ───────────────────── إشعار الفيديو (MediaSession) ─────────────────────
+
+  /// تسجّلها PlayerScreen (التالي/السابق + هل يوجد أكثر من فيديو في الطابور).
+  void setSkipHandlers({
+    Future<void> Function()? next,
+    Future<void> Function()? previous,
+    bool Function()? canSkip,
+  }) {
+    _onSkipNext = next;
+    _onSkipPrevious = previous;
+    _canSkip = canSkip;
+    _pushVideoSession();
+  }
+
+  void _pushVideoSession() {
+    _videoSessionDebounce?.cancel();
+    _videoSessionDebounce =
+        Timer(const Duration(milliseconds: 150), _pushVideoSessionNow);
+  }
+
+  void _pushVideoSessionNow() {
+    final video = _currentVideo;
+    final p = _player;
+    if (video == null || p == null) return;
+    // فيديو متوقف لا يبدأ الخدمة ولا يأخذ الإشعار من الموسيقى.
+    if (!_isPlaying && BackgroundPlaybackService.mode != 'video') return;
+    final pos = p.state.position.inMilliseconds;
+    final rate = p.state.rate;
+    _syncAt = DateTime.now();
+    _syncPosMs = pos;
+    _syncPlaying = _isPlaying;
+    _syncRate = rate;
+    final canSkip = _canSkip?.call() ?? false;
+    BackgroundPlaybackService.updateMedia(
+      title: video.name,
+      playing: _isPlaying,
+      positionMs: pos,
+      durationMs: p.state.duration.inMilliseconds,
+      speed: rate,
+      hasNext: canSkip && _onSkipNext != null,
+      hasPrev: canSkip && _onSkipPrevious != null,
+    );
+  }
+
+  /// قفزة في الموضع (seek من المستخدم) تُحدّث شريط الإشعار؛ التقدّم العادي
+  /// يستقرئه النظام وحده من آخر حالة أرسلناها.
+  void _onPositionTick(Duration pos) {
+    if (BackgroundPlaybackService.mode != 'video') return;
+    final elapsed = DateTime.now().difference(_syncAt).inMilliseconds;
+    final expected = _syncPosMs + (_syncPlaying ? (elapsed * _syncRate).round() : 0);
+    if ((pos.inMilliseconds - expected).abs() > 1500) _pushVideoSession();
+  }
+
+  void _onVideoMediaAction(String action, int positionMs) {
+    final p = _player;
+    if (p == null) return;
+    switch (action) {
+      case 'play':
+        p.play();
+        break;
+      case 'pause':
+        p.pause();
+        break;
+      case 'playPause':
+        p.playOrPause();
+        break;
+      case 'next':
+        _onSkipNext?.call();
+        break;
+      case 'previous':
+        _onSkipPrevious?.call();
+        break;
+      case 'seek':
+        if (positionMs >= 0) p.seek(Duration(milliseconds: positionMs));
+        break;
+      case 'stop':
+        closePlayer();
+        break;
+    }
+  }
+
+  // ───────────────────── تركيز الصوت (audio_session) ─────────────────────
+
+  Future<void> _ensureAudioSession() async {
+    if (_audioSessionInit) return;
+    _audioSessionInit = true;
+    try {
+      final s = await AudioSession.instance;
+      await s.configure(AudioSessionConfiguration.music());
+      _audioSession = s;
+      _audioSubs.add(s.interruptionEventStream.listen(_onInterruption));
+      // سحب السماعة أو انقطاع البلوتوث: إيقاف مؤقت فوراً.
+      _audioSubs.add(s.becomingNoisyEventStream.listen((_) {
+        if (_isPlaying) _player?.pause();
+      }));
+    } catch (e) {
+      debugPrint('audio_session (video): $e');
+    }
+  }
+
+  Future<void> _activateAudioFocus() async {
+    await _ensureAudioSession();
+    try {
+      await _audioSession?.setActive(true);
+    } catch (_) {}
+  }
+
+  void _onInterruption(AudioInterruptionEvent e) {
+    final p = _player;
+    if (p == null) return;
+    if (e.begin) {
+      switch (e.type) {
+        case AudioInterruptionType.duck:
+          _preDuckVolume ??= p.state.volume;
+          p.setVolume(30);
+          break;
+        case AudioInterruptionType.pause:
+          // مكالمة أو تطبيق مؤقت: نوقف ونستأنف عند انتهاء المقاطعة.
+          if (_isPlaying) {
+            _resumeAfterInterruption = true;
+            p.pause();
+          }
+          break;
+        case AudioInterruptionType.unknown:
+          // فقدان دائم للتركيز (تطبيق آخر بدأ تشغيلاً): نوقف بلا استئناف تلقائي.
+          _resumeAfterInterruption = false;
+          if (_isPlaying) p.pause();
+          break;
+      }
+    } else {
+      switch (e.type) {
+        case AudioInterruptionType.duck:
+          final v = _preDuckVolume;
+          if (v != null) {
+            _preDuckVolume = null;
+            p.setVolume(v);
+          }
+          break;
+        case AudioInterruptionType.pause:
+          if (_resumeAfterInterruption) {
+            _resumeAfterInterruption = false;
+            p.play();
+          }
+          break;
+        case AudioInterruptionType.unknown:
+          _resumeAfterInterruption = false;
+          break;
+      }
+    }
+  }
+
+  void _releaseAudioFocus() {
+    if (MusicProvider.instance?.isPlaying ?? false) return;
+    try {
+      _audioSession?.setActive(false);
+    } catch (_) {}
+  }
+
   void openVideo(VideoItem video) {
     // الفيديو والموسيقى لا يعملان معاً
     MusicProvider.instance?.pause();
@@ -155,11 +312,13 @@ class PlayerProvider extends ChangeNotifier {
     _isMini = false;
     _isHidden = false;
     initPlayer();
+    _pushVideoSession();
     notifyListeners();
   }
 
   void setCurrentVideo(VideoItem video) {
     _currentVideo = video;
+    _pushVideoSession();
     notifyListeners();
   }
 
@@ -226,14 +385,15 @@ class PlayerProvider extends ChangeNotifier {
     _playingSubscription = null;
     _subtitleSubscription?.cancel();
     _subtitleSubscription = null;
+    _positionSubscription?.cancel();
+    _positionSubscription = null;
+    _durationSubscription?.cancel();
+    _durationSubscription = null;
+    _videoSessionDebounce?.cancel();
     rawSubtitleText.value = null;
     PipService.setEligible(false);
     _stopServiceUnlessMusic();
-
-    // تصفير مراجع أزرار التخطّي حتى لا تُستدعى بعد إغلاق المشغّل.
-    _onSkipNext = null;
-    _onSkipPrevious = null;
-    _canSkip = null;
+    _releaseAudioFocus();
 
     if (playerToDispose != null) {
       // dispose عملية async، لذا try/catch العادي لا يلتقط أخطاءها
@@ -260,6 +420,15 @@ class PlayerProvider extends ChangeNotifier {
     _controller = null;
     _playingSubscription?.cancel();
     _subtitleSubscription?.cancel();
+    _positionSubscription?.cancel();
+    _durationSubscription?.cancel();
+    _videoSessionDebounce?.cancel();
+    for (final s in _audioSubs) {
+      s.cancel();
+    }
+    if (PipService.onVideoMediaAction == _onVideoMediaAction) {
+      PipService.onVideoMediaAction = null;
+    }
     _stopServiceUnlessMusic();
     rawSubtitleText.dispose();
     useNativeSubtitleRendering.dispose();

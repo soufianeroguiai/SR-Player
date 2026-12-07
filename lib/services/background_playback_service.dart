@@ -20,6 +20,9 @@ class BackgroundPlaybackService {
   /// يقدر الفيديو يأخذ الإشعار من الموسيقى (والعكس).
   static String _mode = '';
 
+  /// 'video' أو 'music' أو '' (لا خدمة): يحدّد من يملك الإشعار الآن.
+  static String get mode => _mode;
+
   /// يبدأ الخدمة الأمامية مع عنوان الفيديو الحالي (يظهر فالإشعار).
   /// إشعار الخدمة إلزامي من طرف أندرويد لأي خدمة أمامية من نوع
   /// mediaPlayback، ولا يمكن إخفاؤه بالكامل.
@@ -63,6 +66,7 @@ class BackgroundPlaybackService {
     double speed = 1.0,
     String? artPath,
     bool hasNext = true,
+    bool hasPrev = true,
   }) async {
     _isRunning = true;
     _mode = 'music';
@@ -77,6 +81,7 @@ class BackgroundPlaybackService {
         'speed': speed,
         'art': artPath,
         'hasNext': hasNext,
+        'hasPrev': hasPrev,
       });
     } catch (e, st) {
       debugPrint('فشل تحديث جلسة الوسائط: $e');

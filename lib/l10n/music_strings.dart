@@ -111,6 +111,15 @@ class MusicStrings {
     }
   }
 
+  // ── إيماءات المشغّل المصغّر ──
+  String get musicStopped =>
+      _t('تم إيقاف الموسيقى', 'Music stopped', 'Musique arrêtée');
+  String get undo => _t('تراجع', 'Undo', 'Annuler');
+  String get miniGestureHint => _t(
+      'اسحب جانباً للتبديل · للأعلى للفتح · للأسفل للإخفاء',
+      'Swipe sideways to skip · up to open · down to dismiss',
+      'Glissez sur le côté pour changer · en haut pour ouvrir · en bas pour masquer');
+
   // ── مؤقت النوم / المسح ──
   String get sleepEndOfSong => _t('حتى نهاية الأغنية', 'Until the song ends',
       'Jusqu’à la fin du titre');

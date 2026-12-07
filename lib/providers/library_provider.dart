@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:ffmpeg_kit_extended_flutter/ffmpeg_kit_extended_flutter.dart';
 import '../models/video_item.dart';
 import '../models/playlist.dart';
+import '../services/thumbnail_service.dart';
 
 enum LibraryError { none, permissionDenied, scanFailed }
 
@@ -69,11 +70,14 @@ class LibraryProvider extends ChangeNotifier {
     return null;
   }
 
-  Future<void> savePosition(String path, Duration position) async {
+  /// [notify] = false للحفظ الدوري أثناء التشغيل: يتجنّب إعادة بناء الشاشات
+  /// التي تراقب المكتبة (مثل شاشة المشغّل) كل بضع ثوانٍ.
+  Future<void> savePosition(String path, Duration position,
+      {bool notify = true}) async {
     _positions[path] = position.inMilliseconds;
     final p = await SharedPreferences.getInstance();
     await p.setInt('pos_$path', position.inMilliseconds);
-    notifyListeners();
+    if (notify) notifyListeners();
   }
 
   Future<void> clearPosition(String path) async {
@@ -449,6 +453,9 @@ class LibraryProvider extends ChangeNotifier {
       _videos = uniqueResult;
       await _saveVideosToCache();
       await _loadAllSavedPositions();
+      // توليد الصور المصغّرة مسبقاً في الخلفية (بأولوية أدنى من الظاهر على
+      // الشاشة) فيصير التمرير فورياً.
+      ThumbnailService().warmUp(uniqueResult);
     } catch (e) {
       _error = 'فشل المسح: $e';
       _errorType = LibraryError.scanFailed;

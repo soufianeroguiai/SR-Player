@@ -1,6 +1,9 @@
 package com.sr.player
 
 import android.app.PictureInPictureParams
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.media.MediaMetadataRetriever
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
@@ -16,11 +19,16 @@ import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val pipChannelName = "com.splayer.app/pip"
     private var pipChannel: MethodChannel? = null
+
+    // مجموعة خيوط لاستخراج الصور المصغّرة (فك الإطار بمرمّز الجهاز، لا FFmpeg).
+    private val thumbPool = Executors.newFixedThreadPool(4)
 
     // يعكس ما إذا كان هناك فيديو قيد التشغيل حالياً فـ Flutter، يُحدَّث
     // باستمرار من Dart عبر setPipEligible فكل مرة تتغيّر فيها حالة
@@ -69,6 +77,23 @@ class MainActivity : FlutterActivity() {
                 "stopPlaybackService" -> {
                     stopPlaybackService()
                     result.success(null)
+                }
+                "getVideoThumbnail" -> {
+                    val path = call.argument<String>("path")
+                    val maxSide = call.argument<Int>("maxSide") ?: 480
+                    val timeMs = call.argument<Number>("timeMs")?.toLong() ?: 0L
+                    if (path == null) {
+                        result.success(null)
+                    } else {
+                        thumbPool.execute {
+                            val bytes = try {
+                                makeVideoThumbnail(path, maxSide, timeMs)
+                            } catch (e: Throwable) {
+                                null
+                            }
+                            runOnUiThread { result.success(bytes) }
+                        }
+                    }
                 }
                 "updateMediaSession" -> {
                     val m = call.arguments as? Map<*, *>
@@ -191,6 +216,134 @@ class MainActivity : FlutterActivity() {
         stopService(Intent(this, PlaybackService::class.java))
     }
 
+    // ───────────────────────── الصور المصغّرة (MediaMetadataRetriever) ─────────────────────────
+
+    /// يستخرج إطاراً من الفيديو ويعيده JPEG مصغّراً (الضلع الأطول <= maxSide).
+    /// أسرع بكثير من FFmpeg لأنه يستعمل مرمّز الجهاز، ويفك بحجم مصغّر مباشرة
+    /// على أندرويد 8.1+. يجرّب 10% ثم 35% من المدة (لتفادي إطار أسود)، ثم بداية
+    /// الفيديو، ثم الإطار الممثّل.
+    private fun makeVideoThumbnail(path: String, maxSide: Int, timeMs: Long): ByteArray? {
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(path)
+            val w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val rot = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val durMs = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val rotated = rot == 90 || rot == 270
+            val dispW = if (rotated) h else w
+            val dispH = if (rotated) w else h
+
+            val firstMs = when {
+                timeMs > 0 -> timeMs
+                durMs > 0 -> (durMs * 0.10).toLong()
+                else -> 0L
+            }
+            val attempts = ArrayList<Long>()
+            attempts.add(firstMs * 1000)
+            if (durMs > 0) attempts.add((durMs * 0.35).toLong() * 1000)
+            attempts.add(0L)
+
+            var bmp: Bitmap? = null
+            for ((i, t) in attempts.withIndex()) {
+                val b = frameAt(r, t, dispW, dispH, rotated, maxSide) ?: continue
+                // إطار أسود تقريباً: نجرّب وقتاً آخر (إلا في المحاولة الأخيرة).
+                if (i < attempts.size - 1 && isMostlyBlack(b)) {
+                    b.recycle()
+                    continue
+                }
+                bmp = b
+                break
+            }
+            if (bmp == null) bmp = r.frameAtTime ?: return null
+
+            // بعض الأجهزة تُرجع الإطار غير مدوَّر: نُصحّح الاتجاه.
+            if (rotated && dispW != dispH && (bmp.width > bmp.height) != (dispW > dispH)) {
+                val m = Matrix().apply { postRotate(rot.toFloat()) }
+                val rotatedBmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+                if (rotatedBmp !== bmp) bmp.recycle()
+                bmp = rotatedBmp
+            }
+
+            val longest = maxOf(bmp.width, bmp.height)
+            if (longest > maxSide) {
+                val s = maxSide.toFloat() / longest
+                val scaled = Bitmap.createScaledBitmap(
+                    bmp,
+                    (bmp.width * s).toInt().coerceAtLeast(1),
+                    (bmp.height * s).toInt().coerceAtLeast(1),
+                    true
+                )
+                if (scaled !== bmp) bmp.recycle()
+                bmp = scaled
+            }
+
+            val out = ByteArrayOutputStream(32 * 1024)
+            bmp.compress(Bitmap.CompressFormat.JPEG, 82, out)
+            bmp.recycle()
+            val bytes = out.toByteArray()
+            return if (bytes.isEmpty()) null else bytes
+        } finally {
+            try {
+                r.release()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    private fun frameAt(
+        r: MediaMetadataRetriever,
+        timeUs: Long,
+        dispW: Int,
+        dispH: Int,
+        rotated: Boolean,
+        maxSide: Int
+    ): Bitmap? {
+        try {
+            if (Build.VERSION.SDK_INT >= 27 && dispW > 0 && dispH > 0 &&
+                maxOf(dispW, dispH) > maxSide
+            ) {
+                val s = maxSide.toFloat() / maxOf(dispW, dispH)
+                // أبعاد الفك بتوجيه الفيديو المخزَّن (قبل الدوران).
+                val tw = ((if (rotated) dispH else dispW) * s).toInt().coerceAtLeast(2)
+                val th = ((if (rotated) dispW else dispH) * s).toInt().coerceAtLeast(2)
+                val b = r.getScaledFrameAtTime(
+                    timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, tw, th
+                )
+                if (b != null) {
+                    // نتحقق من سلامة النسبة (بعض الأجهزة تطبّق الأبعاد بعد الدوران).
+                    val expect = dispW.toFloat() / dispH
+                    val got = b.width.toFloat() / b.height
+                    val sameOrientation = (b.width >= b.height) == (dispW >= dispH)
+                    if (sameOrientation && Math.abs(expect - got) / expect < 0.06f) return b
+                    if (!sameOrientation && Math.abs(expect - 1f / got) / expect < 0.06f) return b
+                    b.recycle()
+                }
+            }
+            return r.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        } catch (e: Exception) {
+            return null
+        }
+    }
+
+    /// عيّنة 12x12 من البكسلات: متوسط السطوع < 10 يعني إطاراً أسود تقريباً.
+    private fun isMostlyBlack(b: Bitmap): Boolean {
+        val n = 12
+        var sum = 0L
+        var count = 0
+        for (yi in 0 until n) {
+            for (xi in 0 until n) {
+                val x = (b.width - 1) * xi / (n - 1)
+                val y = (b.height - 1) * yi / (n - 1)
+                val p = b.getPixel(x, y)
+                val lum = (((p shr 16) and 0xFF) * 3 + ((p shr 8) and 0xFF) * 6 + (p and 0xFF)) / 10
+                sum += lum
+                count++
+            }
+        }
+        return count > 0 && sum / count < 10
+    }
+
     // تحديث MediaSession/الإشعار للموسيقى. إن كانت الخدمة تعمل نحدّثها
     // مباشرة (startForegroundService من الخلفية ممنوع على أندرويد 12+).
     private fun updateMediaSession(m: Map<*, *>) {
@@ -205,6 +358,7 @@ class MainActivity : FlutterActivity() {
             putExtra(PlaybackService.EXTRA_SPEED, (m["speed"] as? Number)?.toFloat() ?: 1f)
             putExtra(PlaybackService.EXTRA_ART, m["art"] as? String)
             putExtra(PlaybackService.EXTRA_HAS_NEXT, m["hasNext"] as? Boolean ?: true)
+            putExtra(PlaybackService.EXTRA_HAS_PREV, m["hasPrev"] as? Boolean ?: true)
         }
         val running = PlaybackService.instance
         if (running != null) {

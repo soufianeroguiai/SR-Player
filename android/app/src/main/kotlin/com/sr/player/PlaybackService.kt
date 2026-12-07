@@ -38,6 +38,7 @@ class PlaybackService : Service() {
         const val EXTRA_SPEED = "speed"
         const val EXTRA_ART = "art"
         const val EXTRA_HAS_NEXT = "hasNext"
+        const val EXTRA_HAS_PREV = "hasPrev"
 
         /// تستقبل أوامر الإشعار/شاشة القفل/السماعات (play, pause, playPause,
         /// next, previous, stop, seek) وتُمرَّر إلى Dart عبر MainActivity.
@@ -101,6 +102,7 @@ class PlaybackService : Service() {
         val duration = intent.getLongExtra(EXTRA_DURATION, 0L)
         val speed = intent.getFloatExtra(EXTRA_SPEED, 1f)
         val hasNext = intent.getBooleanExtra(EXTRA_HAS_NEXT, true)
+        val hasPrev = intent.getBooleanExtra(EXTRA_HAS_PREV, true)
         val art = loadArt(intent.getStringExtra(EXTRA_ART))
 
         createNotificationChannel()
@@ -117,9 +119,9 @@ class PlaybackService : Service() {
         var actions = PlaybackState.ACTION_PLAY or
             PlaybackState.ACTION_PAUSE or
             PlaybackState.ACTION_PLAY_PAUSE or
-            PlaybackState.ACTION_SKIP_TO_PREVIOUS or
             PlaybackState.ACTION_SEEK_TO or
             PlaybackState.ACTION_STOP
+        if (hasPrev) actions = actions or PlaybackState.ACTION_SKIP_TO_PREVIOUS
         if (hasNext) actions = actions or PlaybackState.ACTION_SKIP_TO_NEXT
 
         s.setPlaybackState(
@@ -134,7 +136,9 @@ class PlaybackService : Service() {
         )
         s.isActive = true
 
-        startForegroundCompat(buildMediaNotification(s, title, artist, playing, art))
+        startForegroundCompat(
+            buildMediaNotification(s, title, artist, playing, art, hasPrev, hasNext)
+        )
     }
 
     private fun ensureSession(): MediaSession {
@@ -208,7 +212,9 @@ class PlaybackService : Service() {
         title: String,
         artist: String,
         playing: Boolean,
-        art: Bitmap?
+        art: Bitmap?,
+        hasPrev: Boolean,
+        hasNext: Boolean
     ): Notification {
         val b = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
@@ -220,22 +226,33 @@ class PlaybackService : Service() {
             .setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_TRANSPORT)
-            .addAction(notifAction(android.R.drawable.ic_media_previous, "السابق", "previous"))
-            .addAction(
-                if (playing)
-                    notifAction(android.R.drawable.ic_media_pause, "إيقاف مؤقت", "pause")
-                else
-                    notifAction(android.R.drawable.ic_media_play, "تشغيل", "play")
-            )
-            .addAction(notifAction(android.R.drawable.ic_media_next, "التالي", "next"))
-            .addAction(
-                notifAction(android.R.drawable.ic_menu_close_clear_cancel, "إغلاق", "stop")
-            )
-            .setStyle(
-                Notification.MediaStyle()
-                    .setMediaSession(s.sessionToken)
-                    .setShowActionsInCompactView(0, 1, 2)
-            )
+
+        // الأزرار تظهر حسب الإمكانية (فيديو منفرد = بلا سابق/تالي)، وكلها
+        // تدخل في العرض المضغوط عدا زر الإغلاق.
+        val compact = ArrayList<Int>()
+        var idx = 0
+        if (hasPrev) {
+            b.addAction(notifAction(android.R.drawable.ic_media_previous, "السابق", "previous"))
+            compact.add(idx++)
+        }
+        b.addAction(
+            if (playing)
+                notifAction(android.R.drawable.ic_media_pause, "إيقاف مؤقت", "pause")
+            else
+                notifAction(android.R.drawable.ic_media_play, "تشغيل", "play")
+        )
+        compact.add(idx++)
+        if (hasNext) {
+            b.addAction(notifAction(android.R.drawable.ic_media_next, "التالي", "next"))
+            compact.add(idx++)
+        }
+        b.addAction(notifAction(android.R.drawable.ic_menu_close_clear_cancel, "إغلاق", "stop"))
+
+        b.setStyle(
+            Notification.MediaStyle()
+                .setMediaSession(s.sessionToken)
+                .setShowActionsInCompactView(*compact.toIntArray())
+        )
         if (art != null) b.setLargeIcon(art)
         return b.build()
     }

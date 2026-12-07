@@ -566,6 +566,44 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   bool get isPlaying => _playing;
+
+  // ── إخفاء المشغّل المصغّر بالسحب للأسفل مع مهلة "تراجع" ──
+  bool _dismissed = false;
+  bool _wasPlayingBeforeDismiss = false;
+  Timer? _dismissTimer;
+
+  /// المشغّل المصغّر مُخفى مؤقتاً (مهلة التراجع جارية).
+  bool get dismissed => _dismissed;
+
+  /// يوقف التشغيل مؤقتاً ويُخفي المشغّل؛ بعد 5 ثوانٍ دون تراجع يُوقَف نهائياً.
+  void dismissPlayer() {
+    if (current == null || _dismissed) return;
+    _wasPlayingBeforeDismiss = _playing;
+    _dismissed = true;
+    _player?.pause();
+    _dismissTimer?.cancel();
+    _dismissTimer = Timer(const Duration(seconds: 5), () {
+      _dismissTimer = null;
+      stopAll();
+    });
+    notifyListeners();
+  }
+
+  /// يتراجع عن الإخفاء ويستأنف التشغيل إن كان شغّالاً قبله.
+  void undoDismiss() {
+    if (!_dismissed) return;
+    _dismissTimer?.cancel();
+    _dismissTimer = null;
+    _dismissed = false;
+    notifyListeners();
+    if (_wasPlayingBeforeDismiss) togglePlay();
+  }
+
+  void _clearDismiss() {
+    _dismissTimer?.cancel();
+    _dismissTimer = null;
+    _dismissed = false;
+  }
   List<AudioItem> get queue =>
       List.unmodifiable(_queue.map((e) => _byPath[e.path] ?? e));
   int get currentIndex => _index;
@@ -630,6 +668,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> playQueue(List<AudioItem> list, int startIndex,
       {bool shuffled = false}) async {
     if (list.isEmpty) return;
+    _clearDismiss();
     pauseVideo?.call();
     _sessionActive = true;
     _originalQueue = List.of(list);
@@ -693,6 +732,10 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> togglePlay() async {
     final p = _player;
     if (p == null || current == null) return;
+    if (_dismissed) {
+      _clearDismiss();
+      notifyListeners();
+    }
     if (_playing) {
       await p.pause();
       return;
@@ -898,6 +941,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     _index = -1;
     _playing = false;
     _sessionActive = false;
+    _clearDismiss();
     position.value = Duration.zero;
     duration.value = Duration.zero;
     _sessionDebounce?.cancel();
@@ -1267,6 +1311,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
       PipService.onMediaAction = null;
     }
     _sleepTimer?.cancel();
+    _dismissTimer?.cancel();
     _sessionDebounce?.cancel();
     _eqDebounce?.cancel();
     for (final s in _subs) {
