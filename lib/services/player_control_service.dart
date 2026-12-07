@@ -37,6 +37,8 @@ class PlayerControlService {
   final BuildContext context;
   SharedPreferences? _prefs;
   Timer? _saveTimer;
+  Timer? _afCheckTimer;
+  String? _lastAf;
   DateTime? _lastPositionSave;
   Timer? _hideTimer;
   double? _preLongPressSpeed;
@@ -171,7 +173,7 @@ class PlayerControlService {
     await native.setProperty('replaygain', s.replayGain ? 'track' : 'no');
 
     // كل المرشحات تُبنى بصياغة libavfilter الأصلية وتُمرَّر لـ mpv داخل
-    // مرشح واحد `lavfi=[...]` . كانت الصياغة السابقة تمرّر وسائط مبهمة لـ mpv
+    // مرشح واحد `lavfi=[...]`. كانت الصياغة السابقة تمرّر وسائط مبهمة لـ mpv
     // (firequalizer=gain=5:4:..، superequalizer=1.2:1.1.. ، stereotools=mode=mono)
     // فيفشل المرشح فتفشل السلسلة كلها بصمت: لا معادل ولا تعزيز ولا موازنة.
     final List<String> filters = [];
@@ -201,10 +203,13 @@ class PlayerControlService {
         filters.add('pan=stereo|c0=c1|c1=c1');
         break;
       case 'downmix51':
-      case 'stereo':
         // تحويل أي تخطيط قنوات إلى ستيريو بمصفوفة الدمج الافتراضية (يعمل
         // أيضًا مع ملفات الستيريو؛ pan بأسماء قنوات 5.1 كان يفشل معها).
         filters.add('aformat=channel_layouts=stereo');
+        break;
+      case 'stereo':
+        // الوضع الافتراضي: لا نضيف أي مرشح (mpv يحوّل للستيريو بنفسه حسب
+        // جهاز الإخراج). وضع مرشح هنا كان يمسّ مسار الصوت في كل فيديو.
         break;
       case 'surround':
         filters.add('surround');
@@ -255,12 +260,34 @@ class PlayerControlService {
           'silenceremove=start_periods=1:start_duration=0.3:start_threshold=-40dB:detection=peak');
     }
 
+    final af = filters.isEmpty ? '' : 'lavfi=[${filters.join(',')}]';
+    // لا نلمس مسار الصوت إن لم يتغيّر شيء منذ آخر تطبيق في هذه الجلسة.
+    if (af == _lastAf) return;
     try {
-      await native.setProperty(
-          'af', filters.isEmpty ? '' : 'lavfi=[${filters.join(',')}]');
+      await native.setProperty('af', af);
+      _lastAf = af;
+      _afCheckTimer?.cancel();
+      if (af.isNotEmpty) {
+        _afCheckTimer = Timer(
+            const Duration(milliseconds: 1800), () => _verifyAudioChain(native));
+      }
     } catch (e) {
       debugPrint('فشل تطبيق مرشحات الصوت: $e');
     }
+  }
+
+  /// شبكة أمان: إن عطّلت مرشحات الصوت الإخراج الصوتي (مرشح غير مدعوم في
+  /// نسخة libavfilter الموجودة مثلاً) نُزيلها فوراً بدل أن يبقى الفيديو أخرس.
+  Future<void> _verifyAudioChain(NativePlayer native) async {
+    try {
+      if (!player.state.playing) return;
+      final ao = (await native.getProperty('current-ao')).trim();
+      if (ao.isEmpty) {
+        debugPrint('مرشحات الصوت عطّلت الإخراج الصوتي، أُزيلت: $_lastAf');
+        await native.setProperty('af', '');
+        _lastAf = '';
+      }
+    } catch (_) {}
   }
 
   void setRepeatPointA() {
@@ -473,7 +500,8 @@ class PlayerControlService {
               state.position.inSeconds > 5 &&
               (state.duration.inSeconds - state.position.inSeconds) > 5) {
             _lastPositionSave = now;
-            libraryProvider.savePosition(video.path, state.position);
+            libraryProvider.savePosition(video.path, state.position,
+                notify: false);
           }
         }
       }));
@@ -1083,6 +1111,7 @@ class PlayerControlService {
 
   void dispose() {
     savePersistedVolume();
+    _afCheckTimer?.cancel();
     _saveTimer?.cancel();
     _hideTimer?.cancel();
     _sleepTimer?.cancel();
