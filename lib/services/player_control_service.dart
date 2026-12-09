@@ -18,6 +18,8 @@ import '../providers/library_provider.dart';
 import '../providers/settings_provider.dart';
 import 'subtitle_service.dart';
 import 'eq_filter.dart';
+import '../l10n/stream_strings.dart';
+import 'package:ffmpeg_kit_extended_flutter/ffmpeg_kit_extended_flutter.dart';
 import 'smart_enhance_service.dart';
 import 'video_info_service.dart';
 import '../screens/player/player_state.dart';
@@ -1109,6 +1111,139 @@ class PlayerControlService {
     } else {
       Share.shareXFiles([XFile(video.path)], subject: video.name);
     }
+  }
+
+  // ───────────── قص مقطع / GIF بين نقطتي A و B ─────────────
+
+  bool _exportingClip = false;
+
+  static String _ffSec(Duration d) =>
+      (d.inMilliseconds / 1000).toStringAsFixed(3);
+
+  Future<bool> _runFfmpegCmd(String cmd) async {
+    final done = Completer<bool>();
+    try {
+      await FFmpegKit.executeAsync(cmd, onComplete: (session) async {
+        try {
+          final rc = await session.getReturnCode();
+          if (!done.isCompleted) done.complete(ReturnCode.isSuccess(rc));
+        } catch (_) {
+          if (!done.isCompleted) done.complete(false);
+        }
+      });
+    } catch (_) {
+      return false;
+    }
+    return done.future
+        .timeout(const Duration(minutes: 5), onTimeout: () => false);
+  }
+
+  Future<bool> _fileOk(String path) async {
+    final f = File(path);
+    return await f.exists() && await f.length() > 0;
+  }
+
+  /// يصدّر المقطع بين A و B إلى المعرض: فيديو (نسخ بلا إعادة ترميز = فوري)
+  /// أو GIF (حتى 15 ثانية).
+  Future<void> exportClip({required bool gif}) async {
+    if (_exportingClip || !context.mounted) return;
+    final s = StreamStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final a = state.repeatPointA;
+    final b = state.repeatPointB;
+    if (a == null || b == null || b <= a) {
+      messenger.showSnackBar(SnackBar(content: Text(s.clipNeedPoints)));
+      return;
+    }
+
+    var length = b - a;
+    var trimmed = false;
+    if (gif && length > const Duration(seconds: 15)) {
+      length = const Duration(seconds: 15);
+      trimmed = true;
+    }
+
+    _exportingClip = true;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      duration: const Duration(minutes: 5),
+      content: Row(children: [
+        const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2)),
+        const SizedBox(width: 12),
+        Expanded(child: Text(s.clipExporting)),
+      ]),
+    ));
+
+    String? tmpOut;
+    var ok = false;
+    try {
+      final dir = await getTemporaryDirectory();
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final srcExt = video.path.contains('?') ? '' : video.extension;
+      const copyable = {'mp4', 'mkv', 'mov', 'webm', 'm4v', 'ts'};
+      final vExt = copyable.contains(srcExt) ? srcExt : 'mkv';
+      final ext = gif ? 'gif' : vExt;
+      tmpOut = '${dir.path}/sr_clip_$ts.$ext';
+
+      final input = video.path;
+      final ss = _ffSec(a);
+      final t = _ffSec(length);
+
+      var success = false;
+      if (gif) {
+        success = await _runFfmpegCmd('-y -ss $ss -i "$input" -t $t'
+            ' -vf "fps=12,scale=480:-1:flags=lanczos,split[s0][s1];'
+            '[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer"'
+            ' -loop 0 "$tmpOut"');
+      } else {
+        // 1) نسخ مباشر بلا إعادة ترميز (يقص عند أقرب إطار مفتاحي).
+        success = await _runFfmpegCmd('-y -ss $ss -i "$input" -t $t'
+            ' -map 0:v:0 -map 0:a? -c copy -avoid_negative_ts make_zero'
+            ' -sn -dn "$tmpOut"');
+        // 2) احتياط: إعادة ترميز إن فشل النسخ.
+        if (!success || !await _fileOk(tmpOut)) {
+          tmpOut = '${dir.path}/sr_clip_${ts}_re.mp4';
+          success = await _runFfmpegCmd('-y -ss $ss -i "$input" -t $t'
+              ' -map 0:v:0 -map 0:a? -c:v mpeg4 -q:v 3 -c:a aac -b:a 128k'
+              ' -sn -dn "$tmpOut"');
+        }
+      }
+
+      if (success && await _fileOk(tmpOut)) {
+        final base = video.name
+            .replaceAll(RegExp(r'\.[^.]+$'), '')
+            .replaceAll(RegExp(r'[^\w\-\u0600-\u06FF ]'), '_');
+        final title = 'SR_${base}_clip_${ts % 100000}';
+        final outExt = tmpOut.split('.').last;
+        final asset = gif
+            ? await PhotoManager.editor
+                .saveImageWithPath(tmpOut, title: '$title.gif')
+            : await PhotoManager.editor
+                .saveVideo(File(tmpOut), title: '$title.$outExt');
+        ok = asset != null;
+      }
+    } catch (e) {
+      debugPrint('فشل تصدير المقطع: $e');
+    } finally {
+      if (tmpOut != null) {
+        try {
+          await File(tmpOut).delete();
+        } catch (_) {}
+      }
+      _exportingClip = false;
+    }
+
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      content: Text(ok
+          ? (trimmed
+              ? '${s.clipSavedGif} · ${s.clipGifLimited}'
+              : (gif ? s.clipSavedGif : s.clipSavedVideo))
+          : s.clipFailed),
+    ));
   }
 
   /// وضع الصوت فقط: يوقف إخراج الفيديو (vid=no) ويسمح للشاشة بالانطفاء.

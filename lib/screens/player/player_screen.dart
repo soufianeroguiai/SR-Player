@@ -1199,6 +1199,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               onSetRepeatA: _service.setRepeatPointA,
                               onSetRepeatB: _service.setRepeatPointB,
                               onClearRepeat: _service.clearRepeatPoints,
+                              onExportClip: (gif) =>
+                                  _service.exportClip(gif: gif),
                               showStats: _state.showStatsOverlay,
                               onToggleStats: _service.toggleStatsOverlay,
                               bookmarks: _libraryProvider

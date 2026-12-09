@@ -32,6 +32,16 @@ class StreamStrings {
       'Invalid link (http / https / rtsp / rtmp)',
       'Lien invalide (http / https / rtsp / rtmp)');
 
+  // ── قص مقطع / GIF ──
+  String get clipSaveVideo => _t('حفظ المقطع (A→B)', 'Save clip (A→B)', "Enregistrer l'extrait (A→B)");
+  String get clipSaveGif => _t('حفظ كـ GIF', 'Save as GIF', 'Enregistrer en GIF');
+  String get clipExporting => _t('جارٍ التصدير…', 'Exporting…', 'Exportation…');
+  String get clipSavedVideo => _t('تم حفظ المقطع في المعرض', 'Clip saved to gallery', 'Extrait enregistré dans la galerie');
+  String get clipSavedGif => _t('تم حفظ الـ GIF في المعرض', 'GIF saved to gallery', 'GIF enregistré dans la galerie');
+  String get clipFailed => _t('فشل تصدير المقطع', 'Clip export failed', "Échec de l'exportation");
+  String get clipNeedPoints => _t('حدّد النقطتين A و B أولاً', 'Set points A and B first', "Définissez d'abord les points A et B");
+  String get clipGifLimited => _t('الـ GIF محدود بـ 15 ثانية، قُصّ المقطع', 'GIF is limited to 15 s, clip was trimmed', 'GIF limité à 15 s, extrait raccourci');
+
   // ── وضع الصوت فقط ──
   String get audioOnlyTitle => _t('وضع الصوت فقط', 'Audio only', 'Audio uniquement');
   String get audioOnlyDesc => _t(

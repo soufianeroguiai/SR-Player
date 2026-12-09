@@ -299,8 +299,8 @@ class PlayerTopBar extends StatelessWidget {
                         onTap: onQuickActions,
                       ),
                       _ExpressiveBtn(
-                        icon: Symbols.volume_up_rounded,
-                        activeIcon: Symbols.volume_up_rounded,
+                        icon: Symbols.audiotrack_rounded,
+                        activeIcon: Symbols.audiotrack_rounded,
                         active: isAudioActive,
                         onTap: onAudio,
                       ),
