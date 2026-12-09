@@ -15,6 +15,7 @@ import '../models/audio_item.dart';
 import '../services/background_playback_service.dart';
 import '../services/music_meta_service.dart';
 import '../services/pip_service.dart';
+import '../services/eq_filter.dart';
 
 enum MusicRepeat { off, all, one }
 
@@ -634,6 +635,10 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
         if (done) _onCompleted();
       }),
       p.stream.error.listen(_onError),
+      p.stream.audioParams.listen((ap) {
+        final r = ap.sampleRate ?? 0;
+        if (r > 0 && r != _eqRate) _scheduleEq();
+      }),
     ]);
     unawaited(_configurePlayer(p));
     return p;
@@ -1193,27 +1198,23 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     });
   }
 
+  int _eqRate = 0;
+
   Future<void> _applyEq() async {
     final p = _player;
     if (p == null) return;
     try {
       final native = p.platform as NativePlayer;
-      final g = eqGains;
-      final parts = <String>[];
-      var maxBoost = 0.0;
-      for (var i = 0; i < g.length && i < eqFrequencies.length; i++) {
-        if (g[i].abs() < 0.05) continue;
-        if (g[i] > maxBoost) maxBoost = g[i];
-        parts.add(
-            'equalizer=f=${eqFrequencies[i]}:t=o:w=1:g=${g[i].toStringAsFixed(1)}');
-      }
+      final rate = p.state.audioParams.sampleRate ?? 44100;
+      _eqRate = rate;
+      final parts = EqFilter.build(eqGains, rate);
       if (parts.isEmpty) {
         await native.setProperty('af', '');
         return;
       }
-      // خفض عام بمقدار أعلى تعزيز لتفادي التشويه (clipping).
-      if (maxBoost > 0) parts.add('volume=-${maxBoost.toStringAsFixed(1)}dB');
-      await native.setProperty('af', 'lavfi=[${parts.join(',')}]');
+      final af = 'lavfi=[${parts.join(',')}]';
+      await native.setProperty('af', af);
+      unawaited(EqFilter.verify(native, af, tag: 'music'));
     } catch (e) {
       debugPrint('music EQ: $e');
     }

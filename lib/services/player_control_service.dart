@@ -17,6 +17,7 @@ import '../models/playlist.dart';
 import '../providers/library_provider.dart';
 import '../providers/settings_provider.dart';
 import 'subtitle_service.dart';
+import 'eq_filter.dart';
 import 'smart_enhance_service.dart';
 import 'video_info_service.dart';
 import '../screens/player/player_state.dart';
@@ -39,6 +40,8 @@ class PlayerControlService {
   Timer? _saveTimer;
   Timer? _afCheckTimer;
   String? _lastAf;
+  int _afRate = 0;
+  StreamSubscription? _audioParamsSub;
   DateTime? _lastPositionSave;
   Timer? _hideTimer;
   double? _preLongPressSpeed;
@@ -64,6 +67,7 @@ class PlayerControlService {
     _hideTimer?.cancel();
     _sleepTimer?.cancel();
     _rewindTimer?.cancel();
+    _audioParamsSub?.cancel();
   }
 
   // ---------- تطبيق إعدادات المشغل ----------
@@ -237,19 +241,11 @@ class PlayerControlService {
     final eq = s.equalizerPreset == 'custom'
         ? s.equalizerBands
         : (equalizerPresets[s.equalizerPreset] ?? equalizerPresets['off']!);
-    const eqFreqs = [60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000];
-    var maxBoost = 0.0;
-    final eqParts = <String>[];
-    for (var i = 0; i < eq.length && i < eqFreqs.length; i++) {
-      if (eq[i].abs() < 0.05) continue;
-      if (eq[i] > maxBoost) maxBoost = eq[i];
-      eqParts.add(
-          'equalizer=f=${eqFreqs[i]}:t=o:w=1:g=${eq[i].toStringAsFixed(1)}');
-    }
-    if (eqParts.isNotEmpty) {
-      filters.addAll(eqParts);
-      if (maxBoost > 0) filters.add('volume=-${maxBoost.toStringAsFixed(1)}dB');
-    }
+    // معدل عينة الملف الفعلي (قبل المرشحات): النطاقات فوق نصف المعدل
+    // تُتجاوز، وإلا يرفض mpv السلسلة كلها.
+    final rate = player.state.audioParams.sampleRate ?? 44100;
+    _afRate = rate;
+    filters.addAll(EqFilter.build(eq, rate));
 
     if (s.normalizeVolume) {
       filters.add('dynaudnorm');
@@ -260,12 +256,18 @@ class PlayerControlService {
           'silenceremove=start_periods=1:start_duration=0.3:start_threshold=-40dB:detection=peak');
     }
 
+    _audioParamsSub ??= player.stream.audioParams.listen((p) {
+      final r = p.sampleRate ?? 0;
+      if (r > 0 && r != _afRate) applyAudioSettings();
+    });
+
     final af = filters.isEmpty ? '' : 'lavfi=[${filters.join(',')}]';
     // لا نلمس مسار الصوت إن لم يتغيّر شيء منذ آخر تطبيق في هذه الجلسة.
     if (af == _lastAf) return;
     try {
       await native.setProperty('af', af);
       _lastAf = af;
+      unawaited(EqFilter.verify(native, af, tag: 'video'));
       _afCheckTimer?.cancel();
       if (af.isNotEmpty) {
         _afCheckTimer = Timer(

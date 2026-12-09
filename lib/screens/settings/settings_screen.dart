@@ -1277,9 +1277,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: _openSection == 7
                 ? Column(children: [
                     _switchTile(context, Symbols.equalizer_rounded,
-                        t.equalizerEnabledOption, '', s.bassBoost,
-                        s.setBassBoost),
-                    if (s.bassBoost) ...[
+                        t.equalizerEnabledOption, '', s.equalizerPreset != 'off',
+                        (v) => s.setEqualizerPreset(v ? 'custom' : 'off')),
+                    if (s.equalizerPreset != 'off') ...[
                       _divider(),
                       _choiceTile(context, Symbols.tune_rounded,
                           t.openEqualizerOption, t.equalizerBandsSubtitle,
@@ -3063,6 +3063,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ElevatedButton(
                             onPressed: () {
                               s.setEqualizerBands(bands);
+                              s.setEqualizerPreset('custom');
                               Navigator.pop(ctx);
                             },
                             child: Text(t.applyButton)),
