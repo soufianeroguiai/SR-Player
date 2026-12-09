@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/player_control_service.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/stream_strings.dart';
 import 'player_panel_kit.dart';
 
 class AudioSettingsPanel extends StatefulWidget {
@@ -21,6 +22,8 @@ class AudioSettingsPanel extends StatefulWidget {
   final double audioDelay;
   final ValueChanged<double> onAudioDelayChanged;
   final VoidCallback onAudioFilterSettingsChanged;
+  final bool audioOnly;
+  final ValueChanged<bool>? onAudioOnlyChanged;
   final VoidCallback onClose;
 
   const AudioSettingsPanel({
@@ -37,6 +40,8 @@ class AudioSettingsPanel extends StatefulWidget {
     required this.audioDelay,
     required this.onAudioDelayChanged,
     required this.onAudioFilterSettingsChanged,
+    this.audioOnly = false,
+    this.onAudioOnlyChanged,
     required this.onClose,
   });
 
@@ -91,6 +96,14 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
               onTap: widget.service.toggleMute,
             ),
           ),
+
+          if (widget.onAudioOnlyChanged != null)
+            PanelSwitchTile(
+              title: StreamStrings.of(context).audioOnlyTitle,
+              subtitle: StreamStrings.of(context).audioOnlyDesc,
+              value: widget.audioOnly,
+              onChanged: widget.onAudioOnlyChanged!,
+            ),
 
           if (widget.audioTracks.isNotEmpty) ...[
             PanelSectionTile(

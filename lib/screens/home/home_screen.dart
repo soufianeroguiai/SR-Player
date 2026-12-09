@@ -12,6 +12,8 @@ import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/stream_strings.dart';
+import '../../widgets/stream_url_dialog.dart';
 import '../settings/settings_screen.dart';
 import '../info_screen.dart';
 import '../playlist_screen.dart';
@@ -125,6 +127,22 @@ class _HomeScreenState extends State<HomeScreen>
     await context.read<LibraryProvider>().addRecent(video.path);
     if (!mounted) return;
     context.read<PlayerProvider>().openVideo(video);
+  }
+
+  /// تشغيل رابط شبكي: عنصر VideoItem مساره هو الرابط نفسه (media_kit يفتحه مباشرة).
+  Future<void> _openStreamDialog() async {
+    final url = await showStreamUrlDialog(context);
+    if (url == null || !mounted) return;
+    final uri = Uri.parse(url);
+    context.read<PlayerProvider>().openVideo(VideoItem(
+          id: url,
+          path: url,
+          name: streamDisplayName(uri),
+          size: 0,
+          modified: DateTime.now(),
+          folder: uri.host,
+          duration: Duration.zero,
+        ));
   }
 
   Future<void> _openByPath(String path) async {
@@ -780,6 +798,16 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                   ),
                 ),
+                if (_currentIndex == 0)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: _headerRoundBtn(
+                      cs,
+                      Icons.link_rounded,
+                      _openStreamDialog,
+                      tooltip: StreamStrings.of(context).title,
+                    ),
+                  ),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 240),
                   switchInCurve: Curves.easeOutCubic,

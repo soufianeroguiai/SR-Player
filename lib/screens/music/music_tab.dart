@@ -6,6 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/music_strings.dart';
 import '../../models/audio_item.dart';
 import '../../providers/music_provider.dart';
+import '../../widgets/alphabet_scroll_bar.dart';
 import 'music_group_screen.dart';
 import 'music_widgets.dart';
 
@@ -337,14 +338,19 @@ class _MusicTabState extends State<MusicTab> {
     }
     return RefreshIndicator(
       onRefresh: music.scan,
-      child: ListView.builder(
+      child: AlphabetIndexedScroll(
+        titles: [for (final a in list) a.title],
+        builder: (context, controller, keyFor) => ListView.builder(
+        controller: controller,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
         itemCount: list.length,
         itemBuilder: (_, i) {
           final song = list[i];
           final isCurrent = music.current == song;
-          return MusicSongTile(
+          return KeyedSubtree(
+            key: keyFor(i),
+            child: MusicSongTile(
             song: song,
             isCurrent: isCurrent,
             isPlaying: isCurrent && music.isPlaying,
@@ -357,9 +363,9 @@ class _MusicTabState extends State<MusicTab> {
             onToggleFavorite: () => music.toggleFavorite(song.path),
             onAddToPlaylist: () => showAddToPlaylistSheet(context, [song.path]),
             t: t,
-          );
+          ));
         },
-      ),
+      )),
     );
   }
 
@@ -394,7 +400,10 @@ class _MusicTabState extends State<MusicTab> {
 
     return RefreshIndicator(
       onRefresh: music.scan,
-      child: ListView.builder(
+      child: AlphabetIndexedScroll(
+        titles: [for (final k in shown) k.isEmpty ? '#' : k],
+        builder: (context, controller, keyFor) => ListView.builder(
+        controller: controller,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
         itemCount: shown.length,
@@ -402,7 +411,9 @@ class _MusicTabState extends State<MusicTab> {
           final key = shown[i];
           final songs = groups[key]!;
           final withArt = songs.where((e) => e.hasArt).firstOrNull;
-          return _GroupTile(
+          return KeyedSubtree(
+            key: keyFor(i),
+            child: _GroupTile(
             title: nameOf(key),
             subtitle: s.songsCount(songs.length),
             leadingSong: withArt,
@@ -424,9 +435,9 @@ class _MusicTabState extends State<MusicTab> {
                 ),
               ));
             },
-          );
+          ));
         },
-      ),
+      )),
     );
   }
 

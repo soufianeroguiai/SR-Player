@@ -8,6 +8,7 @@ class PlayerUIState extends ChangeNotifier {
   bool initialized = false;
   bool showControls = true;
   bool isLocked = false;
+  bool audioOnly = false; // وضع الصوت فقط (vid=no في mpv)
   bool showQuickActions = false;
   ActiveMenu currentMenu = ActiveMenu.none;
 

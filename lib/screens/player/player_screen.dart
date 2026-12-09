@@ -28,6 +28,7 @@ import '../../services/video_layout_calculator.dart';
 import '../../l10n/app_localizations.dart';
 import '../info_screen.dart';
 import 'player_controls.dart';
+import 'player_audio_only_view.dart';
 import 'player_panel_kit.dart';
 import 'player_audio_panel.dart';
 import 'player_subtitle_panel.dart';
@@ -1088,7 +1089,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               icon: frameMenu == ActiveMenu.subtitles
                   ? Symbols.subtitles_rounded
                   : frameMenu == ActiveMenu.audio
-                      ? Symbols.volume_up_rounded
+                      ? Symbols.audiotrack_rounded
                       : Symbols.tune_rounded,
               title: frameMenu == ActiveMenu.subtitles
                   ? t.subtitleSettings
@@ -1146,6 +1147,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           },
                           onAudioFilterSettingsChanged:
                               _service.applyPlayerSettings,
+                          audioOnly: _state.audioOnly,
+                          onAudioOnlyChanged: _service.setAudioOnly,
                           onClose: () {
                             _state.currentMenu = ActiveMenu.none;
                             _state.notifyListeners();
@@ -1431,7 +1434,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       onZoomPanChanged: (scale, offset) =>
                           _service.updateZoomPan(
                               scale: scale, offset: offset),
-                      child: Transform(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                      Transform(
                         alignment: Alignment.center,
                         transform: Matrix4.identity()
                           ..translate(_state.panOffset.dx, _state.panOffset.dy)
@@ -1446,6 +1452,15 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             visible: !useFlutterRenderer,
                           ),
                         ),
+                      ),
+                      if (_state.audioOnly)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: PlayerAudioOnlyView(
+                                title: _currentVideo.name),
+                          ),
+                        ),
+                        ],
                       ),
                     ),
 

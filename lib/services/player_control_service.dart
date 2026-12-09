@@ -98,7 +98,7 @@ class PlayerControlService {
 
     // خياران يتحكمان بنفس الشيء (إبقاء الشاشة مضاءة): نبقيها مضاءة فقط
     // إذا كانا مفعّلين معاً.
-    if (s.preventScreenLock && s.keepScreenOn) {
+    if (s.preventScreenLock && s.keepScreenOn && !state.audioOnly) {
       WakelockPlus.enable();
     } else {
       WakelockPlus.disable();
@@ -431,6 +431,11 @@ class PlayerControlService {
         }
       }
 
+      // الـ Player مشترك بين الفيديوهات: نضمن بداية بالفيديو (قد يكون vid=no
+      // بقي من جلسة سابقة بوضع الصوت فقط).
+      try {
+        await (player.platform as NativePlayer).setProperty('vid', 'auto');
+      } catch (_) {}
       await player.open(Media(video.path), play: false);
       player.setRate(state.speed);
 
@@ -1097,8 +1102,31 @@ class PlayerControlService {
     }
   }
 
-  void shareVideo() =>
+  void shareVideo() {
+    // رابط شبكي: نشارك الرابط نفسه بدل ملف محلي.
+    if (RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://').hasMatch(video.path)) {
+      Share.share(video.path, subject: video.name);
+    } else {
       Share.shareXFiles([XFile(video.path)], subject: video.name);
+    }
+  }
+
+  /// وضع الصوت فقط: يوقف إخراج الفيديو (vid=no) ويسمح للشاشة بالانطفاء.
+  Future<void> setAudioOnly(bool on) async {
+    state.audioOnly = on;
+    state.notifyListeners();
+    try {
+      final native = player.platform as NativePlayer;
+      await native.setProperty('vid', on ? 'no' : 'auto');
+    } catch (e) {
+      debugPrint('فشل تبديل وضع الصوت فقط: $e');
+    }
+    if (on) {
+      WakelockPlus.disable();
+    } else if (settingsProvider.preventScreenLock && settingsProvider.keepScreenOn) {
+      WakelockPlus.enable();
+    }
+  }
 
   void setSpeed(double sp) {
     sp = sp.clamp(0.25, maxSpeed).toDouble();

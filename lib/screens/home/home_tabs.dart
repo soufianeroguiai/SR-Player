@@ -6,6 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/video_item.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/player_provider.dart';
+import '../../widgets/alphabet_scroll_bar.dart';
 import '../../widgets/video_card.dart';
 import '../../widgets/video_thumbnail_loader.dart';
 import '../../widgets/wavy_progress.dart';
@@ -198,7 +199,10 @@ class LibraryTab extends StatelessWidget {
       );
     }
 
-    return CustomScrollView(
+    return AlphabetIndexedScroll(
+      titles: [for (final v in videos) v.name],
+      builder: (context, controller, keyFor) => CustomScrollView(
+      controller: controller,
       slivers: [
         heroWidget,
         if (gridView)
@@ -213,7 +217,9 @@ class LibraryTab extends StatelessWidget {
               delegate: SliverChildBuilderDelegate(
                 (_, i) {
                   final v = videos[i];
-                  return VideoGridCard(
+                  return KeyedSubtree(
+                      key: keyFor(i),
+                      child: VideoGridCard(
                     video: v,
                     isSelected: selectedVideos.contains(v),
                     isPlaying: v.path == currentVideoPath,
@@ -222,7 +228,7 @@ class LibraryTab extends StatelessWidget {
                         : () => onOpen(v),
                     onMoreTap: () => onMore(v),
                     onLongPress: () => onSelectionToggle(v),
-                  );
+                  ));
                 },
                 childCount: videos.length,
               ),
@@ -247,10 +253,12 @@ class LibraryTab extends StatelessWidget {
                   );
                   if (selectionMode ||
                       (onDismiss == null && onFavoriteSwipe == null)) {
-                    return rowCard;
+                    return KeyedSubtree(key: keyFor(i), child: rowCard);
                   }
                   final isFav = lib.isFavorite(v.path);
-                  return Dismissible(
+                  return KeyedSubtree(
+                    key: keyFor(i),
+                    child: Dismissible(
                     key: ValueKey('vid_${v.path}_$isFav'),
                     direction: DismissDirection.horizontal,
                     background: _favoriteBackground(context, isFav),
@@ -268,14 +276,14 @@ class LibraryTab extends StatelessWidget {
                       }
                     },
                     child: rowCard,
-                  );
+                  ));
                 },
                 childCount: videos.length,
               ),
             ),
           ),
       ],
-    );
+    ));
   }
 
   Widget _buildSeriesList(BuildContext context, bool selectionMode) {
@@ -303,7 +311,10 @@ class LibraryTab extends StatelessWidget {
       }
     }
 
-    return ListView.builder(
+    return AlphabetIndexedScroll(
+      titles: [for (final g in series) g.title],
+      builder: (context, controller, keyFor) => ListView.builder(
+      controller: controller,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
       itemCount: series.length,
       itemBuilder: (context, index) {
@@ -314,7 +325,9 @@ class LibraryTab extends StatelessWidget {
         );
         final seasons = group.seasons.keys.toList()..sort();
 
-        return Card(
+        return KeyedSubtree(
+          key: keyFor(index),
+          child: Card(
           margin: const EdgeInsets.only(bottom: 8),
           child: ExpansionTile(
             leading: const Icon(Symbols.live_tv_rounded),
@@ -336,9 +349,9 @@ class LibraryTab extends StatelessWidget {
                 ),
             ],
           ),
-        );
+        ));
       },
-    );
+    ));
   }
 
   Widget _buildEpisodeTile(
