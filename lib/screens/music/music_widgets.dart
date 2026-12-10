@@ -4,6 +4,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/music_strings.dart';
+import '../../l10n/stream_strings.dart';
+import '../clip_editor_screen.dart';
 import '../../models/audio_item.dart';
 import '../../providers/music_provider.dart';
 import '../../services/music_meta_service.dart';
@@ -197,7 +199,7 @@ Future<void> showAddToPlaylistSheet(
   }
 }
 
-enum SongAction { playNext, enqueue, favorite, addToPlaylist, removeFromList }
+enum SongAction { playNext, enqueue, favorite, addToPlaylist, trim, ringtone, removeFromList }
 
 /// صف أغنية بنمط Material 3 (يُستعمل في التبويب وشاشات المجموعات).
 class MusicSongTile extends StatelessWidget {
@@ -346,6 +348,26 @@ class MusicSongTile extends StatelessWidget {
                         case SongAction.addToPlaylist:
                           onAddToPlaylist();
                           break;
+                        case SongAction.trim:
+                          Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => ClipEditorScreen(
+                                      path: song.path,
+                                      name: song.title,
+                                      mode: ClipMode.audio,
+                                      sourceIsAudio: true)));
+                          break;
+                        case SongAction.ringtone:
+                          Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => ClipEditorScreen(
+                                      path: song.path,
+                                      name: song.title,
+                                      mode: ClipMode.ringtone,
+                                      sourceIsAudio: true)));
+                          break;
                         case SongAction.removeFromList:
                           onRemoveFromList?.call();
                           break;
@@ -366,6 +388,12 @@ class MusicSongTile extends StatelessWidget {
                       PopupMenuItem(
                           value: SongAction.addToPlaylist,
                           child: Text(s.addToPlaylist)),
+                      PopupMenuItem(
+                          value: SongAction.trim,
+                          child: Text(StreamStrings.of(context).menuTrimAudio)),
+                      PopupMenuItem(
+                          value: SongAction.ringtone,
+                          child: Text(StreamStrings.of(context).menuRingtone)),
                       if (onRemoveFromList != null)
                         PopupMenuItem(
                             value: SongAction.removeFromList,

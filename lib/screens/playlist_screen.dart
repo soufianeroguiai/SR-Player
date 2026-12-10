@@ -5,6 +5,7 @@ import '../models/video_item.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../widgets/video_card.dart';
+import '../widgets/clip_menu.dart';
 import '../widgets/expressive_header.dart';
 import '../l10n/app_localizations.dart';
 
@@ -79,6 +80,7 @@ class PlaylistScreen extends StatelessWidget {
       builder: (ctx) => SafeArea(
         child: Wrap(
           children: [
+            ...clipSheetTiles(context, ctx, video),
             ListTile(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
               contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),

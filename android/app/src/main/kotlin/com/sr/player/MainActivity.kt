@@ -1,13 +1,17 @@
 package com.sr.player
 
 import android.app.PictureInPictureParams
+import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.media.MediaMetadataRetriever
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.media.RingtoneManager
 import android.os.BatteryManager
+import android.os.Environment
+import android.provider.Settings
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
@@ -100,6 +104,44 @@ class MainActivity : FlutterActivity() {
                     if (m != null) updateMediaSession(m)
                     result.success(null)
                 }
+                "canWriteSettings" -> {
+                    result.success(Settings.System.canWrite(this))
+                }
+                "requestWriteSettings" -> {
+                    try {
+                        val i = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+                            data = Uri.parse("package:$packageName")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(i)
+                    } catch (e: Exception) {
+                    }
+                    result.success(null)
+                }
+                "saveAudioToStore" -> {
+                    val path = call.argument<String>("path")
+                    val name = call.argument<String>("displayName")
+                    val mime = call.argument<String>("mime") ?: "audio/mpeg"
+                    val folder = call.argument<String>("folder") ?: "Music"
+                    val kind = call.argument<String>("kind") ?: "music"
+                    if (path == null || name == null) {
+                        result.success(null)
+                    } else {
+                        thumbPool.execute {
+                            val uri = try {
+                                saveAudioToStore(path, name, mime, folder, kind)
+                            } catch (e: Throwable) {
+                                null
+                            }
+                            runOnUiThread { result.success(uri) }
+                        }
+                    }
+                }
+                "setDefaultRingtone" -> {
+                    val uri = call.argument<String>("uri")
+                    val kind = call.argument<String>("kind") ?: "ringtone"
+                    result.success(if (uri == null) false else setDefaultRingtone(uri, kind))
+                }
                 else -> result.notImplemented()
             }
         }
@@ -180,6 +222,70 @@ class MainActivity : FlutterActivity() {
             }
         } catch (e: Exception) {
             null
+        }
+    }
+
+    // ───────────────────────── الصوتيات: حفظ في المكتبة وتعيين النغمة ─────────────────────────
+
+    /// ينسخ ملفاً صوتياً إلى MediaStore (Music/Ringtones/Notifications/Alarms)
+    /// ويعيد content:// uri. على أندرويد 10+ بلا أي إذن تخزين.
+    private fun saveAudioToStore(
+        path: String, displayName: String, mime: String, folder: String, kind: String
+    ): String? {
+        val src = File(path)
+        if (!src.exists()) return null
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.Audio.Media.TITLE, displayName.substringBeforeLast('.'))
+            put(MediaStore.Audio.Media.IS_MUSIC, if (kind == "music") 1 else 0)
+            put(MediaStore.Audio.Media.IS_RINGTONE, if (kind == "ringtone") 1 else 0)
+            put(MediaStore.Audio.Media.IS_NOTIFICATION, if (kind == "notification") 1 else 0)
+            put(MediaStore.Audio.Media.IS_ALARM, if (kind == "alarm") 1 else 0)
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/")
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1)
+            val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val uri = contentResolver.insert(collection, values) ?: return null
+            try {
+                val out = contentResolver.openOutputStream(uri) ?: run {
+                    contentResolver.delete(uri, null, null)
+                    return null
+                }
+                out.use { o -> src.inputStream().use { it.copyTo(o) } }
+            } catch (e: Exception) {
+                contentResolver.delete(uri, null, null)
+                return null
+            }
+            val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            contentResolver.update(uri, done, null, null)
+            return uri.toString()
+        } else {
+            @Suppress("DEPRECATION")
+            val dir = File(Environment.getExternalStorageDirectory(), folder)
+            dir.mkdirs()
+            val dst = File(dir, displayName)
+            src.copyTo(dst, overwrite = true)
+            @Suppress("DEPRECATION")
+            values.put(MediaStore.MediaColumns.DATA, dst.absolutePath)
+            val uri = contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+            return uri?.toString()
+        }
+    }
+
+    /// يعيّن الـ uri نغمة افتراضية (رنين/إشعار/منبّه). يتطلب إذن WRITE_SETTINGS.
+    private fun setDefaultRingtone(uri: String, kind: String): Boolean {
+        return try {
+            val type = when (kind) {
+                "notification" -> RingtoneManager.TYPE_NOTIFICATION
+                "alarm" -> RingtoneManager.TYPE_ALARM
+                else -> RingtoneManager.TYPE_RINGTONE
+            }
+            RingtoneManager.setActualDefaultRingtoneUri(this, type, Uri.parse(uri))
+            true
+        } catch (e: Exception) {
+            false
         }
     }
 

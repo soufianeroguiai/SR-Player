@@ -14,6 +14,7 @@ import '../../providers/player_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/stream_strings.dart';
 import '../../widgets/stream_url_dialog.dart';
+import '../clip_editor_screen.dart';
 import '../settings/settings_screen.dart';
 import '../info_screen.dart';
 import '../playlist_screen.dart';
@@ -1322,6 +1323,54 @@ class _HomeScreenState extends State<HomeScreen>
                   onTap: () {
                     Navigator.pop(context);
                     _renameFile(video);
+                  }),
+              const SizedBox(height: 6),
+              _sheetTile(
+                  icon: Icons.content_cut_rounded,
+                  title: StreamStrings.of(context).menuCut,
+                  iconBg: cs.secondaryContainer,
+                  iconColor: cs.onSecondaryContainer,
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) =>
+                                ClipEditorScreen(
+                                    path: video.path,
+                                    name: video.name,
+                                    mode: ClipMode.video)));
+                  }),
+              _sheetTile(
+                  icon: Icons.gif_box_rounded,
+                  title: StreamStrings.of(context).menuGif,
+                  iconBg: cs.secondaryContainer,
+                  iconColor: cs.onSecondaryContainer,
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) =>
+                                ClipEditorScreen(
+                                    path: video.path,
+                                    name: video.name,
+                                    mode: ClipMode.gif)));
+                  }),
+              _sheetTile(
+                  icon: Icons.library_music_rounded,
+                  title: StreamStrings.of(context).menuToMusic,
+                  iconBg: cs.secondaryContainer,
+                  iconColor: cs.onSecondaryContainer,
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => ClipEditorScreen(
+                                path: video.path,
+                                name: video.name,
+                                mode: ClipMode.audio)));
                   }),
               const SizedBox(height: 6),
               _sheetTile(

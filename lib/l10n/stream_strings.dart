@@ -42,6 +42,54 @@ class StreamStrings {
   String get clipNeedPoints => _t('حدّد النقطتين A و B أولاً', 'Set points A and B first', "Définissez d'abord les points A et B");
   String get clipGifLimited => _t('الـ GIF محدود بـ 15 ثانية، قُصّ المقطع', 'GIF is limited to 15 s, clip was trimmed', 'GIF limité à 15 s, extrait raccourci');
 
+  // ── محرر القص / GIF (من قائمة ⋮ في بطاقة الفيديو) ──
+  String get menuCut => _t('قص الفيديو', 'Trim video', 'Couper la vidéo');
+  String get menuGif => _t('استخراج GIF', 'Extract GIF', 'Extraire un GIF');
+  String get setStartHere => _t('البداية هنا', 'Start here', 'Début ici');
+  String get setEndHere => _t('النهاية هنا', 'End here', 'Fin ici');
+  String get lengthLabel => _t('المدة', 'Length', 'Durée');
+  String get gifMaxHint => _t('الحد الأقصى 15 ثانية', 'max 15 s', 'max 15 s');
+  String get gifQuality => _t('جودة GIF', 'GIF quality', 'Qualité GIF');
+  String get qLow => _t('منخفضة', 'Low', 'Basse');
+  String get qMid => _t('متوسطة', 'Medium', 'Moyenne');
+  String get qHigh => _t('عالية', 'High', 'Haute');
+  String get accurateCut => _t('قص دقيق (أبطأ)', 'Accurate cut (slower)', 'Coupe précise (plus lent)');
+  String get accurateHint => _t(
+      'إعادة ترميز: يبدأ المقطع تماماً عند النقطة. بدونه يكون فورياً بلا فقد جودة',
+      'Re-encodes so the clip starts exactly at the point. Off = instant, lossless',
+      'Réencode pour démarrer exactement au point. Désactivé = instantané, sans perte');
+  String get saveToGallery => _t('حفظ في المعرض', 'Save to gallery', 'Enregistrer dans la galerie');
+
+  // ── صوتيات: قص أغنية / نغمة رنين / فيديو إلى موسيقى ──
+  String get menuTrimAudio => _t('قص جزء من الأغنية', 'Trim song', 'Couper le morceau');
+  String get menuRingtone => _t('تعيين كنغمة رنين', 'Set as ringtone', 'Définir comme sonnerie');
+  String get menuToMusic => _t('تحويل إلى موسيقى', 'Convert to music', 'Convertir en musique');
+  String get saveToMusic => _t('حفظ في الموسيقى', 'Save to music', 'Enregistrer dans la musique');
+  String get savedToMusic => _t('تم الحفظ في مجلد Music/SR Player', 'Saved to Music/SR Player', 'Enregistré dans Music/SR Player');
+  String get audioQuality => _t('جودة الصوت', 'Audio quality', 'Qualité audio');
+  String get ringtoneHint => _t('الحد الأقصى 40 ثانية (يُفضّل 30)', 'max 40 s (30 recommended)', 'max 40 s (30 conseillé)');
+  String get typeRingtone => _t('رنين', 'Ringtone', 'Sonnerie');
+  String get typeNotification => _t('إشعار', 'Notification', 'Notification');
+  String get typeAlarm => _t('منبّه', 'Alarm', 'Alarme');
+  String setAs(String kind) {
+    switch (kind) {
+      case 'notification':
+        return _t('تعيين كنغمة إشعار', 'Set as notification sound', 'Définir comme son de notification');
+      case 'alarm':
+        return _t('تعيين كنغمة منبّه', 'Set as alarm sound', "Définir comme son d'alarme");
+      default:
+        return _t('تعيين كنغمة رنين', 'Set as ringtone', 'Définir comme sonnerie');
+    }
+  }
+  String get ringtoneDone => _t('تم تعيين النغمة بنجاح', 'Sound set successfully', 'Son défini avec succès');
+  String get ringtoneFailed => _t('تعذّر تعيين النغمة', 'Could not set the sound', 'Impossible de définir le son');
+  String get permTitle => _t('إذن تعديل إعدادات النظام', 'Modify system settings', 'Modifier les paramètres système');
+  String get permBody => _t(
+      'لتعيين النغمة يحتاج التطبيق إذن "تعديل إعدادات النظام". افتح الإعدادات وفعّل الإذن ثم ارجع واضغط الزر مرة أخرى.',
+      'Setting a ringtone needs the "Modify system settings" permission. Open settings, allow it, then come back and tap the button again.',
+      'Pour définir une sonnerie, autorisez « Modifier les paramètres système », puis revenez et appuyez à nouveau.');
+  String get openSettings => _t('فتح الإعدادات', 'Open settings', 'Ouvrir les paramètres');
+
   // ── وضع الصوت فقط ──
   String get audioOnlyTitle => _t('وضع الصوت فقط', 'Audio only', 'Audio uniquement');
   String get audioOnlyDesc => _t(

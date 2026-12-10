@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/video_item.dart';
 import '../../widgets/video_card.dart';
+import '../../widgets/clip_menu.dart';
 import '../../widgets/expressive_header.dart';
 
 class VideoSearchDelegate extends SearchDelegate<VideoItem?> {
@@ -76,6 +77,7 @@ class VideoSearchDelegate extends SearchDelegate<VideoItem?> {
           close(context, results[i]);
           onOpen(results[i]);
         },
+        onMoreTap: () => showClipOptionsSheet(context, results[i]),
       ),
     );
   }

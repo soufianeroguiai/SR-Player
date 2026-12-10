@@ -3,7 +3,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/stream_strings.dart';
 import 'player_fit_mode.dart';
 import 'player_panel_kit.dart';
 
@@ -31,8 +30,6 @@ class PlayerSettingsPanel extends StatefulWidget {
   final VoidCallback? onSetRepeatA;
   final VoidCallback? onSetRepeatB;
   final VoidCallback? onClearRepeat;
-  /// تصدير المقطع بين A و B: true = GIF، false = فيديو.
-  final ValueChanged<bool>? onExportClip;
 
   final bool showStats;
   final VoidCallback? onToggleStats;
@@ -66,7 +63,6 @@ class PlayerSettingsPanel extends StatefulWidget {
     this.onSetRepeatA,
     this.onSetRepeatB,
     this.onClearRepeat,
-    this.onExportClip,
     this.showStats = false,
     this.onToggleStats,
     this.bookmarks = const [],
@@ -218,22 +214,6 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                   enabled: widget.repeatPointA != null,
                   onTap: widget.onSetRepeatB,
                 ),
-                if (widget.repeatPointB != null && widget.onExportClip != null) ...[
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.content_cut_rounded, color: Colors.white70, size: 20),
-                    title: Text(StreamStrings.of(context).clipSaveVideo,
-                        style: const TextStyle(color: Colors.white, fontSize: 13)),
-                    onTap: () => widget.onExportClip!(false),
-                  ),
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.gif_box_rounded, color: Colors.white70, size: 20),
-                    title: Text(StreamStrings.of(context).clipSaveGif,
-                        style: const TextStyle(color: Colors.white, fontSize: 13)),
-                    onTap: () => widget.onExportClip!(true),
-                  ),
-                ],
                 if (widget.repeatPointA != null)
                   ListTile(
                     dense: true,

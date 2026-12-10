@@ -2,18 +2,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// قائمة قابلة للتمرير مع شريط حروف جانبي للقفز السريع (A-Z / أ-ي / #).
+/// قائمة مع مقبض سحب سريع بأسلوب Material 3 Expressive:
+/// - لا يوجد شريط/مسار ثابت؛ يظهر مقبض نحيف فقط أثناء التمرير ثم يختفي.
+/// - اسحب المقبض فتتحرك القائمة معه، وتظهر فقاعة كبيرة بحرف العنصر الحالي.
 ///
-/// - الحروف تُستخرج من عناوين العناصر نفسها بترتيب ظهورها.
-/// - مع الترتيب حسب الاسم: الحروف بترتيب القائمة. مع ترتيب آخر (تاريخ/حجم/
-///   مدة): تُعرض الحروف مرتبة أبجدياً وتقفز لأول عنصر يبدأ بالحرف.
-/// - [builder] يستلم الـ controller ودالة [keyFor] التي تُلفّ بها أول عنصر
-///   لكل حرف (`KeyedSubtree(key: keyFor(i), child: ...)`) ليدقّق القفز.
+/// [builder] يستلم الـ controller (واجهة keyFor أُبقيت للتوافق وتعيد null).
 class AlphabetIndexedScroll extends StatefulWidget {
   final List<String> titles;
-  final Widget Function(
-          BuildContext context, ScrollController controller, Key? Function(int) keyFor)
-      builder;
+  final Widget Function(BuildContext context, ScrollController controller,
+      Key? Function(int) keyFor) builder;
   final double topInset;
   final double bottomInset;
 
@@ -25,6 +22,7 @@ class AlphabetIndexedScroll extends StatefulWidget {
     this.bottomInset = 100,
   });
 
+  /// الحرف المعروض لعنوان: لاتيني كبير، عربي موحّد (أ إ آ → ا)، وغيره '#'.
   static String labelOf(String title) {
     final t = title.trim();
     if (t.isEmpty) return '#';
@@ -44,195 +42,228 @@ class AlphabetIndexedScroll extends StatefulWidget {
 }
 
 class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
-  final ScrollController _controller = ScrollController();
-  final Map<String, GlobalKey> _keys = {};
-  List<String> _letters = const [];
-  Map<String, int> _first = const {};
-  bool _alphabetical = false;
+  static const double _handleW = 20;
+  static const double _handleH = 56;
+  static const double _bubbleSize = 64;
 
-  String? _active;
+  final ScrollController _controller = ScrollController();
   Timer? _hideTimer;
+  bool _visible = false;
+  bool _dragging = false;
+  String _letter = '';
+  double _dragFrac = 0;
+  double _track = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onScroll);
+  }
 
   @override
   void dispose() {
     _hideTimer?.cancel();
+    _controller.removeListener(_onScroll);
     _controller.dispose();
     super.dispose();
   }
 
-  void _analyze() {
-    final order = <String>[];
-    final first = <String, int>{};
-    var contiguous = true;
-    String? prev;
-    for (var i = 0; i < widget.titles.length; i++) {
-      final l = AlphabetIndexedScroll.labelOf(widget.titles[i]);
-      if (l == prev) continue;
-      if (first.containsKey(l)) {
-        contiguous = false; // الحرف عاد للظهور: القائمة ليست مرتبة أبجدياً
-      } else {
-        first[l] = i;
-        order.add(l);
-      }
-      prev = l;
-    }
-    _alphabetical = order.length >= 2;
-    _first = _alphabetical ? first : const {};
-    if (!_alphabetical) {
-      _letters = const [];
-      return;
-    }
-    // مرتبة حسب الاسم: الحروف بترتيب ظهورها. غير ذلك (تاريخ/حجم/مدة):
-    // نعرض الحروف مرتبة أبجدياً، والضغط على حرف يقفز لأول عنصر يبدأ به.
-    if (!contiguous) {
-      order.sort((x, y) {
-        if (x == '#') return -1;
-        if (y == '#') return 1;
-        return x.compareTo(y);
-      });
-    }
-    _letters = order;
+  bool get _scrollable =>
+      _controller.hasClients &&
+      _controller.position.hasContentDimensions &&
+      _controller.position.maxScrollExtent > 1;
+
+  double get _frac {
+    if (!_scrollable) return 0;
+    final p = _controller.position;
+    return (p.pixels / p.maxScrollExtent).clamp(0.0, 1.0).toDouble();
   }
 
-  Key? _keyFor(int i) {
-    if (!_alphabetical || i >= widget.titles.length) return null;
-    final l = AlphabetIndexedScroll.labelOf(widget.titles[i]);
-    if (_first[l] != i) return null;
-    return _keys.putIfAbsent(l, () => GlobalKey());
+  void _onScroll() {
+    if (!_scrollable) return;
+    if (!_visible && mounted) setState(() => _visible = true);
+    _scheduleHide();
   }
 
-  void _jumpTo(String letter) {
-    final c = _controller;
-    if (!c.hasClients) return;
+  void _scheduleHide() {
+    _hideTimer?.cancel();
+    if (_dragging) return;
+    _hideTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted && !_dragging) setState(() => _visible = false);
+    });
+  }
+
+  String _letterAtFrac(double f) {
     final n = widget.titles.length;
-    final idx = _first[letter] ?? 0;
-    final max = c.position.maxScrollExtent;
-    final approx = n <= 1 ? 0.0 : (idx / n * max).clamp(0.0, max).toDouble();
-    c.jumpTo(approx);
-    // تدقيق: العنصر الأول للحرف صار مبنيًا غالبًا، نُحاذيه لأعلى القائمة.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = _keys[letter]?.currentContext;
-      if (ctx != null && ctx.mounted) {
-        Scrollable.ensureVisible(ctx,
-            alignment: 0.0, duration: Duration.zero);
-      }
+    if (n == 0) return '';
+    final idx = (f * (n - 1)).round().clamp(0, n - 1);
+    return AlphabetIndexedScroll.labelOf(widget.titles[idx]);
+  }
+
+  void _dragStart() {
+    _hideTimer?.cancel();
+    _dragFrac = _frac;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _dragging = true;
+      _visible = true;
+      _letter = _letterAtFrac(_dragFrac);
     });
   }
 
-  void _select(String letter) {
-    if (_active != letter) {
+  void _dragUpdate(double dy) {
+    if (!_scrollable) return;
+    _dragFrac = (_dragFrac + dy / _track).clamp(0.0, 1.0).toDouble();
+    _controller.jumpTo(_dragFrac * _controller.position.maxScrollExtent);
+    final l = _letterAtFrac(_dragFrac);
+    if (l != _letter) {
       HapticFeedback.selectionClick();
-      setState(() => _active = letter);
+      setState(() => _letter = l);
     }
-    _jumpTo(letter);
-    _hideTimer?.cancel();
   }
 
-  void _release() {
-    _hideTimer?.cancel();
-    _hideTimer = Timer(const Duration(milliseconds: 600), () {
-      if (mounted) setState(() => _active = null);
-    });
-  }
-
-  String? _letterAt(double dy, double height) {
-    if (_letters.isEmpty || height <= 0) return null;
-    final i = (dy / height * _letters.length)
-        .floor()
-        .clamp(0, _letters.length - 1);
-    return _letters[i];
+  void _dragEnd() {
+    setState(() => _dragging = false);
+    _scheduleHide();
   }
 
   @override
   Widget build(BuildContext context) {
-    _analyze();
     final cs = Theme.of(context).colorScheme;
-    final list = widget.builder(context, _controller, _keyFor);
-    if (!_alphabetical) return list;
+    final list = widget.builder(context, _controller, (_) => null);
+    if (widget.titles.length < 2) return list;
+
+    final show = _visible || _dragging;
 
     return Stack(
       children: [
         list,
         PositionedDirectional(
-          end: 0,
+          end: 2,
           top: widget.topInset,
           bottom: widget.bottomInset,
+          width: _handleW + 8,
           child: LayoutBuilder(builder: (context, box) {
-            final h = box.maxHeight;
-            final cell = h / _letters.length;
-            final fontSize = cell.clamp(9.0, 14.0).toDouble() - 1;
-            return GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTapDown: (d) {
-                final l = _letterAt(d.localPosition.dy, h);
-                if (l != null) _select(l);
-              },
-              onTapUp: (_) => _release(),
-              onTapCancel: _release,
-              onVerticalDragStart: (d) {
-                final l = _letterAt(d.localPosition.dy, h);
-                if (l != null) _select(l);
-              },
-              onVerticalDragUpdate: (d) {
-                final l = _letterAt(d.localPosition.dy, h);
-                if (l != null) _select(l);
-              },
-              onVerticalDragEnd: (_) => _release(),
-              onVerticalDragCancel: _release,
-              child: Container(
-                width: 26,
-                height: h,
-                decoration: BoxDecoration(
-                  color: _active != null
-                      ? cs.surfaceContainerHighest.withValues(alpha: 0.85)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            _track = (box.maxHeight - _handleH).clamp(1.0, double.infinity);
+            return AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final y = _frac * _track;
+                return Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                    for (final l in _letters)
-                      Text(
-                        l,
-                        style: TextStyle(
-                          fontSize: fontSize,
-                          height: 1,
-                          fontWeight: l == _active
-                              ? FontWeight.w800
-                              : FontWeight.w600,
-                          color: l == _active
-                              ? cs.primary
-                              : cs.onSurfaceVariant,
+                    PositionedDirectional(
+                      end: 0,
+                      top: y - (_bubbleSize - _handleH) / 2,
+                      child: IgnorePointer(
+                        ignoring: !show,
+                        child: AnimatedOpacity(
+                          opacity: show ? 1 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: SizedBox(
+                            width: _handleW + 8,
+                            height: _bubbleSize,
+                            child: OverflowBox(
+                              alignment: AlignmentDirectional.centerEnd,
+                              minWidth: 0,
+                              maxWidth: 200,
+                              child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // الفقاعة: تظهر أثناء السحب فقط
+                              IgnorePointer(
+                                child: AnimatedScale(
+                                  scale: _dragging ? 1 : 0.4,
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  duration: const Duration(milliseconds: 160),
+                                  curve: Curves.easeOutBack,
+                                  child: AnimatedOpacity(
+                                    opacity: _dragging ? 1 : 0,
+                                    duration: const Duration(milliseconds: 120),
+                                    child: Container(
+                                      width: _bubbleSize,
+                                      height: _bubbleSize,
+                                      margin: const EdgeInsetsDirectional.only(
+                                          end: 10),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: cs.primaryContainer,
+                                        borderRadius:
+                                            const BorderRadiusDirectional.only(
+                                          topStart: Radius.circular(22),
+                                          bottomStart: Radius.circular(22),
+                                          topEnd: Radius.circular(22),
+                                          bottomEnd: Radius.circular(8),
+                                        ),
+                                        boxShadow: const [
+                                          BoxShadow(
+                                              color: Color(0x40000000),
+                                              blurRadius: 10,
+                                              offset: Offset(0, 3)),
+                                        ],
+                                      ),
+                                      child: Text(
+                                        _letter,
+                                        style: TextStyle(
+                                          fontSize: 32,
+                                          height: 1,
+                                          fontWeight: FontWeight.w700,
+                                          color: cs.onPrimaryContainer,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              // المقبض
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onVerticalDragStart: (_) => _dragStart(),
+                                onVerticalDragUpdate: (d) =>
+                                    _dragUpdate(d.delta.dy),
+                                onVerticalDragEnd: (_) => _dragEnd(),
+                                onVerticalDragCancel: _dragEnd,
+                                child: SizedBox(
+                                  width: _handleW + 8,
+                                  height: _handleH,
+                                  child: Center(
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 150),
+                                      width: _dragging ? _handleW : 12,
+                                      height: _handleH,
+                                      decoration: BoxDecoration(
+                                        color: cs.primary,
+                                        borderRadius:
+                                            BorderRadius.circular(_handleW / 2),
+                                        boxShadow: const [
+                                          BoxShadow(
+                                              color: Color(0x33000000),
+                                              blurRadius: 6,
+                                              offset: Offset(0, 2)),
+                                        ],
+                                      ),
+                                      child: _dragging
+                                          ? Icon(Icons.unfold_more_rounded,
+                                              size: 16, color: cs.onPrimary)
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          ),
+                          ),
                         ),
                       ),
+                    ),
                   ],
-                ),
-              ),
+                );
+              },
             );
           }),
         ),
-        if (_active != null)
-          Center(
-            child: IgnorePointer(
-              child: Container(
-                width: 72,
-                height: 72,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: cs.primaryContainer.withValues(alpha: 0.95),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Text(
-                  _active!,
-                  style: TextStyle(
-                    fontSize: 36,
-                    fontWeight: FontWeight.w700,
-                    color: cs.onPrimaryContainer,
-                  ),
-                ),
-              ),
-            ),
-          ),
       ],
     );
   }

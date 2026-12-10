@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../widgets/video_card.dart';
+import '../widgets/clip_menu.dart';
 import '../widgets/expressive_header.dart';
 
 class FavoritesScreen extends StatelessWidget {
@@ -37,7 +38,7 @@ class FavoritesScreen extends StatelessWidget {
                         context.read<PlayerProvider>().openVideo(videos[i]);
                         Navigator.pop(context);
                       },
-                      onMoreTap: null,
+                      onMoreTap: () => showClipOptionsSheet(context, videos[i]),
                     ),
                   ),
           ),
