@@ -21,9 +21,8 @@ class PlayerProvider extends ChangeNotifier {
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<Duration>? _durationSubscription;
 
-  // ── إشعار الفيديو وشاشة القفل ──
-  // أزرار التالي/السابق تحتاج طابور الفيديوهات الذي تملكه PlayerScreen، لذا
-  // تسجّل الشاشة دوالها هنا وتُلغيها عند إغلاقها.
+  Future<void>? _closingFuture;
+
   Future<void> Function()? _onSkipNext;
   Future<void> Function()? _onSkipPrevious;
   bool Function()? _canSkip;
@@ -33,53 +32,28 @@ class PlayerProvider extends ChangeNotifier {
   bool _syncPlaying = false;
   double _syncRate = 1.0;
 
-  // ── تركيز الصوت (مكالمات، فصل السماعة، تطبيقات أخرى) ──
   AudioSession? _audioSession;
   bool _audioSessionInit = false;
   bool _resumeAfterInterruption = false;
   double? _preDuckVolume;
   final List<StreamSubscription> _audioSubs = [];
 
-  /// نص الترجمة الخام (غير منظَّف) القادم مباشرة من mpv. هذا هو **المصدر
-  /// المشترك الوحيد** للترجمة بين الشاشة الكاملة والشاشة المصغّرة، لأنه
-  /// يعيش داخل PlayerProvider الذي لا يُدمَّر أبداً عند التصغير (بعكس
-  /// PlayerControlService الخاص بـ PlayerScreen الذي يُدمَّر مع الشاشة).
-  /// كل عارض (شاشة كاملة أو مصغّرة) يُطبِّق SubtitleParser.clean() بنفس
-  /// الإعدادات الحية من SettingsProvider، فتكون النتيجة مطابقة تماماً
-  /// ومحدَّثة لحظياً فالحالتين.
   final ValueNotifier<String?> rawSubtitleText = ValueNotifier<String?>(null);
-
-  /// true إذا كان يجب استخدام عارض mpv الأصلي للترجمة (ASS/SSA مع تأثيرات)
-  /// بدل عارض فلاتر المخصَّص. تُحدَّثها PlayerScreen كل مرة تتغيّر فيها،
-  /// وتقرؤها الشاشة المصغّرة أيضاً حتى يتطابق السلوك تماماً.
-  final ValueNotifier<bool> useNativeSubtitleRendering = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> useNativeSubtitleRendering =
+      ValueNotifier<bool>(false);
 
   PlayerProvider() {
-    // مهم: منذ ما صرنا نُفعّل PiP الحقيقي مباشرة من onUserLeaveHint() على
-    // الجانب الأصلي (أندرويد)، صار بالإمكان دخول PiP وقت مشاهدة الفيديو
-    // بملء الشاشة (isMini لازال false) بمجرد الضغط على زر الرئيسية، بدون
-    // المرور أبداً بـ minimize()/minimizeAndStartPipIfNeeded(). لو بقينا
-    // معتمدين فقط على isMini لتحديد ما يُعرض، فـ RootScreen غايبقى يعرض
-    // PlayerScreen الكامل (بكل عناصر التحكم الكبيرة) مضغوطاً داخل نافذة
-    // PiP الصغيرة، وهذا خطأ بصري. لهذا نستمع هنا لحالة PiP الحقيقية
-    // القادمة من أندرويد ونُزامن isMini معها فوراً بمجرد دخول PiP فعلياً،
-    // بغض النظر عن كيف تم تفعيله.
     PipService.isInPipMode.addListener(_onSystemPipModeChanged);
     PipService.onVideoMediaAction = _onVideoMediaAction;
   }
 
   void _onSystemPipModeChanged() {
     if (PipService.isInPipMode.value) {
-      // دخول PiP فعلياً (بغض النظر عن السبب) - نُزامن isMini معه.
       if (!_isMini) {
         _isMini = true;
         notifyListeners();
       }
     } else {
-      // المستخدم رجع للتطبيق من نافذة PiP الحقيقية (بالضغط على زر
-      // التكبير مثلاً). كانت هذه الحالة ناقصة سابقاً: isMini كان يبقى
-      // true للأبد، فيبان المشغّل المصغّر داخل التطبيق بدل الشاشة الكاملة
-      // رغم أن نية المستخدم بالضغط على "تكبير" كانت الرجوع للشاشة الكاملة.
       if (_isMini) {
         _isMini = false;
         notifyListeners();
@@ -94,9 +68,6 @@ class PlayerProvider extends ChangeNotifier {
   VideoItem? get currentVideo => _currentVideo;
   bool get isPlaying => _isPlaying;
 
-  // يُحدَّد من إعداد autoPipOnBackground (تضبطه PlayerScreen). بدونه كان
-  // Kotlin يدخل PiP تلقائياً كلما كان الفيديو يعمل، حتى لو أوقف المستخدم
-  // الإعداد.
   bool _autoPipEnabled = false;
 
   void setAutoPipEnabled(bool v) {
@@ -105,25 +76,26 @@ class PlayerProvider extends ChangeNotifier {
     _syncPipEligibility();
   }
 
-  /// الدخول التلقائي إلى PiP عند مغادرة التطبيق مسموح فقط إذا كان الفيديو
-  /// يعمل، وكان إعداد الدخول التلقائي مفعّلاً أو المشغّل مصغّراً (زر PiP).
   void _syncPipEligibility() {
     PipService.setEligible(_isPlaying && (_autoPipEnabled || _isMini));
+  }
+
+  Future<void> _waitForClose() async {
+    final f = _closingFuture;
+    if (f == null) return;
+    try {
+      await f;
+    } catch (_) {}
+    if (identical(_closingFuture, f)) _closingFuture = null;
   }
 
   void initPlayer() {
     if (_player == null) {
       _player = Player();
       _controller = VideoController(_player!);
-      // نستمع لتيار حالة التشغيل الحقيقي من media_kit ونُبلِغ الجانب
-      // الأصلي (Android) بأهلية PiP باستمرار، حتى يكون جاهزاً وقت
-      // onUserLeaveHint() بدل انتظار رد من Dart فتلك اللحظة بالذات.
       _playingSubscription = _player!.stream.playing.listen((playing) {
         _isPlaying = playing;
         _syncPipEligibility();
-        // عند بدء التشغيل: نطلب تركيز الصوت، ونبدأ الخدمة الأمامية/الإشعار
-        // (تُبقي الصوت شغّالاً بعد قفل الشاشة وتعرض أزرار التحكم). عند
-        // الإيقاف المؤقت يبقى الإشعار (بزر تشغيل) حتى إغلاق المشغّل.
         if (playing) _activateAudioFocus();
         _pushVideoSession();
         notifyListeners();
@@ -132,8 +104,6 @@ class PlayerProvider extends ChangeNotifier {
       _durationSubscription = _player!.stream.duration.listen((d) {
         if (d > Duration.zero) _pushVideoSession();
       });
-      // مصدر الترجمة الوحيد المشترك بين الشاشة الكاملة والمصغّرة - يبقى
-      // حياً طالما الفيديو مفتوح، بغض النظر عن حالة isMini.
       _subtitleSubscription = _player!.stream.subtitle.listen((lines) {
         rawSubtitleText.value = lines.isNotEmpty ? lines.join('\n') : null;
       });
@@ -141,15 +111,11 @@ class PlayerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// الخدمة الأمامية مشتركة مع الموسيقى: لا نوقفها إن كانت أغنية تعمل.
   void _stopServiceUnlessMusic() {
     if (MusicProvider.instance?.isPlaying ?? false) return;
     BackgroundPlaybackService.stop();
   }
 
-  // ───────────────────── إشعار الفيديو (MediaSession) ─────────────────────
-
-  /// تسجّلها PlayerScreen (التالي/السابق + هل يوجد أكثر من فيديو في الطابور).
   void setSkipHandlers({
     Future<void> Function()? next,
     Future<void> Function()? previous,
@@ -171,7 +137,6 @@ class PlayerProvider extends ChangeNotifier {
     final video = _currentVideo;
     final p = _player;
     if (video == null || p == null) return;
-    // فيديو متوقف لا يبدأ الخدمة ولا يأخذ الإشعار من الموسيقى.
     if (!_isPlaying && BackgroundPlaybackService.mode != 'video') return;
     final pos = p.state.position.inMilliseconds;
     final rate = p.state.rate;
@@ -191,12 +156,11 @@ class PlayerProvider extends ChangeNotifier {
     );
   }
 
-  /// قفزة في الموضع (seek من المستخدم) تُحدّث شريط الإشعار؛ التقدّم العادي
-  /// يستقرئه النظام وحده من آخر حالة أرسلناها.
   void _onPositionTick(Duration pos) {
     if (BackgroundPlaybackService.mode != 'video') return;
     final elapsed = DateTime.now().difference(_syncAt).inMilliseconds;
-    final expected = _syncPosMs + (_syncPlaying ? (elapsed * _syncRate).round() : 0);
+    final expected =
+        _syncPosMs + (_syncPlaying ? (elapsed * _syncRate).round() : 0);
     if ((pos.inMilliseconds - expected).abs() > 1500) _pushVideoSession();
   }
 
@@ -228,8 +192,6 @@ class PlayerProvider extends ChangeNotifier {
     }
   }
 
-  // ───────────────────── تركيز الصوت (audio_session) ─────────────────────
-
   Future<void> _ensureAudioSession() async {
     if (_audioSessionInit) return;
     _audioSessionInit = true;
@@ -238,7 +200,6 @@ class PlayerProvider extends ChangeNotifier {
       await s.configure(AudioSessionConfiguration.music());
       _audioSession = s;
       _audioSubs.add(s.interruptionEventStream.listen(_onInterruption));
-      // سحب السماعة أو انقطاع البلوتوث: إيقاف مؤقت فوراً.
       _audioSubs.add(s.becomingNoisyEventStream.listen((_) {
         if (_isPlaying) _player?.pause();
       }));
@@ -264,14 +225,12 @@ class PlayerProvider extends ChangeNotifier {
           p.setVolume(30);
           break;
         case AudioInterruptionType.pause:
-          // مكالمة أو تطبيق مؤقت: نوقف ونستأنف عند انتهاء المقاطعة.
           if (_isPlaying) {
             _resumeAfterInterruption = true;
             p.pause();
           }
           break;
         case AudioInterruptionType.unknown:
-          // فقدان دائم للتركيز (تطبيق آخر بدأ تشغيلاً): نوقف بلا استئناف تلقائي.
           _resumeAfterInterruption = false;
           if (_isPlaying) p.pause();
           break;
@@ -305,9 +264,9 @@ class PlayerProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void openVideo(VideoItem video) {
-    // الفيديو والموسيقى لا يعملان معاً
+  Future<void> openVideo(VideoItem video) async {
     MusicProvider.instance?.pause();
+    await _waitForClose();
     _currentVideo = video;
     _isMini = false;
     _isHidden = false;
@@ -327,8 +286,6 @@ class PlayerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// تستدعيها PlayerScreen كل مرة تُعيد فيها حساب قرار "عارض فلاتر مقابل
-  /// عارض mpv الأصلي" حتى تقرأ الشاشة المصغّرة نفس القرار بالضبط.
   void updateUseNativeSubtitleRendering(bool value) {
     if (useNativeSubtitleRendering.value != value) {
       useNativeSubtitleRendering.value = value;
@@ -372,7 +329,6 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   void closePlayer() {
-    // ✅ حماية من الإغلاق المزدوج: إذا أُغلق المشغّل مسبقاً لا نفعل شيئاً
     final playerToDispose = _player;
     _player = null;
     _controller = null;
@@ -396,9 +352,13 @@ class PlayerProvider extends ChangeNotifier {
     _releaseAudioFocus();
 
     if (playerToDispose != null) {
-      // dispose عملية async، لذا try/catch العادي لا يلتقط أخطاءها
-      playerToDispose.stop().catchError((_) {}).whenComplete(() {
-        playerToDispose.dispose().catchError((_) {});
+      _closingFuture = playerToDispose
+          .stop()
+          .catchError((_) {})
+          .whenComplete(() async {
+        try {
+          await playerToDispose.dispose();
+        } catch (_) {}
       });
     }
 

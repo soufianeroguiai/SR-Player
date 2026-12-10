@@ -17,7 +17,7 @@ import '../models/playlist.dart';
 import '../providers/library_provider.dart';
 import '../providers/settings_provider.dart';
 import 'subtitle_service.dart';
-import 'eq_filter.dart';
+import 'equalizer_service.dart';
 import 'smart_enhance_service.dart';
 import 'video_info_service.dart';
 import '../screens/player/player_state.dart';
@@ -27,29 +27,22 @@ import '../l10n/app_localizations.dart';
 class PlayerControlService {
   final Player player;
   final PlayerUIState state;
-  // كان final سابقاً - جعلناه قابلاً للتحديث لأن "التالي/السابق" يغيّران
-  // الملف المُشغَّل فعلياً بدون إعادة بناء الشاشة؛ بدون هذا التحديث كانت
-  // دوال أخرى بالخدمة (إضافة للمفضلة، إضافة لقائمة تشغيل، الإشارات
-  // المرجعية) تستمر فالإشارة للفيديو الأصلي القديم رغم تغيّر ما يُشغَّل
-  // فعلياً.
   VideoItem video;
   final LibraryProvider libraryProvider;
   final SettingsProvider settingsProvider;
   final BuildContext context;
   SharedPreferences? _prefs;
   Timer? _saveTimer;
-  Timer? _afCheckTimer;
-  String? _lastAf;
   int _afRate = 0;
   StreamSubscription? _audioParamsSub;
   DateTime? _lastPositionSave;
   Timer? _hideTimer;
   double? _preLongPressSpeed;
   Timer? _sleepTimer;
+  Timer? _rewindTimer;
+  List<VideoItem>? _preShuffleQueue;
   final List<StreamSubscription> _playerSubscriptions = [];
 
-  // يُستدعى فور تغيّر الفيديو المُشغَّل فعلياً (بعد التالي/السابق)، حتى
-  // تقدر الواجهة (PlayerScreen) تُحدِّث العنوان وباقي العناصر المرتبطة.
   void Function(VideoItem newVideo)? onVideoChanged;
 
   PlayerControlService({
@@ -70,7 +63,6 @@ class PlayerControlService {
     _audioParamsSub?.cancel();
   }
 
-  // ---------- تطبيق إعدادات المشغل ----------
   Future<void> applyPlayerSettings() async {
     final s = settingsProvider;
     final native = player.platform as NativePlayer;
@@ -82,8 +74,6 @@ class PlayerControlService {
         player.setPlaylistMode(PlaylistMode.single);
         break;
       case 'playlist':
-        // نفتح Media واحداً فقط، لذا PlaylistMode.loop كان يكرر الفيديو
-        // الحالي بدل القائمة. تكرار الطابور يُعالَج في _onPlaybackCompleted.
         player.setPlaylistMode(PlaylistMode.none);
         break;
       default:
@@ -96,16 +86,12 @@ class PlayerControlService {
       await native.setProperty('audio-pitch-correction', 'no');
     }
 
-    // خياران يتحكمان بنفس الشيء (إبقاء الشاشة مضاءة): نبقيها مضاءة فقط
-    // إذا كانا مفعّلين معاً.
     if (s.preventScreenLock && s.keepScreenOn && !state.audioOnly) {
       WakelockPlus.enable();
     } else {
       WakelockPlus.disable();
     }
 
-    // تشغيل منخفض التأخير (أفضل جهد): تقليل التخزين المؤقت وتفعيل
-    // حيل التأخير فـ mpv، وإرجاع القيم الافتراضية عند التعطيل.
     if (s.lowLatencyPlayback) {
       await native.setProperty('video-latency-hacks', 'yes');
       await native.setProperty('cache-pause', 'no');
@@ -142,51 +128,56 @@ class PlayerControlService {
         player.pause();
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppLocalizations.of(context)!.sleepTimerStoppedMessage)),
+            SnackBar(
+                content: Text(
+                    AppLocalizations.of(context)!.sleepTimerStoppedMessage)),
           );
         }
       });
     }
   }
 
-  // بريسات المعادل الجاهزة (10 نطاقات: 60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000 هرتز)
-  static const Map<String, List<double>> equalizerPresets = {
-    'off': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    'rock': [5, 4, 2, 0, -1, 0, 2, 4, 5, 5],
-    'pop': [-1, 2, 4, 3, 0, -1, -1, 2, 3, 3],
-    'movie': [4, 3, 2, 1, 0, 1, 2, 3, 3, 4],
-    'classical': [3, 2, 0, 0, -1, -1, 0, 2, 3, 4],
-    'jazz': [2, 1, 0, 1, 2, 2, 1, 1, 2, 3],
-    'speech': [-3, -2, 0, 3, 5, 5, 4, 2, 0, -1],
-  };
+  Future<void> _applyActualVolume() async {
+    try {
+      final native = player.platform as NativePlayer;
+      double baseVolume = state.volumeLevel;
+      if (baseVolume < 0.05) baseVolume = 0.5;
+      final effective =
+          (baseVolume * state.audioBoost * 100).clamp(0.0, 300.0);
+      await native.setProperty('volume', effective.toStringAsFixed(1));
+    } catch (e) {
+      debugPrint('فشل تطبيق مستوى الصوت: $e');
+    }
+  }
 
-  // ---------- تطبيق إعدادات الصوت ----------
+  Future<void> _applyAudioDelay() async {
+    try {
+      final native = player.platform as NativePlayer;
+      final delayMs = state.audioDelay;
+      await native.setProperty(
+          'audio-delay', (delayMs / 1000.0).toStringAsFixed(3));
+    } catch (e) {
+      debugPrint('فشل تطبيق تأخير الصوت: $e');
+    }
+  }
+
+  Future<void> setAudioDelay(double delayMs) async {
+    state.audioDelay = delayMs.clamp(-5000.0, 5000.0);
+    state.notifyListeners();
+    await _applyAudioDelay();
+  }
+
   Future<void> applyAudioSettings() async {
     final s = settingsProvider;
     final native = player.platform as NativePlayer;
 
-    // --- مستوى الصوت (0-100%) فقط، بلا أي علاقة بالتعزيز ---
-    double baseVolume = state.volumeLevel;
-    if (baseVolume < 0.05) baseVolume = 0.5;
-    player.setVolume((baseVolume * 100).clamp(0.0, 100.0));
-    // ---------------------------------------
+    await native.setProperty('volume-max', '300');
+    await _applyActualVolume();
+    await _applyAudioDelay();
 
-    await native.setProperty('audio-delay', (s.audioDelayMs / 1000.0).toStringAsFixed(3));
-    // ReplayGain مدعومة بشكل أصلي فـ mpv (كتقرا بيانات الملف نفسها)، أدق
-    // من محاولة تصحيحها يدويًا بمرشح صوتي.
     await native.setProperty('replaygain', s.replayGain ? 'track' : 'no');
 
-    // كل المرشحات تُبنى بصياغة libavfilter الأصلية وتُمرَّر لـ mpv داخل
-    // مرشح واحد `lavfi=[...]`. كانت الصياغة السابقة تمرّر وسائط مبهمة لـ mpv
-    // (firequalizer=gain=5:4:..، superequalizer=1.2:1.1.. ، stereotools=mode=mono)
-    // فيفشل المرشح فتفشل السلسلة كلها بصمت: لا معادل ولا تعزيز ولا موازنة.
     final List<String> filters = [];
-
-    // التعزيز (100%-300%) مستقل كليًا عن مستوى الصوت، مطبّق كمرشح صوتي حقيقي
-    // بدل الاعتماد على volume الأصلي لـ mpv (اللي محدود عادة بـ 130%).
-    if (state.audioBoost > 1.01) {
-      filters.add('volume=${state.audioBoost.toStringAsFixed(2)}');
-    }
 
     if (s.audioBalance.abs() > 0.01) {
       final left = (1.0 - s.audioBalance).clamp(0.0, 1.0);
@@ -207,13 +198,9 @@ class PlayerControlService {
         filters.add('pan=stereo|c0=c1|c1=c1');
         break;
       case 'downmix51':
-        // تحويل أي تخطيط قنوات إلى ستيريو بمصفوفة الدمج الافتراضية (يعمل
-        // أيضًا مع ملفات الستيريو؛ pan بأسماء قنوات 5.1 كان يفشل معها).
         filters.add('aformat=channel_layouts=stereo');
         break;
       case 'stereo':
-        // الوضع الافتراضي: لا نضيف أي مرشح (mpv يحوّل للستيريو بنفسه حسب
-        // جهاز الإخراج). وضع مرشح هنا كان يمسّ مسار الصوت في كل فيديو.
         break;
       case 'surround':
         filters.add('surround');
@@ -225,8 +212,6 @@ class PlayerControlService {
     }
 
     if (s.bassBoost) {
-      // رفع منخفضات ببساطة وبلا تأخير (superequalizer يضيف تأخيرًا ويحتاج
-      // 18 وسيطًا بأسماء).
       filters.add('bass=g=6:f=100');
     }
 
@@ -234,18 +219,13 @@ class PlayerControlService {
       filters.add('surround');
     }
 
-    // المعادل الرسومي: البريست المختار (غير "مخصص") كيغلب على النطاقات
-    // اليدوية؛ "مخصص" كيستعمل القيم اللي ضبطها المستخدم يدويًا.
-    // سلسلة مرشحات equalizer (نطاق لكل تردد) مع خفض عام بمقدار أعلى تعزيز
-    // لتفادي التشويه.
     final eq = s.equalizerPreset == 'custom'
         ? s.equalizerBands
-        : (equalizerPresets[s.equalizerPreset] ?? equalizerPresets['off']!);
-    // معدل عينة الملف الفعلي (قبل المرشحات): النطاقات فوق نصف المعدل
-    // تُتجاوز، وإلا يرفض mpv السلسلة كلها.
+        : (EqualizerService.presets[s.equalizerPreset] ??
+            EqualizerService.presets['off']!);
     final rate = player.state.audioParams.sampleRate ?? 44100;
     _afRate = rate;
-    filters.addAll(EqFilter.build(eq, rate));
+    filters.addAll(EqualizerService.instance.buildChain(eq, rate));
 
     if (s.normalizeVolume) {
       filters.add('dynaudnorm');
@@ -258,43 +238,38 @@ class PlayerControlService {
 
     _audioParamsSub ??= player.stream.audioParams.listen((p) {
       final r = p.sampleRate ?? 0;
-      if (r > 0 && r != _afRate) applyAudioSettings();
+      if (r > 0 && r != _afRate) {
+        _afRate = r;
+        applyAudioSettings();
+      }
     });
 
     final af = filters.isEmpty ? '' : 'lavfi=[${filters.join(',')}]';
-    // لا نلمس مسار الصوت إن لم يتغيّر شيء منذ آخر تطبيق في هذه الجلسة.
-    if (af == _lastAf) return;
     try {
       await native.setProperty('af', af);
-      _lastAf = af;
-      unawaited(EqFilter.verify(native, af, tag: 'video'));
-      _afCheckTimer?.cancel();
-      if (af.isNotEmpty) {
-        _afCheckTimer = Timer(
-            const Duration(milliseconds: 1800), () => _verifyAudioChain(native));
-      }
     } catch (e) {
       debugPrint('فشل تطبيق مرشحات الصوت: $e');
     }
   }
 
-  /// شبكة أمان: إن عطّلت مرشحات الصوت الإخراج الصوتي (مرشح غير مدعوم في
-  /// نسخة libavfilter الموجودة مثلاً) نُزيلها فوراً بدل أن يبقى الفيديو أخرس.
-  Future<void> _verifyAudioChain(NativePlayer native) async {
-    try {
-      if (!player.state.playing) return;
-      final ao = (await native.getProperty('current-ao')).trim();
-      if (ao.isEmpty) {
-        debugPrint('مرشحات الصوت عطّلت الإخراج الصوتي، أُزيلت: $_lastAf');
-        await native.setProperty('af', '');
-        _lastAf = '';
-      }
-    } catch (_) {}
+  Future<void> _applyAudioWhenReady() async {
+    for (int i = 0; i < 30; i++) {
+      try {
+        final r = player.state.audioParams.sampleRate ?? 0;
+        if (r > 0) {
+          await applyAudioSettings();
+          return;
+        }
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    await applyAudioSettings();
   }
 
   void setRepeatPointA() {
     state.repeatPointA = state.position;
-    if (state.repeatPointB != null && state.repeatPointB! <= state.repeatPointA!) {
+    if (state.repeatPointB != null &&
+        state.repeatPointB! <= state.repeatPointA!) {
       state.repeatPointB = null;
     }
     state.notifyListeners();
@@ -327,7 +302,10 @@ class PlayerControlService {
   }
 
   void startLongPressSpeedBoost() {
-    if (!settingsProvider.longPressSpeedEnabled || !settingsProvider.longPressSpeed) return;
+    if (!settingsProvider.longPressSpeedEnabled ||
+        !settingsProvider.longPressSpeed) {
+      return;
+    }
     if (_preLongPressSpeed != null) return;
     _preLongPressSpeed = state.speed;
     player.setRate(
@@ -344,13 +322,11 @@ class PlayerControlService {
     state.notifyListeners();
   }
 
-  // ترجيع مستمر بالضغط المطول على الجهة اليسرى من الشاشة. مكتبة media_kit/mpv
-  // ما كتدعمش معدل تشغيل سالب، فكنسيميو الترجيع بتقديم الموضع للخلف بشكل
-  // دوري كل ما دام الإصبع مضغوط.
-  Timer? _rewindTimer;
-
   void startLongPressRewind() {
-    if (!settingsProvider.longPressSpeedEnabled || !settingsProvider.longPressSpeed) return;
+    if (!settingsProvider.longPressSpeedEnabled ||
+        !settingsProvider.longPressSpeed) {
+      return;
+    }
     if (_rewindTimer != null) return;
     state.isLongPressRewinding = true;
     state.notifyListeners();
@@ -389,18 +365,15 @@ class PlayerControlService {
     await _applyVolumeForVideo(video);
     state.speed =
         settingsProvider.defaultSpeed.clamp(0.25, maxSpeed).toDouble();
-    state.audioBoost = (settingsProvider.defaultAudioBoost / 100.0).clamp(1.0, 3.0);
+    state.audioBoost =
+        (settingsProvider.defaultAudioBoost / 100.0).clamp(1.0, 3.0);
     state.notifyListeners();
   }
 
-  /// أقصى سرعة تشغيل مسموحة (يتحكم بها خيار "السماح بسرعة حتى 4x").
   double get maxSpeed => settingsProvider.allowSpeedUpTo4x ? 4.0 : 2.0;
 
   String _volumeKeyFor(VideoItem v) => 'player_volume_${v.path.hashCode}';
 
-  /// مستوى الصوت لكل فيديو: إذا كان "تذكر مستوى الصوت لكل فيديو" مفعّلاً
-  /// نستعيد المستوى المحفوظ لهذا الفيديو، وإن لم يوجد وكان "إعادة الضبط"
-  /// مفعّلاً نبدأ من 100% بدل وراثة مستوى الفيديو السابق.
   Future<void> _applyVolumeForVideo(VideoItem v) async {
     if (!settingsProvider.rememberVolumePerVideo) return;
     _prefs ??= await SharedPreferences.getInstance();
@@ -431,16 +404,18 @@ class PlayerControlService {
         }
       }
 
-      // الـ Player مشترك بين الفيديوهات: نضمن بداية بالفيديو (قد يكون vid=no
-      // بقي من جلسة سابقة بوضع الصوت فقط).
+      _afRate = 0;
+      final native = player.platform as NativePlayer;
       try {
-        await (player.platform as NativePlayer).setProperty('vid', 'auto');
+        await native.setProperty('vid', 'auto');
+        await native.setProperty('volume-max', '300');
       } catch (_) {}
       await player.open(Media(video.path), play: false);
       player.setRate(state.speed);
+      await _applyActualVolume();
+      await _applyAudioDelay();
 
       final videoInfo = await VideoInfoService.read(player);
-      final native = player.platform as NativePlayer;
       final currentHw = await native.getProperty('hwdec-current') ?? 'no';
       state.hdrEnabled = videoInfo.isHDR;
       state.hwEnabled = currentHw != 'no' && currentHw.isNotEmpty;
@@ -448,13 +423,14 @@ class PlayerControlService {
       state.notifyListeners();
 
       bool colorApplied = false;
-      _playerSubscriptions.add(player.stream.duration.listen((dur) {
+      _playerSubscriptions.add(player.stream.duration.listen((dur) async {
         state.duration = dur;
         state.notifyListeners();
 
         if (!colorApplied && dur.inMilliseconds > 0) {
           colorApplied = true;
-          applyInitialDecoderAndColor();
+          await applyInitialDecoderAndColor();
+          unawaited(_applyAudioWhenReady());
         }
 
         if (dur.inMilliseconds > 0) {
@@ -497,8 +473,6 @@ class PlayerControlService {
 
         state.notifyListeners();
 
-        // حفظ دوري (throttle) كل 5 ثوانٍ أثناء التشغيل. المؤقّت السابق كان
-        // يُلغى مع كل تحديث للموضع فلا يُنفَّذ أبداً إلا عند التوقف.
         if (settingsProvider.rememberPosition && !state.showResumeDialog) {
           final now = DateTime.now();
           final last = _lastPositionSave;
@@ -518,7 +492,6 @@ class PlayerControlService {
         state.notifyListeners();
       }));
 
-      // نهاية الفيديو: الانتقال للتالي / الإيقاف / الاهتزاز ... حسب الإعدادات.
       _playerSubscriptions.add(player.stream.completed.listen((done) {
         if (done) _onPlaybackCompleted();
       }));
@@ -530,10 +503,6 @@ class PlayerControlService {
         applyPreferredSubtitleLanguage();
         applyPreferredAudioLanguage();
       }));
-
-      // ملاحظة: تيار الترجمة (player.stream.subtitle) صار يُتابَع مركزياً
-      // من PlayerProvider.rawSubtitleText بدل هنا، حتى يبقى حياً ويطابق
-      // ما يظهر فالشاشة المصغّرة أيضاً بعد التصغير (انظر player_provider.dart).
 
       _playerSubscriptions.add(player.stream.videoParams.listen((params) {
         state.videoParams = params;
@@ -548,23 +517,17 @@ class PlayerControlService {
       buildPlaybackQueue();
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppLocalizations.of(context)!.playerError('$e'))));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(AppLocalizations.of(context)!.playerError('$e'))));
         Navigator.pop(context);
       }
     }
   }
 
-  /// يبني طابور "التالي/السابق". إذا كان الفيديو الحالي ينتمي لقائمة
-  /// تشغيل مخصَّصة، نتّبع ترتيب تلك القائمة بالضبط (بما فيه أي إعادة
-  /// ترتيب يدوية قام بها المستخدم) - وإلا نرجع للسلوك القديم (فيديوهات
-  /// نفس المجلد مرتبة أبجدياً).
   void buildPlaybackQueue() {
     final candidates = libraryProvider.playlistsContaining(video.path);
     Playlist? containingPlaylist;
     if (candidates.isNotEmpty) {
-      // "تذكر القائمة الأخيرة": إذا كان الفيديو ضمن أكثر من قائمة نفضّل
-      // القائمة التي شُغّل منها آخر مرة.
       Playlist? remembered;
       if (settingsProvider.rememberLastPlaylist) {
         final lastId = _prefs?.getString('last_playlist_id');
@@ -581,16 +544,19 @@ class PlayerControlService {
     List<VideoItem> queue;
     if (containingPlaylist != null) {
       queue = containingPlaylist.videoPaths
-          .map((path) => libraryProvider.allVideos.where((v) => v.path == path).firstOrNull)
+          .map((path) =>
+              libraryProvider.allVideos.where((v) => v.path == path).firstOrNull)
           .whereType<VideoItem>()
           .toList();
     } else {
-      queue = libraryProvider.allVideos.where((v) => v.folder == video.folder).toList()
+      queue = libraryProvider.allVideos
+          .where((v) => v.folder == video.folder)
+          .toList()
         ..sort((a, b) => a.name.compareTo(b.name));
     }
 
-    // التشغيل العشوائي: الفيديو الحالي أولاً ثم الباقي بترتيب عشوائي. إذا كان
-    // "حفظ ترتيب التشغيل" مفعّلاً نحفظ هذا الترتيب فالقائمة المخصّصة.
+    final naturalQueue = List<VideoItem>.of(queue);
+
     if (settingsProvider.shufflePlaylist && queue.length > 1) {
       final current = queue.firstWhere((v) => v.path == video.path,
           orElse: () => queue.first);
@@ -603,18 +569,18 @@ class PlayerControlService {
       }
     }
 
+    _preShuffleQueue = naturalQueue;
     state.playlistVideos = queue;
-    state.currentPlaylistIndex = queue.indexWhere((v) => v.path == video.path);
+    state.currentPlaylistIndex =
+        queue.indexWhere((v) => v.path == video.path);
     if (state.currentPlaylistIndex == -1) state.currentPlaylistIndex = 0;
+    state.isShuffle = settingsProvider.shufflePlaylist && queue.length > 1;
     state.notifyListeners();
   }
 
-  /// تشغيل فيديو معيّن من نفس الطابور الحالي (state.playlistVideos) مباشرة -
-  /// تُستخدم من محرِّر قائمة التشغيل (_buildPlaylistEditor) عند الضغط على
-  /// أي عنصر فيها. إذا لم يكن الفيديو موجوداً فالطابور الحالي لأي سبب، لا
-  /// نفعل شيئاً بدل استثناء غير متوقَّع.
   Future<void> playVideoInQueue(VideoItem target) async {
-    final index = state.playlistVideos.indexWhere((v) => v.path == target.path);
+    final index =
+        state.playlistVideos.indexWhere((v) => v.path == target.path);
     if (index == -1 || index == state.currentPlaylistIndex) return;
     await _playVideoAtIndex(index);
   }
@@ -635,7 +601,6 @@ class PlayerControlService {
 
   bool _handlingCompletion = false;
 
-  /// يُستدعى عند انتهاء الفيديو الحالي.
   Future<void> _onPlaybackCompleted() async {
     if (_handlingCompletion) return;
     _handlingCompletion = true;
@@ -643,11 +608,8 @@ class PlayerControlService {
       final s = settingsProvider;
       if (s.vibrateOnEnd) HapticFeedback.heavyImpact();
 
-      // فيديو انتهى لا يجب أن يعرض "استئناف" عند فتحه من جديد.
       libraryProvider.clearPosition(video.path);
 
-      // "إزالة الفيديو بعد التشغيل": تُزال من قوائم التشغيل فقط
-      // (لا يُحذف الملف نفسه من الجهاز أبداً).
       if (s.removeVideoAfterPlayback) {
         for (final pl in libraryProvider.playlistsContaining(video.path)) {
           await libraryProvider.removeFromPlaylist(pl.id, video.path);
@@ -669,9 +631,9 @@ class PlayerControlService {
       }
       if (nextIndex == null) return;
 
-      // "التشغيل المتواصل": إن كان معطّلاً يُفتح الفيديو التالي متوقفاً.
       await _playVideoAtIndex(nextIndex,
-          play: loopQueue || s.continuousPlayback, saveCurrentPosition: false);
+          play: loopQueue || s.continuousPlayback,
+          saveCurrentPosition: false);
     } finally {
       _handlingCompletion = false;
     }
@@ -685,13 +647,12 @@ class PlayerControlService {
         state.position.inSeconds > 5) {
       libraryProvider.savePosition(video.path, state.position);
     }
-    // نفتح متوقفاً ثم نطبّق الإعدادات ثم نبدأ التشغيل: استدعاء play()
-    // قبل applyPlayerSettings() كان يسبب فقدان الصوت أحياناً على أندرويد.
+    _afRate = 0;
+    final native = player.platform as NativePlayer;
+    try {
+      await native.setProperty('volume-max', '300');
+    } catch (_) {}
     await player.open(Media(nextVideo.path), play: false);
-    // نُحدِّث الفيديو الحالي بالخدمة حتى تعمل بشكل صحيح كل الدوال الأخرى
-    // المرتبطة به (المفضلة، الإضافة لقائمة تشغيل، الإشارات المرجعية...)
-    // على الفيديو الصحيح المُشغَّل فعلياً الآن، وليس الفيديو القديم الذي
-    // فُتحت به الشاشة أول مرة.
     video = nextVideo;
     state.currentPlaylistIndex = index;
     state.savedPosition = null;
@@ -700,8 +661,11 @@ class PlayerControlService {
     state.position = Duration.zero;
     player.setRate(state.speed);
     await _applyVolumeForVideo(nextVideo);
+    await _applyActualVolume();
+    await _applyAudioDelay();
     applyInitialDecoderAndColor();
     await applyPlayerSettings();
+    unawaited(_applyAudioWhenReady());
     if (play) await player.play();
     libraryProvider.addRecent(nextVideo.path);
     onVideoChanged?.call(nextVideo);
@@ -742,8 +706,6 @@ class PlayerControlService {
         await native.setProperty('hwdec', 'auto-safe');
     }
 
-    // العودة للفك البرمجي: كان هذا الخيار يستبدل hwdec بـ 'auto' فيلغي اختيار
-    // "برمجي فقط". الصحيح خاصية مستقلة: عدد الإطارات الفاشلة قبل العودة.
     await native.setProperty(
         'vd-lavc-software-fallback',
         settingsProvider.fallbackToSoftware ? '3' : 'no');
@@ -765,7 +727,6 @@ class PlayerControlService {
         await native.setProperty('target-trc', 'auto');
     }
 
-    // دعم HDR: حساب ذروة السطوع وتحويل نغمي (tone mapping) بمعيار BT.2390.
     final hdr = settingsProvider.subtitleSettings.hdrSupport;
     await native.setProperty('hdr-compute-peak', hdr ? 'yes' : 'auto');
     await native.setProperty('tone-mapping', hdr ? 'bt.2390' : 'auto');
@@ -774,9 +735,12 @@ class PlayerControlService {
   void scheduleHide() {
     _hideTimer?.cancel();
     if (!settingsProvider.autoHideControls) return;
-    _hideTimer = Timer(Duration(seconds: settingsProvider.controlsHideSeconds), () {
-      if (state.isPlaying && !state.isLocked &&
-          state.currentMenu == ActiveMenu.none && !state.showQuickActions) {
+    _hideTimer =
+        Timer(Duration(seconds: settingsProvider.controlsHideSeconds), () {
+      if (state.isPlaying &&
+          !state.isLocked &&
+          state.currentMenu == ActiveMenu.none &&
+          !state.showQuickActions) {
         state.showControls = false;
         state.notifyListeners();
       }
@@ -794,7 +758,6 @@ class PlayerControlService {
   void applyPreferredSubtitleLanguage() {
     if (state.autoSubtitleSelected || state.subtitleTracks.isEmpty) return;
 
-    // "إظهار الترجمة تلقائياً" معطّل: لا نختار أي مسار ترجمة.
     if (!settingsProvider.showSubtitlesByDefault) {
       player.setSubtitleTrack(SubtitleTrack.no());
       state.showSubtitles = false;
@@ -835,17 +798,15 @@ class PlayerControlService {
 
   void onVolumeChanged(double newLevel) {
     state.volumeLevel = newLevel.clamp(0.0, 1.0);
-    player.setVolume((state.volumeLevel * 100).clamp(0.0, 100.0));
     state.notifyListeners();
+    unawaited(_applyActualVolume());
     savePersistedVolume();
   }
 
-  // تعزيز الصوت (100%-300%) مستقل تمامًا عن مستوى الصوت العادي،
-  // مطبّق كمرشح صوتي حقيقي (انظر applyAudioSettings) وليس عبر setVolume.
   void setAudioBoost(double factor) {
     state.audioBoost = factor.clamp(1.0, 3.0);
     state.notifyListeners();
-    applyAudioSettings();
+    unawaited(_applyActualVolume());
   }
 
   void toggleMute() {
@@ -869,8 +830,31 @@ class PlayerControlService {
   }
 
   void toggleShuffle() {
-    state.isShuffle = !state.isShuffle;
-    player.setShuffle(state.isShuffle);
+    if (state.playlistVideos.isEmpty) return;
+
+    final current = state.currentPlaylistIndex >= 0 &&
+            state.currentPlaylistIndex < state.playlistVideos.length
+        ? state.playlistVideos[state.currentPlaylistIndex]
+        : state.playlistVideos.first;
+
+    if (!state.isShuffle) {
+      _preShuffleQueue ??= List<VideoItem>.of(state.playlistVideos);
+      final rest = state.playlistVideos
+          .where((v) => v.path != current.path)
+          .toList()
+        ..shuffle();
+      state.playlistVideos = [current, ...rest];
+      state.currentPlaylistIndex = 0;
+      state.isShuffle = true;
+    } else {
+      if (_preShuffleQueue != null && _preShuffleQueue!.isNotEmpty) {
+        state.playlistVideos = List<VideoItem>.of(_preShuffleQueue!);
+        final idx =
+            state.playlistVideos.indexWhere((v) => v.path == current.path);
+        state.currentPlaylistIndex = idx >= 0 ? idx : 0;
+      }
+      state.isShuffle = false;
+    }
     state.notifyListeners();
   }
 
@@ -878,11 +862,11 @@ class PlayerControlService {
     if (state.smartEnhance) {
       await SmartEnhanceService.disable(
         player,
-        userContrast:   state.contrast,
+        userContrast: state.contrast,
         userSaturation: state.saturation,
         userBrightness: state.brightness,
-        userGamma:      state.gamma,
-        userHue:        state.hue,
+        userGamma: state.gamma,
+        userHue: state.hue,
       );
       state.smartEnhance = false;
       state.notifyListeners();
@@ -891,18 +875,18 @@ class PlayerControlService {
       state.notifyListeners();
       await SmartEnhanceService.enable(
         player,
-        userContrast:   state.contrast,
+        userContrast: state.contrast,
         userSaturation: state.saturation,
         userBrightness: state.brightness,
-        userGamma:      state.gamma,
+        userGamma: state.gamma,
       );
       if (!SmartEnhanceService.isEnabled) {
         state.smartEnhance = false;
         state.notifyListeners();
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppLocalizations.of(context)!.smartEnhanceWaitMessage)),
-          );
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(
+                  AppLocalizations.of(context)!.smartEnhanceWaitMessage)));
         }
       }
     }
@@ -927,10 +911,10 @@ class PlayerControlService {
       await Future.delayed(const Duration(milliseconds: 600));
       await SmartEnhanceService.enable(
         player,
-        userContrast:   state.contrast,
+        userContrast: state.contrast,
         userSaturation: state.saturation,
         userBrightness: state.brightness,
-        userGamma:      state.gamma,
+        userGamma: state.gamma,
       );
     }
 
@@ -939,9 +923,9 @@ class PlayerControlService {
       state.hwEnabled = updatedHw != 'no' && updatedHw.isNotEmpty;
       state.notifyListeners();
       if (context.mounted && currentHw == 'no' && updatedHw == 'no') {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context)!.hwDecodeFallbackMessage)),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                AppLocalizations.of(context)!.hwDecodeFallbackMessage)));
       }
     });
   }
@@ -953,7 +937,9 @@ class PlayerControlService {
       await native.setProperty('brightness', '0');
       await native.setProperty('saturation', '0');
       await native.setProperty('gamma', '0');
-      try { await native.command(['vf', 'del', '@hdr_vivid']); } catch (_) {}
+      try {
+        await native.command(['vf', 'del', '@hdr_vivid']);
+      } catch (_) {}
       state.hdrEnabled = false;
     } else {
       final trc = await native.getProperty('video-params/gamma') ?? '';
@@ -965,7 +951,8 @@ class PlayerControlService {
         await native.setProperty('contrast', '18');
         await native.setProperty('saturation', '25');
         await native.setProperty('gamma', '5');
-        await native.command(['vf', 'add', '@hdr_vivid:format=gamma=ext-srgb']);
+        await native.command(
+            ['vf', 'add', '@hdr_vivid:format=gamma=ext-srgb']);
       }
       state.hdrEnabled = true;
     }
@@ -979,8 +966,11 @@ class PlayerControlService {
         final count = int.tryParse(countStr ?? '0') ?? 0;
         if (count == 0) return;
         final futures = List.generate(count, (i) async {
-          final title = await native.getProperty('chapter-list/$i/title') ?? 'Chapter ${i + 1}';
-          final timeStr = await native.getProperty('chapter-list/$i/time') ?? '0';
+          final title =
+              await native.getProperty('chapter-list/$i/title') ??
+                  'Chapter ${i + 1}';
+          final timeStr =
+              await native.getProperty('chapter-list/$i/time') ?? '0';
           final seconds = double.tryParse(timeStr) ?? 0.0;
           return (
             title: title,
@@ -999,10 +989,10 @@ class PlayerControlService {
   Future<void> loadColorSettings() async {
     final p = _prefs ?? await SharedPreferences.getInstance();
     state.brightness = p.getDouble('color_brightness') ?? 0;
-    state.contrast   = p.getDouble('color_contrast')   ?? 0;
+    state.contrast = p.getDouble('color_contrast') ?? 0;
     state.saturation = p.getDouble('color_saturation') ?? 0;
-    state.hue        = p.getDouble('color_hue')        ?? 0;
-    state.gamma      = p.getDouble('color_gamma')      ?? 0;
+    state.hue = p.getDouble('color_hue') ?? 0;
+    state.gamma = p.getDouble('color_gamma') ?? 0;
     applyAllColorSettings();
     state.notifyListeners();
   }
@@ -1055,19 +1045,24 @@ class PlayerControlService {
     if (bytes == null) return;
 
     final dir = await getTemporaryDirectory();
-    final tmpFile = File('${dir.path}/sr_screenshot_${DateTime.now().millisecondsSinceEpoch}.jpg');
+    final tmpFile = File(
+        '${dir.path}/sr_screenshot_${DateTime.now().millisecondsSinceEpoch}.jpg');
     await tmpFile.writeAsBytes(bytes);
 
     final result = await PhotoManager.editor.saveImageWithPath(
       tmpFile.path,
       title: 'SR_${video.name}_${DateTime.now().millisecondsSinceEpoch}',
     );
-    try { await tmpFile.delete(); } catch (_) {}
+    try {
+      await tmpFile.delete();
+    } catch (_) {}
 
     if (context.mounted) {
       final t = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(result != null ? '✅ ${t.snapshotSavedMessage}' : t.snapshotSaveFailedMessage),
+        content: Text(result != null
+            ? '✅ ${t.snapshotSavedMessage}'
+            : t.snapshotSaveFailedMessage),
       ));
     }
   }
@@ -1077,16 +1072,12 @@ class PlayerControlService {
     if (context.mounted) {
       final t = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(libraryProvider.isFavorite(video.path)
-            ? t.addedToFavoritesMessage
-            : t.removedFromFavoritesMessage)));
+          content: Text(libraryProvider.isFavorite(video.path)
+              ? t.addedToFavoritesMessage
+              : t.removedFromFavoritesMessage)));
     }
   }
 
-  /// إضافة سريعة (بلا اختيار قائمة) - تُستخدم أول قائمة موجودة، أو تُنشأ
-  /// قائمة افتراضية "قائمتي" إذا لم تكن هناك أي قائمة بعد. لاختيار قائمة
-  /// معيّنة، الطريقة الموصى بها هي عبر قائمة "إضافة لقائمة تشغيل" فقائمة
-  /// خيارات الفيديو (تعرض كل القوائم + خيار إنشاء جديدة).
   Future<void> addToPlaylist() async {
     Playlist target;
     if (libraryProvider.playlists.isEmpty) {
@@ -1098,12 +1089,12 @@ class PlayerControlService {
     if (context.mounted) {
       final t = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(added ? t.addedToPlaylist : t.alreadyInPlaylistToast)));
+          content:
+              Text(added ? t.addedToPlaylist : t.alreadyInPlaylistToast)));
     }
   }
 
   void shareVideo() {
-    // رابط شبكي: نشارك الرابط نفسه بدل ملف محلي.
     if (RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://').hasMatch(video.path)) {
       Share.share(video.path, subject: video.name);
     } else {
@@ -1111,7 +1102,6 @@ class PlayerControlService {
     }
   }
 
-  /// وضع الصوت فقط: يوقف إخراج الفيديو (vid=no) ويسمح للشاشة بالانطفاء.
   Future<void> setAudioOnly(bool on) async {
     state.audioOnly = on;
     state.notifyListeners();
@@ -1123,7 +1113,8 @@ class PlayerControlService {
     }
     if (on) {
       WakelockPlus.disable();
-    } else if (settingsProvider.preventScreenLock && settingsProvider.keepScreenOn) {
+    } else if (settingsProvider.preventScreenLock &&
+        settingsProvider.keepScreenOn) {
       WakelockPlus.enable();
     }
   }
@@ -1132,8 +1123,8 @@ class PlayerControlService {
     sp = sp.clamp(0.25, maxSpeed).toDouble();
     state.speed = sp;
     player.setRate(sp);
-    // "تذكر آخر سرعة": نحفظ السرعة الحالية كسرعة افتراضية للفيديوهات القادمة.
-    if (settingsProvider.rememberSpeed || settingsProvider.rememberPlaybackSpeed) {
+    if (settingsProvider.rememberSpeed ||
+        settingsProvider.rememberPlaybackSpeed) {
       settingsProvider.setDefaultSpeed(sp);
     }
     state.notifyListeners();
@@ -1141,7 +1132,7 @@ class PlayerControlService {
 
   void dispose() {
     savePersistedVolume();
-    _afCheckTimer?.cancel();
+    _audioParamsSub?.cancel();
     _saveTimer?.cancel();
     _hideTimer?.cancel();
     _sleepTimer?.cancel();

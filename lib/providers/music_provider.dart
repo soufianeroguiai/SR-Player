@@ -15,29 +15,20 @@ import '../models/audio_item.dart';
 import '../services/background_playback_service.dart';
 import '../services/music_meta_service.dart';
 import '../services/pip_service.dart';
-import '../services/eq_filter.dart';
+import '../services/equalizer_service.dart';
 
 enum MusicRepeat { off, all, one }
 
 enum MusicSort { title, date, duration }
 
-/// تقدّم المسح (meta=false) أو قراءة الوسوم (meta=true).
 typedef MusicProgress = ({int done, int total, bool meta});
 
-// دوال أعلى المستوى لتنفيذها في Isolate منفصل (compute).
 List<Map<String, dynamic>> _decodeSongs(String s) => (jsonDecode(s) as List)
     .map((e) => Map<String, dynamic>.from(e as Map))
     .toList();
 String _encodeSongs(List<Map<String, dynamic>> l) => jsonEncode(l);
 
-/// مكتبة الموسيقى + مشغّل الصوت. له Player مستقل تماماً عن مشغّل الفيديو
-/// (PlayerProvider)، وكل واحد منهما يوقف الآخر عند بدء التشغيل.
-///
-/// يتضمن: تركيز الصوت (مكالمات/فصل السماعة)، MediaSession للإشعار وشاشة
-/// القفل، استعادة آخر جلسة، قوائم تشغيل، فنانون/ألبومات (وسوم ffmpeg)،
-/// معادل وسرعة، ومؤقت نوم (بما فيه "حتى نهاية الأغنية").
 class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
-  /// مرجع عام يستخدمه PlayerProvider لإيقاف الموسيقى عند فتح فيديو.
   static MusicProvider? instance;
 
   MusicProvider() {
@@ -47,14 +38,8 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(_ensureLocalLoaded());
   }
 
-  /// تُضبط من HomeScreen: إيقاف الفيديو عند بدء الموسيقى.
   VoidCallback? pauseVideo;
-
-  /// تُضبط من HomeScreen: هل الفيديو يعمل الآن؟ تمنع المشغّلين من إيقاف الخدمة
-  /// الأمامية المشتركة بينهما أثناء تبديل أحدهما بالآخر.
   bool Function()? isVideoPlaying;
-
-  // ───────────────────────── التخزين المحلي ─────────────────────────
 
   String? _supportDir;
 
@@ -81,7 +66,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
       speed = p.getDouble('music_speed') ?? 1.0;
       eqPreset = p.getString('music_eq_preset') ?? 'off';
       final bands = p.getStringList('music_eq_bands');
-      if (bands != null && bands.length == eqBands.length) {
+      if (bands != null && bands.length == EqualizerService.frequencies.length) {
         eqBands = bands.map((e) => double.tryParse(e) ?? 0.0).toList();
       }
       _loadPlaylists(p);
@@ -100,7 +85,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (await f.exists()) {
         raw = await f.readAsString();
       } else {
-        // ترحيل الكاش القديم من SharedPreferences إلى ملف.
         raw = p.getString('music_cache');
         if (raw != null) await f.writeAsString(raw);
       }
@@ -133,8 +117,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     return _saveChain;
   }
 
-  // ───────────────────────── المكتبة ─────────────────────────
-
   List<AudioItem> _songs = [];
   List<AudioItem> _view = const [];
   final Map<String, int> _songIndex = {};
@@ -148,7 +130,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
   final Set<String> _favorites = {};
   MusicSort _sort = MusicSort.title;
 
-  /// تقدّم المسح / قراءة الوسوم (null = لا عملية جارية).
   final ValueNotifier<MusicProgress?> progress = ValueNotifier(null);
 
   List<AudioItem> get songs => _view;
@@ -169,7 +150,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     _resort();
   }
 
-  // تجميع الفنانين/الألبومات/المجلدات (يُحسب مرة لكل تغيير في المكتبة).
   int _groupsVersion = -1;
   Map<String, List<AudioItem>> _artists = {};
   Map<String, List<AudioItem>> _albums = {};
@@ -188,7 +168,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// المفتاح الفارغ = غير معروف.
   Map<String, List<AudioItem>> get artistGroups {
     _ensureGroups();
     return _artists;
@@ -204,7 +183,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     return _folders;
   }
 
-  /// يُستدعى عند فتح تبويب الموسيقى (تحميل كسول: لا يُطلب إذن الصوت إلا حينها).
   Future<void> init() async {
     await _ensureLocalLoaded();
     if (_scanned) {
@@ -220,7 +198,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     _loading = true;
     _error = null;
     _permissionDenied = false;
-    _enrichToken++; // يوقف أي قراءة وسوم جارية
+    _enrichToken++;
     progress.value = (done: 0, total: 0, meta: false);
     notifyListeners();
     try {
@@ -240,7 +218,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
 
       final albums =
           await PhotoManager.getAssetPathList(type: RequestType.audio);
-      // ألبوم "Recent" يضم كل شيء: نعالجه أخيراً حتى تُنسب الأغاني لمجلداتها.
       albums.sort((a, b) =>
           (a.name == 'Recent' ? 1 : 0) - (b.name == 'Recent' ? 1 : 0));
 
@@ -252,8 +229,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
         if (c > total) total = c;
       }
 
-      // إعادة استعمال الأغاني التي لم تتغيّر (نفس المعرّف ووقت التعديل)
-      // بدل إعادة تحليلها — تسرّع إعادة المسح كثيراً.
       final cachedById = <String, AudioItem>{
         for (final s in _songs)
           if (s.id != null) s.id!: s,
@@ -268,7 +243,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
         final count = counts[ai];
         if (count == 0) continue;
         final assets = await album.getAssetListRange(start: 0, end: count);
-        // "Recent" يكرّر كل الأغاني: نتخطّى ما عولج مسبقاً.
         final fresh = assets.where((a) => !seen.contains(a.id)).toList();
         for (var i = 0; i < fresh.length; i += batch) {
           final slice = fresh.skip(i).take(batch).toList();
@@ -290,7 +264,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
       _loaded = true;
       _libChanged();
 
-      // تنظيف المفضلة من ملفات حُذفت.
       if (_songs.isNotEmpty) {
         final before = _favorites.length;
         _favorites.removeWhere((p) => !_byPath.containsKey(p));
@@ -338,8 +311,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
       return null;
     }
   }
-
-  // ───────────────────── الوسوم والأغلفة (في الخلفية) ─────────────────────
 
   int _enrichToken = 0;
 
@@ -401,7 +372,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     _pushSession();
   }
 
-  /// يضمن قراءة وسوم/غلاف الأغنية الحالية فوراً (قبل بقية المكتبة).
   Future<void> _ensureMeta(AudioItem song) async {
     if (song.metaDone) return;
     final meta = await MusicMetaService.extract(song.path);
@@ -447,8 +417,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     await p.setStringList('music_favorites', _favorites.toList());
   }
 
-  // ───────────────────────── قوائم التشغيل ─────────────────────────
-
   List<MusicPlaylist> _playlists = [];
   List<MusicPlaylist> get playlists => List.unmodifiable(_playlists);
 
@@ -457,15 +425,16 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (raw == null) return;
     try {
       _playlists = (jsonDecode(raw) as List)
-          .map((e) => MusicPlaylist.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map((e) =>
+              MusicPlaylist.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
     } catch (_) {}
   }
 
   Future<void> _savePlaylists() async {
     final p = await SharedPreferences.getInstance();
-    await p.setString(
-        'music_playlists', jsonEncode(_playlists.map((e) => e.toJson()).toList()));
+    await p.setString('music_playlists',
+        jsonEncode(_playlists.map((e) => e.toJson()).toList()));
   }
 
   MusicPlaylist? playlistById(String id) {
@@ -475,7 +444,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
-  /// أغاني القائمة (تُهمل الملفات المحذوفة).
   List<AudioItem> songsOfPlaylist(String id) {
     final pl = playlistById(id);
     if (pl == null) return const [];
@@ -509,7 +477,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     await _savePlaylists();
   }
 
-  /// يضيف الأغاني التي ليست في القائمة؛ يعيد عدد المُضاف فعلاً.
   Future<int> addToPlaylist(String id, Iterable<String> paths) async {
     final pl = playlistById(id);
     if (pl == null) return 0;
@@ -535,8 +502,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     await _savePlaylists();
   }
 
-  // ───────────────────────── التشغيل ─────────────────────────
-
   Player? _player;
   final List<StreamSubscription> _subs = [];
   List<AudioItem> _queue = [];
@@ -548,15 +513,12 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
   int _nextOffset = 0;
   int _openToken = 0;
 
-  /// true بعد أن يبدأ المستخدم تشغيلاً في هذه الجلسة (لا نُظهر إشعاراً ولا
-  /// نتخطّى ملفات تالفة أثناء استعادة الجلسة الصامتة عند فتح التطبيق).
   bool _sessionActive = false;
 
   bool shuffle = false;
   MusicRepeat repeat = MusicRepeat.off;
   double speed = 1.0;
 
-  /// موضع ومدة الأغنية الحالية (منفصلان حتى لا تُعاد بناء الواجهة كلها).
   final ValueNotifier<Duration> position = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> duration = ValueNotifier(Duration.zero);
 
@@ -568,15 +530,12 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get isPlaying => _playing;
 
-  // ── إخفاء المشغّل المصغّر بالسحب للأسفل مع مهلة "تراجع" ──
   bool _dismissed = false;
   bool _wasPlayingBeforeDismiss = false;
   Timer? _dismissTimer;
 
-  /// المشغّل المصغّر مُخفى مؤقتاً (مهلة التراجع جارية).
   bool get dismissed => _dismissed;
 
-  /// يوقف التشغيل مؤقتاً ويُخفي المشغّل؛ بعد 5 ثوانٍ دون تراجع يُوقَف نهائياً.
   void dismissPlayer() {
     if (current == null || _dismissed) return;
     _wasPlayingBeforeDismiss = _playing;
@@ -590,7 +549,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// يتراجع عن الإخفاء ويستأنف التشغيل إن كان شغّالاً قبله.
   void undoDismiss() {
     if (!_dismissed) return;
     _dismissTimer?.cancel();
@@ -605,11 +563,13 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     _dismissTimer = null;
     _dismissed = false;
   }
+
   List<AudioItem> get queue =>
       List.unmodifiable(_queue.map((e) => _byPath[e.path] ?? e));
   int get currentIndex => _index;
   bool get _hasNext =>
-      _index < _queue.length - 1 || (repeat == MusicRepeat.all && _queue.isNotEmpty);
+      _index < _queue.length - 1 ||
+      (repeat == MusicRepeat.all && _queue.isNotEmpty);
 
   Player _ensurePlayer() {
     final existing = _player;
@@ -637,7 +597,10 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
       p.stream.error.listen(_onError),
       p.stream.audioParams.listen((ap) {
         final r = ap.sampleRate ?? 0;
-        if (r > 0 && r != _eqRate) _scheduleEq();
+        if (r > 0 && r != _eqRate) {
+          _eqRate = r;
+          unawaited(_applyEq(force: true));
+        }
       }),
     ]);
     unawaited(_configurePlayer(p));
@@ -647,13 +610,47 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _configurePlayer(Player p) async {
     try {
       final native = p.platform as NativePlayer;
-      // أغلفة الألبوم المدمجة تُعامَل كفيديو في mpv: لا حاجة لفك ترميزها.
       await native.setProperty('vid', 'no');
     } catch (_) {}
     try {
       if ((speed - 1.0).abs() > 0.01) await p.setRate(speed);
     } catch (_) {}
-    await _applyEq();
+  }
+
+  int _eqRate = 0;
+
+  Future<void> _applyEq({bool force = false}) async {
+    final p = _player;
+    if (p == null) return;
+    try {
+      final native = p.platform as NativePlayer;
+      final rate = p.state.audioParams.sampleRate ?? 44100;
+      if (!force && rate == _eqRate) return;
+      _eqRate = rate;
+      final gains = eqGains;
+      final parts = EqualizerService.instance.buildChain(gains, rate);
+      final af = parts.isEmpty ? '' : 'lavfi=[${parts.join(',')}]';
+      await native.setProperty('af', af);
+    } catch (e) {
+      debugPrint('music EQ: $e');
+    }
+  }
+
+  Future<void> _applyEqWhenReady() async {
+    final p = _player;
+    if (p == null) return;
+    for (int i = 0; i < 20; i++) {
+      try {
+        final rate = p.state.audioParams.sampleRate ?? 0;
+        if (rate > 0) {
+          _eqRate = rate;
+          await _applyEq(force: true);
+          return;
+        }
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    await _applyEq(force: true);
   }
 
   void _applyPlaylistMode() {
@@ -668,8 +665,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     return [first, ...rest];
   }
 
-  /// يبدأ تشغيل [list] من [startIndex]. إن كان [shuffled] مفعّلاً يُفعَّل
-  /// التشغيل العشوائي أيضاً.
   Future<void> playQueue(List<AudioItem> list, int startIndex,
       {bool shuffled = false}) async {
     if (list.isEmpty) return;
@@ -701,6 +696,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     final song = current;
     if (song == null) return;
     final token = ++_openToken;
+    _eqRate = 0;
     final p = _ensurePlayer();
     position.value = startAt ?? Duration.zero;
     duration.value = song.duration;
@@ -713,6 +709,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (startAt != null && startAt > Duration.zero) {
         unawaited(_seekWhenReady(p, startAt, token));
       }
+      unawaited(_applyEqWhenReady());
     } catch (e) {
       _onError('$e');
     }
@@ -754,6 +751,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
       await p.seek(Duration.zero);
     }
     await p.play();
+    unawaited(_applyEqWhenReady());
   }
 
   Future<void> pause() async {
@@ -789,7 +787,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _onCompleted() {
     if (_sleepAfterSong) {
-      // مؤقت "حتى نهاية الأغنية": نتوقف هنا ولا ننتقل للتالية.
       _sleepAfterSong = false;
       _applyPlaylistMode();
       _player?.pause();
@@ -808,7 +805,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
           _index = 0;
           await _openCurrent();
         } else {
-          // انتهت القائمة
           await _player?.pause();
           position.value = duration.value;
           notifyListeners();
@@ -821,9 +817,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _onError(String message) {
     debugPrint('خطأ فتشغيل الموسيقى: $message');
-    // أثناء استعادة الجلسة الصامتة لا نتخطّى ولا نشغّل شيئاً.
     if (!_sessionActive) return;
-    // خطأ حقيقي = فشل فتح الملف (الموضع قرب الصفر)؛ نتجاهل غير ذلك.
     if (position.value > const Duration(seconds: 1)) return;
     _errorStreak++;
     if (_errorStreak <= 3 && _index < _queue.length - 1) {
@@ -868,8 +862,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     await p.setInt('music_repeat', repeat.index);
   }
 
-  // ───────────────────────── قائمة الانتظار ─────────────────────────
-
   Future<void> enqueue(AudioItem song) async {
     if (_queue.isEmpty) {
       await playQueue([song], 0);
@@ -882,7 +874,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// يضع الأغنية بعد الحالية، وعدة استدعاءات متتالية تحافظ على ترتيبها.
   Future<void> playNextItem(AudioItem song) async {
     if (_queue.isEmpty) {
       await playQueue([song], 0);
@@ -913,7 +904,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// إعادة ترتيب بالسحب (دلالات ReorderableListView: newIndex قبل الإزالة).
   void moveInQueue(int oldIndex, int newIndex) {
     if (oldIndex < 0 || oldIndex >= _queue.length) return;
     if (newIndex > oldIndex) newIndex -= 1;
@@ -923,7 +913,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     final item = _queue.removeAt(oldIndex);
     _queue.insert(newIndex, item);
     if (cur != null) {
-      // نتتبّع الأغنية الحالية بعد النقل.
       if (oldIndex == _index) {
         _index = newIndex;
       } else if (oldIndex < _index && newIndex >= _index) {
@@ -961,8 +950,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  // ───────────────────────── تركيز الصوت (audio_session) ─────────────────────────
-
   AudioSession? _audioSession;
   bool _audioSessionInit = false;
   bool _resumeAfterInterruption = false;
@@ -976,7 +963,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
       await s.configure(AudioSessionConfiguration.music());
       _audioSession = s;
       _subs.add(s.interruptionEventStream.listen(_onInterruption));
-      // سحب السماعة أو انقطاع البلوتوث: إيقاف مؤقت فوراً.
       _subs.add(s.becomingNoisyEventStream.listen((_) {
         if (_playing) pause();
       }));
@@ -1002,14 +988,12 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
           p.setVolume(30);
           break;
         case AudioInterruptionType.pause:
-          // مكالمة أو تطبيق مؤقت: نوقف ونستأنف عند انتهاء المقاطعة.
           if (_playing) {
             _resumeAfterInterruption = true;
             p.pause();
           }
           break;
         case AudioInterruptionType.unknown:
-          // فقدان دائم للتركيز (تطبيق آخر بدأ تشغيلاً): نوقف بلا استئناف تلقائي.
           _resumeAfterInterruption = false;
           if (_playing) p.pause();
           break;
@@ -1035,20 +1019,18 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  // ───────────────────────── جلسة الوسائط (إشعار / شاشة القفل) ─────────────────────────
-
   Timer? _sessionDebounce;
 
   void _pushSession() {
     if (!_sessionActive) return;
     _sessionDebounce?.cancel();
-    _sessionDebounce = Timer(const Duration(milliseconds: 120), _pushSessionNow);
+    _sessionDebounce =
+        Timer(const Duration(milliseconds: 120), _pushSessionNow);
   }
 
   void _pushSessionNow() {
     final song = current;
     if (song == null || !_sessionActive) return;
-    // الفيديو يشتغل: لا نستبدل إشعاره بإشعار موسيقى متوقفة.
     if (!_playing && (isVideoPlaying?.call() ?? false)) return;
     BackgroundPlaybackService.updateMedia(
       title: song.title,
@@ -1092,8 +1074,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  // ───────────────────────── حفظ/استعادة الجلسة ─────────────────────────
-
   DateTime? _lastSessionSave;
   bool _restored = false;
 
@@ -1123,7 +1103,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// يستعيد آخر أغنية وموضعها وقائمتها مؤقَّفةً (دون إشعار أو صوت).
   Future<void> _restoreSession() async {
     if (_restored || _queue.isNotEmpty) return;
     _restored = true;
@@ -1143,7 +1122,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
       ];
       if (q.isEmpty) return;
       final newIndex = q.indexWhere((e) => e.path == curPath);
-      if (newIndex < 0) return; // الأغنية الحالية حُذفت: لا نستعيد
+      if (newIndex < 0) return;
       final orig = <AudioItem>[
         for (final p in ((j['o'] as List?) ?? const []).map((e) => '$e'))
           if (_byPath[p] != null) _byPath[p]!,
@@ -1167,57 +1146,24 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  // ───────────────────────── المعادل والسرعة ─────────────────────────
-
-  static const List<int> eqFrequencies = [
-    60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000
-  ];
-
-  static const Map<String, List<double>> eqPresets = {
-    'off': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    'bass': [6, 5, 4, 2, 0, 0, 0, 0, 0, 0],
-    'rock': [5, 4, 2, 0, -1, 0, 2, 4, 5, 5],
-    'pop': [-1, 2, 4, 3, 0, -1, -1, 2, 3, 3],
-    'classical': [3, 2, 0, 0, -1, -1, 0, 2, 3, 4],
-    'jazz': [2, 1, 0, 1, 2, 2, 1, 1, 2, 3],
-    'vocal': [-3, -2, 0, 3, 5, 5, 4, 2, 0, -1],
-  };
+  static const List<int> eqFrequencies = EqualizerService.frequencies;
+  static const Map<String, List<double>> eqPresets = EqualizerService.presets;
 
   String eqPreset = 'off';
-  List<double> eqBands = List<double>.filled(10, 0.0);
+  List<double> eqBands =
+      List<double>.filled(EqualizerService.frequencies.length, 0.0);
 
-  List<double> get eqGains =>
-      eqPreset == 'custom' ? eqBands : (eqPresets[eqPreset] ?? eqPresets['off']!);
+  List<double> get eqGains => eqPreset == 'custom'
+      ? eqBands
+      : (eqPresets[eqPreset] ?? eqPresets['off']!);
 
   Timer? _eqDebounce;
 
   void _scheduleEq() {
     _eqDebounce?.cancel();
     _eqDebounce = Timer(const Duration(milliseconds: 90), () {
-      _applyEq();
+      unawaited(_applyEq(force: true));
     });
-  }
-
-  int _eqRate = 0;
-
-  Future<void> _applyEq() async {
-    final p = _player;
-    if (p == null) return;
-    try {
-      final native = p.platform as NativePlayer;
-      final rate = p.state.audioParams.sampleRate ?? 44100;
-      _eqRate = rate;
-      final parts = EqFilter.build(eqGains, rate);
-      if (parts.isEmpty) {
-        await native.setProperty('af', '');
-        return;
-      }
-      final af = 'lavfi=[${parts.join(',')}]';
-      await native.setProperty('af', af);
-      unawaited(EqFilter.verify(native, af, tag: 'music'));
-    } catch (e) {
-      debugPrint('music EQ: $e');
-    }
   }
 
   Future<void> setEqPreset(String key) async {
@@ -1231,7 +1177,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setEqBand(int i, double v) async {
     if (i < 0 || i >= eqBands.length) return;
     if (eqPreset != 'custom') {
-      // نبدأ التخصيص من قيم البريست الحالي.
       eqBands = List<double>.of(eqGains);
       eqPreset = 'custom';
     }
@@ -1257,15 +1202,11 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     await p.setDouble('music_speed', v);
   }
 
-  // ───────────────────────── مؤقت النوم ─────────────────────────
-
   Timer? _sleepTimer;
   DateTime? _sleepEnd;
   bool _sleepAfterSong = false;
 
   bool get hasSleepTimer => _sleepEnd != null || _sleepAfterSong;
-
-  /// مؤقت "حتى نهاية الأغنية" مفعّل.
   bool get sleepEndOfSong => _sleepAfterSong;
 
   Duration? get sleepRemaining {
@@ -1295,13 +1236,12 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// يوقف التشغيل عند نهاية الأغنية الحالية.
   void setSleepEndOfSong() {
     _sleepTimer?.cancel();
     _sleepTimer = null;
     _sleepEnd = null;
     _sleepAfterSong = true;
-    _applyPlaylistMode(); // يلغي تكرار الأغنية الواحدة ليصل حدث الانتهاء
+    _applyPlaylistMode();
     notifyListeners();
   }
 

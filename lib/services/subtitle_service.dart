@@ -13,7 +13,17 @@ class SubtitleEntry {
 }
 
 class SubtitleService {
+  static const int _maxCacheSize = 30;
   static final Map<String, List<SubtitleEntry>> _cache = {};
+
+  static String _cacheKey(
+      String path, SubtitleSettings settings, String encoding) {
+    return '$path|$encoding'
+        '|${settings.ignoreAssFonts}'
+        '|${settings.ignoreAssEffects}'
+        '|${settings.hideWhenNoDialog}'
+        '|${settings.fullUnicodeRtlSupport}';
+  }
 
   static String? findSrt(String videoPath, {String? extraFolder}) {
     const exts = ['.srt', '.SRT', '.ssa', '.SSA', '.ass', '.ASS'];
@@ -22,8 +32,6 @@ class SubtitleService {
       final f = File('$base$ext');
       if (f.existsSync()) return f.path;
     }
-    // مجلد الترجمات المخصّص (إعداد "مجلد الترجمات"): نبحث فيه عن ملف
-    // بنفس اسم الفيديو.
     if (extraFolder != null && extraFolder.isNotEmpty) {
       final name = base.split('/').last;
       final folder = extraFolder.endsWith('/')
@@ -42,8 +50,11 @@ class SubtitleService {
     required SubtitleSettings settings,
     String encoding = 'UTF-8',
   }) async {
-    if (_cache.containsKey(path)) {
-      return _cache[path]!;
+    final key = _cacheKey(path, settings, encoding);
+    final cached = _cache.remove(key);
+    if (cached != null) {
+      _cache[key] = cached;
+      return cached;
     }
 
     try {
@@ -60,14 +71,18 @@ class SubtitleService {
         'fullUnicodeRtlSupport': settings.fullUnicodeRtlSupport,
       });
 
-      _cache[path] = entries;
+      if (_cache.length >= _maxCacheSize) {
+        _cache.remove(_cache.keys.first);
+      }
+      _cache[key] = entries;
       return entries;
     } catch (_) {
       return [];
     }
   }
 
-  static int findCurrentEntryIndex(List<SubtitleEntry> entries, Duration position) {
+  static int findCurrentEntryIndex(
+      List<SubtitleEntry> entries, Duration position) {
     if (entries.isEmpty) return -1;
     int left = 0;
     int right = entries.length - 1;
@@ -102,18 +117,21 @@ List<SubtitleEntry> parseSubtitleContent(Map<String, dynamic> params) {
   final bool ignoreAssFonts = params['ignoreAssFonts'] ?? false;
   final bool ignoreAssEffects = params['ignoreAssEffects'] ?? false;
   final bool hideWhenNoDialog = params['hideWhenNoDialog'] ?? false;
-  final bool fullUnicodeRtlSupport = params['fullUnicodeRtlSupport'] ?? true;
+  final bool fullUnicodeRtlSupport =
+      params['fullUnicodeRtlSupport'] ?? true;
 
   final content = SubtitleEncodings.decode(bytes, encodingName);
 
   if (ext == 'ssa' || ext == 'ass') {
-    return _parseSsa(content, ignoreAssFonts, ignoreAssEffects, hideWhenNoDialog, fullUnicodeRtlSupport);
+    return _parseSsa(content, ignoreAssFonts, ignoreAssEffects,
+        hideWhenNoDialog, fullUnicodeRtlSupport);
   } else {
     return _parseSrt(content, fullUnicodeRtlSupport, ignoreAssEffects);
   }
 }
 
-List<SubtitleEntry> _parseSrt(String content, bool fullUnicodeRtlSupport, bool ignoreAssEffects) {
+List<SubtitleEntry> _parseSrt(
+    String content, bool fullUnicodeRtlSupport, bool ignoreAssEffects) {
   final entries = <SubtitleEntry>[];
   final blocks = content.trim().split(RegExp(r'\r?\n\r?\n'));
 
@@ -128,7 +146,11 @@ List<SubtitleEntry> _parseSrt(String content, bool fullUnicodeRtlSupport, bool i
       final start = _parseTime(parts[0].trim());
       final end = _parseTime(parts[1].trim().split(' ').first);
 
-      String text = lines.sublist(2).join('\n').replaceAll(RegExp(r'<[^>]*>'), '').trim();
+      String text = lines
+          .sublist(2)
+          .join('\n')
+          .replaceAll(RegExp(r'<[^>]*>'), '')
+          .trim();
 
       if (fullUnicodeRtlSupport) {
         text = SubtitleRenderService.processText(
@@ -173,7 +195,8 @@ List<SubtitleEntry> _parseSsa(
     }
     if (!inEvents) continue;
     if (trimmed.startsWith('Format:')) {
-      final fields = trimmed.substring(7).split(',').map((e) => e.trim()).toList();
+      final fields =
+          trimmed.substring(7).split(',').map((e) => e.trim()).toList();
       formatIndex = fields.indexOf('Text');
       continue;
     }
@@ -193,7 +216,8 @@ List<SubtitleEntry> _parseSsa(
           fullUnicodeRtlSupport: fullUnicodeRtlSupport,
         );
 
-        cleanText = SubtitleParser.clean(cleanText, ignoreAssEffects: ignoreAssEffects);
+        cleanText = SubtitleParser.clean(cleanText,
+            ignoreAssEffects: ignoreAssEffects);
 
         if (cleanText.isEmpty && hideWhenNoDialog) continue;
         if (cleanText.isNotEmpty) {
@@ -232,7 +256,11 @@ Duration _parseSsaTime(String s) {
   final secParts = parts[2].split('.');
   final seconds = int.tryParse(secParts[0]) ?? 0;
   final centiseconds = int.tryParse(secParts[1]) ?? 0;
-  return Duration(hours: hours, minutes: minutes, seconds: seconds, milliseconds: centiseconds * 10);
+  return Duration(
+      hours: hours,
+      minutes: minutes,
+      seconds: seconds,
+      milliseconds: centiseconds * 10);
 }
 
 Duration _parseTime(String s) {
@@ -241,7 +269,11 @@ Duration _parseTime(String s) {
   int ms = 0;
   String hms = normalized;
   if (dotIndex != -1) {
-    ms = int.tryParse(normalized.substring(dotIndex + 1).padRight(3, '0').substring(0, 3)) ?? 0;
+    ms = int.tryParse(normalized
+            .substring(dotIndex + 1)
+            .padRight(3, '0')
+            .substring(0, 3)) ??
+        0;
     hms = normalized.substring(0, dotIndex);
   }
   final parts = hms.split(':');

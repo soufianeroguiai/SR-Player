@@ -17,7 +17,6 @@ String fmtDuration(Duration d) {
   return h > 0 ? '$h:$m:$s' : '$m:$s';
 }
 
-/// غلاف الأغنية: الصورة المستخرجة إن وُجدت وإلا مربع ملوّن بأيقونة.
 class SongArt extends StatelessWidget {
   final AudioItem? song;
   final double size;
@@ -25,8 +24,6 @@ class SongArt extends StatelessWidget {
   final Color? bg;
   final Color? fg;
   final IconData icon;
-
-  /// يُرسم فوق الصورة فقط (عند وجود غلاف حقيقي).
   final Widget? overlay;
 
   const SongArt({
@@ -86,44 +83,47 @@ class SongArt extends StatelessWidget {
   }
 }
 
-/// حوار إدخال اسم (إنشاء/إعادة تسمية قائمة). يعيد الاسم أو null.
 Future<String?> promptName(
   BuildContext context, {
   required String title,
   required String confirmLabel,
   String initial = '',
-}) {
+}) async {
   final s = MusicStrings.of(context);
   final ctrl = TextEditingController(text: initial);
-  return showDialog<String>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: TextField(
-        controller: ctrl,
-        autofocus: true,
-        textInputAction: TextInputAction.done,
-        decoration: InputDecoration(hintText: s.playlistNameHint),
-        onSubmitted: (v) {
-          final t = v.trim();
-          if (t.isNotEmpty) Navigator.pop(ctx, t);
-        },
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.cancel)),
-        FilledButton(
-          onPressed: () {
-            final t = ctrl.text.trim();
+  try {
+    return await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          decoration: InputDecoration(hintText: s.playlistNameHint),
+          onSubmitted: (v) {
+            final t = v.trim();
             if (t.isNotEmpty) Navigator.pop(ctx, t);
           },
-          child: Text(confirmLabel),
         ),
-      ],
-    ),
-  );
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(s.cancel)),
+          FilledButton(
+            onPressed: () {
+              final t = ctrl.text.trim();
+              if (t.isNotEmpty) Navigator.pop(ctx, t);
+            },
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+  } finally {
+    ctrl.dispose();
+  }
 }
 
-/// ورقة اختيار قائمة تشغيل لإضافة [paths] إليها (أو إنشاء قائمة جديدة).
 Future<void> showAddToPlaylistSheet(
     BuildContext context, List<String> paths) async {
   final music = context.read<MusicProvider>();
@@ -158,7 +158,8 @@ Future<void> showAddToPlaylistSheet(
                     borderRadius: BorderRadius.circular(18)),
                 leading: CircleAvatar(
                   backgroundColor: cs.primaryContainer,
-                  child: Icon(Symbols.add_rounded, color: cs.onPrimaryContainer),
+                  child:
+                      Icon(Symbols.add_rounded, color: cs.onPrimaryContainer),
                 ),
                 title: Text(s.newPlaylist),
                 onTap: () => Navigator.pop(ctx, '__new__'),
@@ -172,7 +173,8 @@ Future<void> showAddToPlaylistSheet(
                     child: Icon(Symbols.queue_music_rounded,
                         color: cs.onSecondaryContainer),
                   ),
-                  title: Text(pl.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  title: Text(pl.name,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(s.songsCount(pl.paths.length)),
                   onTap: () => Navigator.pop(ctx, pl.id),
                 ),
@@ -199,9 +201,16 @@ Future<void> showAddToPlaylistSheet(
   }
 }
 
-enum SongAction { playNext, enqueue, favorite, addToPlaylist, trim, ringtone, removeFromList }
+enum SongAction {
+  playNext,
+  enqueue,
+  favorite,
+  addToPlaylist,
+  trim,
+  ringtone,
+  removeFromList
+}
 
-/// صف أغنية بنمط Material 3 (يُستعمل في التبويب وشاشات المجموعات).
 class MusicSongTile extends StatelessWidget {
   final AudioItem song;
   final bool isCurrent;
@@ -214,8 +223,6 @@ class MusicSongTile extends StatelessWidget {
   final VoidCallback onEnqueue;
   final VoidCallback onToggleFavorite;
   final VoidCallback onAddToPlaylist;
-
-  /// يظهر خيار "إزالة من القائمة" فقط داخل قائمة تشغيل.
   final VoidCallback? onRemoveFromList;
   final AppLocalizations t;
 
@@ -390,10 +397,12 @@ class MusicSongTile extends StatelessWidget {
                           child: Text(s.addToPlaylist)),
                       PopupMenuItem(
                           value: SongAction.trim,
-                          child: Text(StreamStrings.of(context).menuTrimAudio)),
+                          child:
+                              Text(StreamStrings.of(context).menuTrimAudio)),
                       PopupMenuItem(
                           value: SongAction.ringtone,
-                          child: Text(StreamStrings.of(context).menuRingtone)),
+                          child:
+                              Text(StreamStrings.of(context).menuRingtone)),
                       if (onRemoveFromList != null)
                         PopupMenuItem(
                             value: SongAction.removeFromList,

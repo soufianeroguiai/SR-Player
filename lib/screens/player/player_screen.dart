@@ -46,7 +46,8 @@ class PlayerScreen extends StatefulWidget {
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver {
+class _PlayerScreenState extends State<PlayerScreen>
+    with WidgetsBindingObserver {
   late final Player _player;
   late final VideoController _controller;
   late final PlayerUIState _state;
@@ -61,6 +62,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Timer? _saveTimer;
   Timer? _fitOverlayTimer;
   Timer? _sleepTimer;
+  Timer? _syncDebounce;
   int? _sleepMinutes;
   bool _showPlaylistEditor = false;
   final Set<String> _hiddenFromSession = {};
@@ -123,7 +125,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       onVideoChanged: _onServiceVideoChanged,
     );
 
-    // أزرار التالي/السابق في إشعار الفيديو وشاشة القفل.
     _playerProvider.setSkipHandlers(
       next: _service.playNext,
       previous: _service.playPrevious,
@@ -150,8 +151,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         ? await VideoFitSettings.load()
         : _fitModeFromName(_settingsProvider.defaultVideoMode);
     _state.subtitleSync = _settingsProvider.defaultSubtitleSync;
-    // إعداد "إظهار معلومات الفيديو": فتح لوحة المعلومات عند بدء التشغيل.
+    _state.audioDelay = _settingsProvider.audioDelayMs.toDouble();
     _state.showStatsOverlay = _settingsProvider.showVideoInfo;
+    try {
+      final native = _player.platform as NativePlayer;
+      await native.setProperty('sub-delay', '0');
+    } catch (_) {}
     _enableSmartRotation();
     await _service.initPlayer();
     _state.addListener(_onStateChanged);
@@ -214,7 +219,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   void _onVolumeKey(int direction) {
     if (_state.isLocked || !_state.initialized) return;
-    _seekBy(Duration(seconds: _settingsProvider.doubleTapSeekSeconds * direction));
+    _seekBy(
+        Duration(seconds: _settingsProvider.doubleTapSeekSeconds * direction));
   }
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
@@ -307,7 +313,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   void _enableSmartRotation() {
-    if (!_settingsProvider.smartRotationEnabled || !_settingsProvider.autoRotate) {
+    if (!_settingsProvider.smartRotationEnabled ||
+        !_settingsProvider.autoRotate) {
       return;
     }
     _sensorSubscription = accelerometerEventStream().listen((event) {
@@ -409,7 +416,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _state.notifyListeners();
     });
     _state.notifyListeners();
-    if (_settingsProvider.rememberVideoMode) VideoFitSettings.save(_state.fitMode);
+    if (_settingsProvider.rememberVideoMode) {
+      VideoFitSettings.save(_state.fitMode);
+    }
   }
 
   void _setFitMode(VideoFitMode mode) {
@@ -496,8 +505,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _state.notifyListeners();
       return;
     }
-    // "تحميل آخر ترجمة مستخدمة": لا توجد ترجمة مجاورة، فنستعيد آخر ملف
-    // اختاره المستخدم لهذا الفيديو.
     if (_settingsProvider.subtitleSettings.loadLastUsed) {
       final prefs = await SharedPreferences.getInstance();
       final last = prefs.getString('last_sub_${_currentVideo.path}');
@@ -565,27 +572,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         .showSnackBar(SnackBar(content: Text(t.externalSubtitleRemoved)));
   }
 
-  Future<void> _applySubtitleSyncOffset() async {
-    final entries = _state.lastSubtitleEntries;
-    if (entries == null || entries.isEmpty) return;
-    final offset =
-        Duration(milliseconds: (_state.subtitleSync * 1000).round());
-    final srtContent = StringBuffer();
-    for (int i = 0; i < entries.length; i++) {
-      final e = entries[i] as SubtitleEntry;
-      final start = e.start + offset;
-      final end = e.end + offset;
-      if (end.isNegative) continue;
-      srtContent.writeln('${i + 1}');
-      srtContent.writeln(
-          '${_formatSrtTime(start.isNegative ? Duration.zero : start)} --> ${_formatSrtTime(end)}');
-      srtContent.writeln(e.text);
-      srtContent.writeln();
-    }
-    await _player.setSubtitleTrack(SubtitleTrack.data(srtContent.toString(),
-        title: AppLocalizations.of(context)!.externalSubtitleLabel));
-  }
-
   String _formatSrtTime(Duration d) {
     final h = d.inHours.toString().padLeft(2, '0');
     final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
@@ -594,11 +580,46 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     return '$h:$m:$s,$ms';
   }
 
+  String _buildSrtDataWithOffset(
+      List<SubtitleEntry> entries, double syncSeconds) {
+    final offsetMs = (syncSeconds * 1000).round();
+    final srt = StringBuffer();
+    var idx = 0;
+    for (final e in entries) {
+      final startMs = e.start.inMilliseconds + offsetMs;
+      final endMs = e.end.inMilliseconds + offsetMs;
+      if (endMs <= 0) continue;
+      idx++;
+      final start = Duration(milliseconds: startMs < 0 ? 0 : startMs);
+      final end = Duration(milliseconds: endMs < 0 ? 0 : endMs);
+      srt.writeln('$idx');
+      srt.writeln('${_formatSrtTime(start)} --> ${_formatSrtTime(end)}');
+      srt.writeln(e.text);
+      srt.writeln();
+    }
+    return srt.toString();
+  }
+
+  Future<void> _applySubtitleSyncOffset() async {
+    final entries = _state.lastSubtitleEntries;
+    if (entries == null || entries.isEmpty) return;
+    try {
+      final srtData =
+          _buildSrtDataWithOffset(entries.cast<SubtitleEntry>(), _state.subtitleSync);
+      if (srtData.isEmpty) return;
+      await _player.setSubtitleTrack(SubtitleTrack.data(srtData,
+          title: AppLocalizations.of(context)!.externalSubtitleLabel));
+    } catch (_) {}
+  }
+
   void _onSubtitleSyncChanged(double v) {
     _state.subtitleSync = v;
     _state.notifyListeners();
     _settingsProvider.setDefaultSubtitleSync(v);
-    if (_state.lastSubtitleEntries != null) _applySubtitleSyncOffset();
+    _syncDebounce?.cancel();
+    _syncDebounce = Timer(const Duration(milliseconds: 180), () {
+      _applySubtitleSyncOffset();
+    });
   }
 
   void _startFromBeginning() {
@@ -663,7 +684,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final t = AppLocalizations.of(context)!;
     final controller =
         TextEditingController(text: _state.speed.toStringAsFixed(2));
-    showGeneralDialog(
+    showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: t.playbackSpeed,
@@ -784,11 +805,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                   contentPadding: EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 8),
                                   enabledBorder: OutlineInputBorder(
-                                      borderSide: BorderSide(
-                                          color: Colors.white24)),
+                                      borderSide:
+                                          BorderSide(color: Colors.white24)),
                                   focusedBorder: OutlineInputBorder(
-                                      borderSide: BorderSide(
-                                          color: Colors.white70)),
+                                      borderSide:
+                                          BorderSide(color: Colors.white70)),
                                 ),
                                 onSubmitted: (val) {
                                   final sp = double.tryParse(val);
@@ -804,11 +825,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             const Spacer(),
                             ElevatedButton(
                               onPressed: () {
-                                final sp =
-                                    double.tryParse(controller.text);
-                                if (sp != null &&
-                                    sp >= 0.25 &&
-                                    sp <= 4.0) {
+                                final sp = double.tryParse(controller.text);
+                                if (sp != null && sp >= 0.25 && sp <= 4.0) {
                                   _service.setSpeed(sp);
                                   setDialogState(() {});
                                 }
@@ -829,12 +847,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           ),
         ),
       ),
-    );
+    ).whenComplete(() => controller.dispose());
   }
 
   void _showTimerPicker() {
     final t = AppLocalizations.of(context)!;
-    showGeneralDialog(
+    final controller = TextEditingController(
+        text: _sleepMinutes != null ? '$_sleepMinutes' : '');
+    showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: t.sleepTimer,
@@ -860,8 +880,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 ),
                 child: StatefulBuilder(
                   builder: (context, setDialogState) {
-                    final controller = TextEditingController(
-                        text: _sleepMinutes != null ? '$_sleepMinutes' : '');
                     return Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -884,6 +902,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                 _sleepTimer?.cancel();
                                 _sleepTimer = null;
                                 _sleepMinutes = null;
+                                controller.text = '';
                                 setDialogState(() {});
                               },
                             ),
@@ -946,11 +965,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                   contentPadding: EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 8),
                                   enabledBorder: OutlineInputBorder(
-                                      borderSide: BorderSide(
-                                          color: Colors.white24)),
+                                      borderSide:
+                                          BorderSide(color: Colors.white24)),
                                   focusedBorder: OutlineInputBorder(
-                                      borderSide: BorderSide(
-                                          color: Colors.white70)),
+                                      borderSide:
+                                          BorderSide(color: Colors.white70)),
                                 ),
                               ),
                             ),
@@ -990,7 +1009,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           ),
         ),
       ),
-    );
+    ).whenComplete(() => controller.dispose());
   }
 
   Widget _qaBtn(
@@ -1034,10 +1053,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Symbols.history_rounded,
-                    color: cs.primary,
-                    size: 18,
-                    fill: 1.0,
-                    weight: 650),
+                    color: cs.primary, size: 18, fill: 1.0, weight: 650),
                 const SizedBox(width: 6),
                 Text(
                   t.resumeFrom(_fmt(pos)),
@@ -1141,10 +1157,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           onTrackSelected: (track) =>
                               _player.setAudioTrack(track),
                           audioDelay: _state.audioDelay,
-                          onAudioDelayChanged: (v) {
-                            _state.audioDelay = v;
-                            _state.notifyListeners();
-                          },
+                          onAudioDelayChanged: (v) =>
+                              _service.setAudioDelay(v),
                           onAudioFilterSettingsChanged:
                               _service.applyPlayerSettings,
                           audioOnly: _state.audioOnly,
@@ -1160,8 +1174,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                   .isFavorite(_currentVideo.path),
                               onToggleFavorite: _service.toggleFavorite,
                               onAddToPlaylist: _service.addToPlaylist,
-                              onCaptureScreenshot:
-                                  _service.captureScreenshot,
+                              onCaptureScreenshot: _service.captureScreenshot,
                               onToggleFit: _toggleFit,
                               onSetFitMode: _setFitMode,
                               onEnterPip: () async => PipService.enter(),
@@ -1307,8 +1320,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                     video: video, width: 80, height: 50),
                                 if (isPlaying)
                                   Container(
-                                    color:
-                                        Colors.black.withValues(alpha: 0.55),
+                                    color: Colors.black.withValues(alpha: 0.55),
                                     width: double.infinity,
                                     height: double.infinity,
                                     child: const Center(
@@ -1437,33 +1449,34 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                      Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.identity()
-                          ..translate(_state.panOffset.dx, _state.panOffset.dy)
-                          ..scale(_state.zoomScale),
-                        child: Video(
-                          key: ValueKey(
-                              'video_${subtitleSettings.bottomMargin}_${subtitleSettings.horizontalMargin}'),
-                          controller: _controller,
-                          fit: getBoxFit(_state.fitMode),
-                          controls: NoVideoControls,
-                          subtitleViewConfiguration: SubtitleViewConfiguration(
-                            visible: !useFlutterRenderer,
+                          Transform(
+                            alignment: Alignment.center,
+                            transform: Matrix4.identity()
+                              ..translate(
+                                  _state.panOffset.dx, _state.panOffset.dy)
+                              ..scale(_state.zoomScale),
+                            child: Video(
+                              key: ValueKey(
+                                  'video_${subtitleSettings.bottomMargin}_${subtitleSettings.horizontalMargin}'),
+                              controller: _controller,
+                              fit: getBoxFit(_state.fitMode),
+                              controls: NoVideoControls,
+                              subtitleViewConfiguration:
+                                  SubtitleViewConfiguration(
+                                visible: !useFlutterRenderer,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      if (_state.audioOnly)
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: PlayerAudioOnlyView(
-                                title: _currentVideo.name),
-                          ),
-                        ),
+                          if (_state.audioOnly)
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: PlayerAudioOnlyView(
+                                    title: _currentVideo.name),
+                              ),
+                            ),
                         ],
                       ),
                     ),
-
                     ValueListenableBuilder<String?>(
                       valueListenable: _playerProvider.rawSubtitleText,
                       builder: (context, rawText, _) {
@@ -1501,7 +1514,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         );
                       },
                     ),
-
                     IgnorePointer(
                       child: AnimatedOpacity(
                         opacity: _state.showScreenshotFlash ? 1.0 : 0.0,
@@ -1509,7 +1521,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         child: Container(color: Colors.white),
                       ),
                     ),
-
                     if (_state.showStatsOverlay)
                       Positioned(
                         top: MediaQuery.of(context).padding.top + 60,
@@ -1519,7 +1530,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               state: _state, player: _player),
                         ),
                       ),
-
                     if (_state.isLocked)
                       Positioned(
                         bottom: 40,
@@ -1573,7 +1583,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                     borderRadius: BorderRadius.circular(
                                         (_lockBtnSize + 8) / 2),
                                     border: Border.all(
-                                        color: cs.primary.withValues(alpha: 0.4),
+                                        color: cs.primary
+                                            .withValues(alpha: 0.4),
                                         width: 1.5),
                                   ),
                                   child: Stack(
@@ -1647,7 +1658,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           ),
                         ),
                       ),
-
                     if (_state.fitOverlayText != null)
                       Positioned(
                         top: 100,
@@ -1672,7 +1682,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           ),
                         ),
                       ),
-
                     if (controlsVisible) ...[
                       Positioned(
                         top: 0,
@@ -1953,6 +1962,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         userHue: _state.hue,
       );
     }
+    _syncDebounce?.cancel();
     _state.removeListener(_onStateChanged);
     _sensorSubscription?.cancel();
     _volumeKeySub?.cancel();

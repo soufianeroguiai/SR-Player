@@ -130,7 +130,6 @@ class _HomeScreenState extends State<HomeScreen>
     context.read<PlayerProvider>().openVideo(video);
   }
 
-  /// تشغيل رابط شبكي: عنصر VideoItem مساره هو الرابط نفسه (media_kit يفتحه مباشرة).
   Future<void> _openStreamDialog() async {
     final url = await showStreamUrlDialog(context);
     if (url == null || !mounted) return;
@@ -272,17 +271,20 @@ class _HomeScreenState extends State<HomeScreen>
                 child: ListTile(
                   leading: Icon(
                     icon,
-                    color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                    color:
+                        selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
                   ),
                   title: Text(
                     title,
                     style: TextStyle(
                       color: selected ? cs.onPrimaryContainer : cs.onSurface,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight:
+                          selected ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                   trailing: selected
-                      ? Icon(Icons.check_rounded, color: cs.onPrimaryContainer)
+                      ? Icon(Icons.check_rounded,
+                          color: cs.onPrimaryContainer)
                       : null,
                   onTap: () {
                     onTap();
@@ -506,7 +508,8 @@ class _HomeScreenState extends State<HomeScreen>
                           child: LayoutBuilder(
                             builder: (context, constraints) {
                               final total = constraints.maxWidth;
-                              final selectedWidth = math.max(total * 0.34, 92.0);
+                              final selectedWidth =
+                                  math.max(total * 0.34, 92.0);
                               final otherWidth =
                                   (total - selectedWidth) / (tabs.length - 1);
                               double widthOf(int i) =>
@@ -547,8 +550,8 @@ class _HomeScreenState extends State<HomeScreen>
                                         if (index == 0) _browsingFolder = null;
                                       }),
                                       child: AnimatedContainer(
-                                        duration:
-                                            const Duration(milliseconds: 260),
+                                        duration: const Duration(
+                                            milliseconds: 260),
                                         curve: Curves.easeOutCubic,
                                         width: widthOf(index),
                                         height: 48,
@@ -598,8 +601,6 @@ class _HomeScreenState extends State<HomeScreen>
                         InkWell(
                           borderRadius: BorderRadius.circular(24),
                           onTap: () async {
-                            // الإعدادات تُرجع رقم التبويب الذي ضغط عليه المستخدم
-                            // في الشريط العائم لننتقل إليه فعلاً.
                             final tab = await Navigator.push<int>(
                                 context,
                                 MaterialPageRoute<int>(
@@ -670,9 +671,8 @@ class _HomeScreenState extends State<HomeScreen>
             height: 48,
             child: Icon(icon,
                 size: 22,
-                color: active
-                    ? cs.onPrimaryContainer
-                    : cs.onSecondaryContainer),
+                color:
+                    active ? cs.onPrimaryContainer : cs.onSecondaryContainer),
           ),
         ),
       ),
@@ -680,8 +680,9 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _gridTogglePill(ColorScheme cs, SettingsProvider settings) {
-    final isGrid =
-        _currentIndex == 0 ? settings.libraryGridView : settings.foldersGridView;
+    final isGrid = _currentIndex == 0
+        ? settings.libraryGridView
+        : settings.foldersGridView;
     void toggleGrid() {
       if (_currentIndex == 0) {
         settings.setLibraryGridView(!isGrid);
@@ -1123,7 +1124,8 @@ class _HomeScreenState extends State<HomeScreen>
 
     if (_currentIndex == 2) _musicVisited = true;
     return PopScope(
-      canPop: !isSelectionMode && !(_currentIndex == 0 && _browsingFolder != null),
+      canPop: !isSelectionMode &&
+          !(_currentIndex == 0 && _browsingFolder != null),
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (isSelectionMode) {
@@ -1201,9 +1203,8 @@ class _HomeScreenState extends State<HomeScreen>
                       color: cs.onSurface)),
             ),
             Text(t.videosCount(folderVideos.length),
-                style: TextStyle(
-                    color: cs.onSurfaceVariant,
-                    fontSize: 13)),
+                style:
+                    TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
             const SizedBox(width: 8),
             _gridTogglePill(cs, settings),
             const SizedBox(width: 6),
@@ -1335,11 +1336,10 @@ class _HomeScreenState extends State<HomeScreen>
                     Navigator.push(
                         context,
                         MaterialPageRoute(
-                            builder: (_) =>
-                                ClipEditorScreen(
-                                    path: video.path,
-                                    name: video.name,
-                                    mode: ClipMode.video)));
+                            builder: (_) => ClipEditorScreen(
+                                path: video.path,
+                                name: video.name,
+                                mode: ClipMode.video)));
                   }),
               _sheetTile(
                   icon: Icons.gif_box_rounded,
@@ -1351,11 +1351,10 @@ class _HomeScreenState extends State<HomeScreen>
                     Navigator.push(
                         context,
                         MaterialPageRoute(
-                            builder: (_) =>
-                                ClipEditorScreen(
-                                    path: video.path,
-                                    name: video.name,
-                                    mode: ClipMode.gif)));
+                            builder: (_) => ClipEditorScreen(
+                                path: video.path,
+                                name: video.name,
+                                mode: ClipMode.gif)));
                   }),
               _sheetTile(
                   icon: Icons.library_music_rounded,
@@ -1380,7 +1379,8 @@ class _HomeScreenState extends State<HomeScreen>
                   iconColor: cs.onTertiaryContainer,
                   onTap: () {
                     Navigator.pop(context);
-                    Share.shareXFiles([XFile(video.path)], subject: video.name);
+                    Share.shareXFiles([XFile(video.path)],
+                        subject: video.name);
                   }),
               _sheetTile(
                   icon: Icons.content_copy_rounded,
@@ -1409,8 +1409,9 @@ class _HomeScreenState extends State<HomeScreen>
                       : Icons.visibility_off_rounded,
                   title: isHidden ? t.unhide : t.hide,
                   iconBg: isHidden ? cs.secondaryContainer : cs.errorContainer,
-                  iconColor:
-                      isHidden ? cs.onSecondaryContainer : cs.onErrorContainer,
+                  iconColor: isHidden
+                      ? cs.onSecondaryContainer
+                      : cs.onErrorContainer,
                   onTap: () {
                     Navigator.pop(context);
                     isHidden
@@ -1433,7 +1434,8 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  void _buildFolderOptionsSheet(String folderName, List<VideoItem> folderVideos) {
+  void _buildFolderOptionsSheet(
+      String folderName, List<VideoItem> folderVideos) {
     final t = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final lib = context.read<LibraryProvider>();
@@ -1482,7 +1484,9 @@ class _HomeScreenState extends State<HomeScreen>
                   iconColor: cs.onPrimaryContainer,
                   onTap: () {
                     Navigator.pop(context);
-                    if (folderVideos.isNotEmpty) _openPlayer(folderVideos.first);
+                    if (folderVideos.isNotEmpty) {
+                      _openPlayer(folderVideos.first);
+                    }
                   }),
               _sheetTile(
                   icon: Icons.shuffle_rounded,
@@ -1501,7 +1505,8 @@ class _HomeScreenState extends State<HomeScreen>
                   icon: isFolderFav
                       ? Icons.favorite_rounded
                       : Icons.favorite_border_rounded,
-                  title: isFolderFav ? t.removeFromFavorites : t.addToFavorites,
+                  title:
+                      isFolderFav ? t.removeFromFavorites : t.addToFavorites,
                   iconBg: cs.tertiaryContainer,
                   iconColor: cs.onTertiaryContainer,
                   onTap: () {
@@ -1554,7 +1559,8 @@ class _HomeScreenState extends State<HomeScreen>
       opacity: enabled ? 1.0 : 0.5,
       child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         leading: Container(
           width: 44,
           height: 44,
@@ -1598,7 +1604,8 @@ class _HomeScreenState extends State<HomeScreen>
                     child: Row(children: [
                       Expanded(
                           child: Text(t.addToPlaylistSheetTitle,
-                              style: Theme.of(context).textTheme.titleMedium)),
+                              style:
+                                  Theme.of(context).textTheme.titleMedium)),
                     ]),
                   ),
                   if (playlists.isEmpty)
@@ -1626,7 +1633,8 @@ class _HomeScreenState extends State<HomeScreen>
                             subtitle: Text(t.fileCount(pl.videoPaths.length)),
                             onTap: () async {
                               if (contains) {
-                                await lib.removeFromPlaylist(pl.id, video.path);
+                                await lib.removeFromPlaylist(
+                                    pl.id, video.path);
                               } else {
                                 await lib.addToPlaylist(pl.id, video.path);
                               }
@@ -1657,7 +1665,7 @@ class _HomeScreenState extends State<HomeScreen>
   void _createPlaylistDialog({VideoItem? addVideo}) {
     final t = AppLocalizations.of(context)!;
     final controller = TextEditingController();
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t.createPlaylistTitle),
@@ -1685,13 +1693,13 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ],
       ),
-    );
+    ).whenComplete(controller.dispose);
   }
 
   void _renameFile(VideoItem video) {
     final t = AppLocalizations.of(context)!;
     final controller = TextEditingController(text: video.name);
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t.renameDialogTitle),
@@ -1723,7 +1731,7 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ],
       ),
-    );
+    ).whenComplete(controller.dispose);
   }
 
   void _confirmDeleteFile(VideoItem video) {
