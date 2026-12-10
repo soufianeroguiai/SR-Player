@@ -130,6 +130,8 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final scaleAlignment =
+        AlignmentDirectional.centerEnd.resolve(Directionality.of(context));
     final list = widget.builder(context, _controller, (_) => null);
     if (widget.titles.length < 2) return list;
 
@@ -164,7 +166,7 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
                             width: _handleW + 8,
                             height: _bubbleSize,
                             child: OverflowBox(
-                              alignment: Alignment.centerEnd,
+                              alignment: AlignmentDirectional.centerEnd,
                               minWidth: 0,
                               maxWidth: 200,
                               child: Row(
@@ -174,7 +176,7 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
                                   IgnorePointer(
                                     child: AnimatedScale(
                                       scale: _dragging ? 1 : 0.4,
-                                      alignment: AlignmentDirectional.centerEnd,
+                                      alignment: scaleAlignment,
                                       duration: const Duration(milliseconds: 160),
                                       curve: Curves.easeOutBack,
                                       child: AnimatedOpacity(
