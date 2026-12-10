@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 /// قائمة قابلة للتمرير مع شريط حروف جانبي للقفز السريع (A-Z / أ-ي / #).
 ///
 /// - الحروف تُستخرج من عناوين العناصر نفسها بترتيب ظهورها.
-/// - الشريط يظهر فقط حين تكون القائمة مرتبة أبجديًا (كل حرف في كتلة واحدة)،
-///   وإلا (ترتيب حسب التاريخ/الحجم/المدة) يُخفى لأنه سيكون مضللاً.
+/// - مع الترتيب حسب الاسم: الحروف بترتيب القائمة. مع ترتيب آخر (تاريخ/حجم/
+///   مدة): تُعرض الحروف مرتبة أبجدياً وتقفز لأول عنصر يبدأ بالحرف.
 /// - [builder] يستلم الـ controller ودالة [keyFor] التي تُلفّ بها أول عنصر
 ///   لكل حرف (`KeyedSubtree(key: keyFor(i), child: ...)`) ليدقّق القفز.
 class AlphabetIndexedScroll extends StatefulWidget {
@@ -61,25 +61,37 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
   }
 
   void _analyze() {
-    final letters = <String>[];
+    final order = <String>[];
     final first = <String, int>{};
-    var ok = true;
+    var contiguous = true;
     String? prev;
     for (var i = 0; i < widget.titles.length; i++) {
       final l = AlphabetIndexedScroll.labelOf(widget.titles[i]);
-      if (l != prev) {
-        if (first.containsKey(l)) {
-          ok = false; // الحرف عاد للظهور: القائمة ليست مرتبة أبجديًا
-          break;
-        }
+      if (l == prev) continue;
+      if (first.containsKey(l)) {
+        contiguous = false; // الحرف عاد للظهور: القائمة ليست مرتبة أبجدياً
+      } else {
         first[l] = i;
-        letters.add(l);
-        prev = l;
+        order.add(l);
       }
+      prev = l;
     }
-    _alphabetical = ok && letters.length >= 3;
-    _letters = _alphabetical ? letters : const [];
+    _alphabetical = order.length >= 2;
     _first = _alphabetical ? first : const {};
+    if (!_alphabetical) {
+      _letters = const [];
+      return;
+    }
+    // مرتبة حسب الاسم: الحروف بترتيب ظهورها. غير ذلك (تاريخ/حجم/مدة):
+    // نعرض الحروف مرتبة أبجدياً، والضغط على حرف يقفز لأول عنصر يبدأ به.
+    if (!contiguous) {
+      order.sort((x, y) {
+        if (x == '#') return -1;
+        if (y == '#') return 1;
+        return x.compareTo(y);
+      });
+    }
+    _letters = order;
   }
 
   Key? _keyFor(int i) {
