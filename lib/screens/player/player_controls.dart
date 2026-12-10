@@ -6,7 +6,6 @@ import '../../services/pip_service.dart';
 import 'player_fit_mode.dart';
 import 'player_panel_kit.dart';
 
-/// أداة مساعدة لبناء أيقونة Material Symbols بأسلوب Material 3 Expressive.
 Widget _expressiveIcon(
   IconData icon, {
   required Color color,
@@ -29,7 +28,6 @@ Widget _expressiveIcon(
   );
 }
 
-/// زر أيقونة تعبيري نظيف بدون كبسولة أو ضبابية (Material 3 Expressive).
 class _ExpressiveBtn extends StatefulWidget {
   final IconData icon;
   final IconData? activeIcon;
@@ -165,11 +163,6 @@ class _ExpressiveBtnState extends State<_ExpressiveBtn>
   }
 }
 
-// ───────────────────────── الشريط العلوي ─────────────────────────
-
-/// يعرض اسم الفيديو في الأعلى، وتحته صف أفقي:
-/// - يسار: زر الرجوع + أيقونة Queue
-/// - يمين: سهم استخراج الاختصارات + الصوت + الترجمة + المزيد
 class PlayerTopBar extends StatelessWidget {
   final String videoName;
   final VoidCallback onBack;
@@ -227,7 +220,6 @@ class PlayerTopBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // سطر اسم الفيديو + ساعة/بطارية اختيارية
               Row(
                 children: [
                   Expanded(
@@ -249,7 +241,6 @@ class PlayerTopBar extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 2),
-              // صف أفقي تحت اسم الفيديو: (رجوع + Queue) يساراً، و(سهم الاختصارات + صوت + ترجمة + مزيد) يميناً
               Row(
                 children: [
                   Row(
@@ -279,8 +270,8 @@ class PlayerTopBar extends StatelessWidget {
                         alignment: Alignment.centerRight,
                         child: isQuickActionsActive
                             ? Container(
-                                constraints:
-                                    BoxConstraints(maxWidth: screenWidth * 0.42),
+                                constraints: BoxConstraints(
+                                    maxWidth: screenWidth * 0.42),
                                 child: SingleChildScrollView(
                                   scrollDirection: Axis.horizontal,
                                   physics: const BouncingScrollPhysics(),
@@ -328,7 +319,6 @@ class PlayerTopBar extends StatelessWidget {
   }
 }
 
-/// الساعة ومستوى البطارية في الشريط العلوي.
 class _StatusInfo extends StatefulWidget {
   final bool showClock;
   final bool showBattery;
@@ -396,7 +386,6 @@ class _StatusInfoState extends State<_StatusInfo> {
   }
 }
 
-/// عنوان الفيديو في أعلى الشاشة بخط صغير مع عرض النص الكامل عند الضغط.
 class _CenteredVideoTitle extends StatefulWidget {
   final String videoName;
   final double maxWidth;
@@ -444,7 +433,8 @@ class _CenteredVideoTitleState extends State<_CenteredVideoTitle> {
             Positioned(
               top: 22,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.9),
                   borderRadius: BorderRadius.circular(8),
@@ -480,10 +470,11 @@ class _MarqueeText extends StatefulWidget {
 
 class _MarqueeTextState extends State<_MarqueeText>
     with SingleTickerProviderStateMixin {
-  late final ScrollController _scrollController;
   late final AnimationController _controller;
-  double _textWidth = 0;
+  Animation<Offset>? _slide;
   bool _needsMarquee = false;
+  double _textWidth = 0;
+  double _containerWidth = 0;
 
   static const double _pixelsPerSecond = 38;
   static const double _gap = 36;
@@ -491,12 +482,7 @@ class _MarqueeTextState extends State<_MarqueeText>
   @override
   void initState() {
     super.initState();
-    _scrollController = ScrollController();
-    _controller = AnimationController(vsync: this)
-      ..addListener(() {
-        if (!_scrollController.hasClients) return;
-        _scrollController.jumpTo(_controller.value * (_textWidth + _gap));
-      });
+    _controller = AnimationController(vsync: this);
     WidgetsBinding.instance.addPostFrameCallback(_measure);
   }
 
@@ -506,25 +492,25 @@ class _MarqueeTextState extends State<_MarqueeText>
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: double.infinity);
     _textWidth = textPainter.width;
-    final renderBox = context.findRenderObject() as RenderBox?;
-    if (renderBox != null && _textWidth > renderBox.size.width) {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    _containerWidth = box.size.width;
+    if (_textWidth > _containerWidth) {
+      final totalDistance = _textWidth + _gap;
+      final seconds = totalDistance / _pixelsPerSecond;
+      _controller.duration = Duration(milliseconds: (seconds * 1000).round());
+      _slide = Tween<Offset>(
+        begin: Offset.zero,
+        end: Offset(-totalDistance / _containerWidth, 0),
+      ).animate(CurvedAnimation(parent: _controller, curve: Curves.linear));
+      _controller.repeat();
       setState(() => _needsMarquee = true);
-      _startScroll();
     }
-  }
-
-  void _startScroll() {
-    final totalDistance = _textWidth + _gap;
-    final seconds = totalDistance / _pixelsPerSecond;
-    _controller
-      ..duration = Duration(milliseconds: (seconds * 1000).round())
-      ..repeat();
   }
 
   @override
   void dispose() {
     _controller.dispose();
-    _scrollController.dispose();
     super.dispose();
   }
 
@@ -539,34 +525,43 @@ class _MarqueeTextState extends State<_MarqueeText>
         overflow: TextOverflow.ellipsis,
       );
     }
+    final slide = _slide;
+    if (slide == null) {
+      return Text(
+        widget.text,
+        style: widget.style,
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
     return SizedBox(
       height: 18,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        controller: _scrollController,
-        physics: const NeverScrollableScrollPhysics(),
-        child: Row(
-          children: [
-            Text(widget.text, style: widget.style, maxLines: 1, softWrap: false),
-            const SizedBox(width: 36),
-            Text(widget.text, style: widget.style, maxLines: 1, softWrap: false),
-          ],
+      child: ClipRect(
+        child: AnimatedBuilder(
+          animation: slide,
+          builder: (context, _) => FractionalTranslation(
+            translation: slide.value,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(widget.text,
+                    style: widget.style, maxLines: 1, softWrap: false),
+                const SizedBox(width: _gap),
+                Text(widget.text,
+                    style: widget.style, maxLines: 1, softWrap: false),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-// ───────────────────────── الشريط السفلي ─────────────────────────
-
-/// يعرض:
-/// - وقت الفيديو على طرفي خط التقدم المتموّج (مع الحفاظ على نقاط الفصول وحذف تسميتها وإنزال الخط قليلاً)
-/// - في الأسفل يساراً: القفل + كتم الصوت + السرعة
-/// - في المنتصف: (السابق - تشغيل/إيقاف - التالي)
-/// - في الأسفل يميناً: أيقونة تدوير الشاشة + أيقونة PIP + أيقونة التكبير/الملاءمة
 class PlayerBottomBar extends StatefulWidget {
-  final Duration position;
-  final Duration duration;
+  final ValueListenable<Duration> positionListenable;
+  final ValueListenable<Duration> durationListenable;
   final ValueChanged<double> onSeek;
   final bool isPlaying;
   final bool isLocked;
@@ -594,8 +589,8 @@ class PlayerBottomBar extends StatefulWidget {
 
   const PlayerBottomBar({
     super.key,
-    required this.position,
-    required this.duration,
+    required this.positionListenable,
+    required this.durationListenable,
     required this.onSeek,
     required this.isPlaying,
     this.isLocked = false,
@@ -654,21 +649,6 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
   @override
   Widget build(BuildContext context) {
     final cs = PlayerPalette.of(context);
-    final totalMs = widget.duration.inMilliseconds;
-    final progress = totalMs > 0
-        ? (widget.position.inMilliseconds / totalMs).clamp(0.0, 1.0).toDouble()
-        : 0.0;
-    final shown = _tempSliderValue ?? progress;
-    final dragPosition = Duration(milliseconds: (shown * totalMs).round());
-    final chapterRatios = totalMs > 0
-        ? widget.chapters
-            .map((c) => c.start.inMilliseconds / totalMs)
-            .where((r) => r > 0 && r < 1)
-            .toList()
-        : <double>[];
-    final highlightTime = _isSliding && widget.showSeekPreview;
-    final speedChanged = (widget.speed - 1.0).abs() > 0.001;
-
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -689,57 +669,90 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // إنزال خط الوقت إلى الأسفل قليلاً مع إبقاء نقاط الفصول وحذف تسميتها
               const SizedBox(height: 10),
-              Row(
-                children: [
-                  if (widget.showElapsedTime)
-                    _TimeLabel(
-                      text: _fmt(_isSliding ? dragPosition : widget.position),
-                      highlighted: highlightTime,
-                      cs: cs,
-                    ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: WavySeekBar(
-                      value: shown,
-                      dragging: _isSliding,
-                      isPlaying: widget.isPlaying,
-                      chapterRatios: chapterRatios,
-                      activeColor: cs.primary,
-                      inactiveColor: Colors.white.withValues(alpha: 0.30),
-                      markColor: Colors.white.withValues(alpha: 0.9),
-                      onSeekStart: (v) {
-                        _seekToken++;
-                        setState(() {
-                          _isSliding = true;
-                          _tempSliderValue = v;
-                        });
-                      },
-                      onSeekUpdate: (v) => setState(() => _tempSliderValue = v),
-                      onSeekEnd: _finishSeek,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (widget.showRemainingTime)
-                    Text(
-                      _fmt(widget.duration),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 12,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        shadows: const [
-                          Shadow(color: Colors.black87, blurRadius: 6)
+              ValueListenableBuilder<Duration>(
+                valueListenable: widget.durationListenable,
+                builder: (context, duration, _) {
+                  return ValueListenableBuilder<Duration>(
+                    valueListenable: widget.positionListenable,
+                    builder: (context, position, _) {
+                      final totalMs = duration.inMilliseconds;
+                      final progress = totalMs > 0
+                          ? (position.inMilliseconds / totalMs)
+                              .clamp(0.0, 1.0)
+                              .toDouble()
+                          : 0.0;
+                      final shown = _tempSliderValue ?? progress;
+                      final dragPosition = Duration(
+                          milliseconds: (shown * totalMs).round());
+                      final chapterRatios = totalMs > 0
+                          ? widget.chapters
+                              .map((c) =>
+                                  c.start.inMilliseconds / totalMs)
+                              .where((r) => r > 0 && r < 1)
+                              .toList()
+                          : <double>[];
+                      final highlightTime =
+                          _isSliding && widget.showSeekPreview;
+
+                      return Row(
+                        children: [
+                          if (widget.showElapsedTime)
+                            _TimeLabel(
+                              text: _fmt(_isSliding
+                                  ? dragPosition
+                                  : position),
+                              highlighted: highlightTime,
+                              cs: cs,
+                            ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: WavySeekBar(
+                              value: shown,
+                              dragging: _isSliding,
+                              isPlaying: widget.isPlaying,
+                              chapterRatios: chapterRatios,
+                              activeColor: cs.primary,
+                              inactiveColor:
+                                  Colors.white.withValues(alpha: 0.30),
+                              markColor:
+                                  Colors.white.withValues(alpha: 0.9),
+                              onSeekStart: (v) {
+                                _seekToken++;
+                                setState(() {
+                                  _isSliding = true;
+                                  _tempSliderValue = v;
+                                });
+                              },
+                              onSeekUpdate: (v) =>
+                                  setState(() => _tempSliderValue = v),
+                              onSeekEnd: _finishSeek,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (widget.showRemainingTime)
+                            Text(
+                              _fmt(duration),
+                              style: TextStyle(
+                                color:
+                                    Colors.white.withValues(alpha: 0.85),
+                                fontSize: 12,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                                shadows: const [
+                                  Shadow(
+                                      color: Colors.black87, blurRadius: 6)
+                                ],
+                              ),
+                            ),
                         ],
-                      ),
-                    ),
-                ],
+                      );
+                    },
+                  );
+                },
               ),
               const SizedBox(height: 6),
-              // الصف السفلي:
-              // يسار: القفل + كتم الصوت + السرعة
-              // وسط: السابق - تشغيل/إيقاف - التالي
-              // يمين: تدوير الشاشة + PIP + التكبير/التصغير
               Row(
                 children: [
                   Row(
@@ -766,7 +779,7 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                       _ExpressiveBtn(
                         icon: Symbols.speed_rounded,
                         activeIcon: Symbols.speed_rounded,
-                        active: speedChanged,
+                        active: (widget.speed - 1.0).abs() > 0.001,
                         size: 38,
                         iconSize: 21,
                         onTap: widget.onShowSpeed,
@@ -927,8 +940,6 @@ class _PlayButton extends StatelessWidget {
     );
   }
 }
-
-// ───────────────────────── شريط التقدّم المتموّج ─────────────────────────
 
 class WavySeekBar extends StatefulWidget {
   final double value;

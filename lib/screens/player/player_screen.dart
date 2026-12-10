@@ -72,6 +72,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   ActiveMenu _lastMenu = ActiveMenu.settings;
   bool _lastPlaying = false;
   double? _brightnessBeforePause;
+  Object _lastSnapshot = const Object();
 
   final ValueNotifier<double> _brightnessNotifier = ValueNotifier(0.7);
   final ValueNotifier<double> _seekMsNotifier = ValueNotifier(0.0);
@@ -167,6 +168,44 @@ class _PlayerScreenState extends State<PlayerScreen>
   void _onStateChanged() {
     if (!mounted) return;
     _handlePlayingChanged();
+    final snap = Object.hashAll([
+      _state.initialized,
+      _state.showControls,
+      _state.isLocked,
+      _state.currentMenu,
+      _state.showQuickActions,
+      _state.isPlaying,
+      _state.fitMode,
+      _state.isShuffle,
+      _state.audioOnly,
+      _state.smartEnhance,
+      _state.hdrEnabled,
+      _state.hwEnabled,
+      _state.isNightMode,
+      _state.showResumeDialog,
+      _state.showStatsOverlay,
+      _state.fitOverlayText,
+      _state.showLockHint,
+      _state.showScreenshotFlash,
+      _state.playlistMode,
+      _state.speed,
+      _state.volumeLevel,
+      _state.audioBoost,
+      _state.subtitleSync,
+      _state.showSubtitles,
+      _state.repeatPointA,
+      _state.repeatPointB,
+      _state.chapters.length,
+      _state.subtitleTracks.length,
+      _state.audioTracks.length,
+      _state.playlistVideos.length,
+      _state.currentPlaylistIndex,
+      _hiddenFromSession.length,
+      _showPlaylistEditor,
+      _state.hasExternalSubtitle,
+    ]);
+    if (snap == _lastSnapshot) return;
+    _lastSnapshot = snap;
     setState(() {});
   }
 
@@ -518,12 +557,31 @@ class _PlayerScreenState extends State<PlayerScreen>
   Future<void> _loadSrtFile(String path, String encoding,
       {bool silent = false}) async {
     final t = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    if (!silent) {
+      messenger.showSnackBar(SnackBar(
+        content: Row(children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(
+                strokeWidth: 2, color: Colors.white),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(t.subtitleLoaded)),
+        ]),
+        duration: const Duration(seconds: 30),
+      ));
+    }
     try {
       await _player.setSubtitleTrack(SubtitleTrack.no());
       final settings = _settingsProvider.subtitleSettings;
       final entries = await SubtitleService.load(path,
           settings: settings, encoding: encoding);
-      if (entries.isEmpty) return;
+      if (entries.isEmpty) {
+        if (!silent) messenger.hideCurrentSnackBar();
+        return;
+      }
       _state.lastSubtitleEntries = entries;
       await _applySubtitleSyncOffset();
       if (!mounted) return;
@@ -535,13 +593,14 @@ class _PlayerScreenState extends State<PlayerScreen>
             (p) => p.setString('last_sub_${_currentVideo.path}', path));
       }
       if (!silent) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(t.subtitleLoaded)));
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(SnackBar(content: Text(t.subtitleLoaded)));
       }
     } catch (e) {
       if (!mounted) return;
       if (!silent) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(SnackBar(
             content: Text(t.subtitleLoadFailed(e.toString()))));
       }
     }
@@ -604,8 +663,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     final entries = _state.lastSubtitleEntries;
     if (entries == null || entries.isEmpty) return;
     try {
-      final srtData =
-          _buildSrtDataWithOffset(entries.cast<SubtitleEntry>(), _state.subtitleSync);
+      final srtData = _buildSrtDataWithOffset(
+          entries.cast<SubtitleEntry>(), _state.subtitleSync);
       if (srtData.isEmpty) return;
       await _player.setSubtitleTrack(SubtitleTrack.data(srtData,
           title: AppLocalizations.of(context)!.externalSubtitleLabel));
@@ -813,9 +872,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                 ),
                                 onSubmitted: (val) {
                                   final sp = double.tryParse(val);
-                                  if (sp != null &&
-                                      sp >= 0.25 &&
-                                      sp <= 4.0) {
+                                  if (sp != null && sp >= 0.25 && sp <= 4.0) {
                                     _service.setSpeed(sp);
                                     setDialogState(() {});
                                   }
@@ -1084,24 +1141,137 @@ class _PlayerScreenState extends State<PlayerScreen>
     return h > 0 ? '$h:$m:$s' : '$m:$s';
   }
 
+  Widget _panelContentFor(ActiveMenu menu, AppLocalizations t) {
+    switch (menu) {
+      case ActiveMenu.subtitles:
+        return SubtitleAppearancePanel(
+          subtitleTracks: _state.subtitleTracks,
+          currentSubtitleTrack: _player.state.track.subtitle,
+          onTrackSelected: (track) {
+            if (track is SubtitleTrack) {
+              _player.setSubtitleTrack(track);
+            }
+            _state.showSubtitles = true;
+            _state.notifyListeners();
+          },
+          onPickSubtitle: _pickSubtitle,
+          onRemoveExternal: _removeExternalSubtitle,
+          hasExternalSubtitle: _state.hasExternalSubtitle,
+          showSubtitles: _state.showSubtitles,
+          onToggleSubtitles: (v) {
+            _state.showSubtitles = v;
+            _state.notifyListeners();
+            if (!v) {
+              _player.setSubtitleTrack(SubtitleTrack.no());
+            }
+          },
+          subtitleSync: _state.subtitleSync,
+          onSyncChanged: _onSubtitleSyncChanged,
+          videoName: _currentVideo.name,
+          onLoadSrt: _loadSrtFile,
+        );
+      case ActiveMenu.audio:
+        return AudioSettingsPanel(
+          player: _player,
+          service: _service,
+          volumeLevel: _state.volumeLevel,
+          audioBoost: _state.audioBoost,
+          onVolumeChanged: _service.onVolumeChanged,
+          onAudioBoostChanged: _service.setAudioBoost,
+          audioTracks: _state.audioTracks,
+          currentAudioTrack: _player.state.track.audio,
+          onTrackSelected: (track) => _player.setAudioTrack(track),
+          audioDelay: _state.audioDelay,
+          onAudioDelayChanged: (v) => _service.setAudioDelay(v),
+          onAudioFilterSettingsChanged: _service.applyPlayerSettings,
+          audioOnly: _state.audioOnly,
+          onAudioOnlyChanged: _service.setAudioOnly,
+          onClose: () {
+            _state.currentMenu = ActiveMenu.none;
+            _state.notifyListeners();
+          },
+        );
+      case ActiveMenu.settings:
+        return PlayerSettingsPanel(
+          isFavorite: _libraryProvider.isFavorite(_currentVideo.path),
+          onToggleFavorite: _service.toggleFavorite,
+          onAddToPlaylist: _service.addToPlaylist,
+          onCaptureScreenshot: _service.captureScreenshot,
+          onToggleFit: _toggleFit,
+          onSetFitMode: _setFitMode,
+          onEnterPip: () async => PipService.enter(),
+          onShowInfo: () {
+            _state.currentMenu = ActiveMenu.none;
+            _state.notifyListeners();
+            Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => InfoScreen(video: _currentVideo)));
+          },
+          onSleepTimer: _showTimerPicker,
+          onShowSpeedPicker: () {
+            _state.currentMenu = ActiveMenu.none;
+            _state.notifyListeners();
+            _showSpeedPicker();
+          },
+          onToggleRememberPosition: () {
+            _settingsProvider.setRememberPosition(
+                !_settingsProvider.rememberPosition);
+          },
+          rememberPosition: _settingsProvider.rememberPosition,
+          currentSpeed: _state.speed,
+          currentFitMode: modeName(_state.fitMode, t),
+          fitMode: _state.fitMode,
+          onClose: () {
+            _state.currentMenu = ActiveMenu.none;
+            _state.notifyListeners();
+          },
+          onOpenPlaylistEditor: openPlaylistEditor,
+          repeatPointA: _state.repeatPointA,
+          repeatPointB: _state.repeatPointB,
+          onSetRepeatA: _service.setRepeatPointA,
+          onSetRepeatB: _service.setRepeatPointB,
+          onClearRepeat: _service.clearRepeatPoints,
+          showStats: _state.showStatsOverlay,
+          onToggleStats: _service.toggleStatsOverlay,
+          bookmarks: _libraryProvider.getBookmarks(_currentVideo.path),
+          onAddBookmark: () => _libraryProvider.addBookmark(
+              _currentVideo.path, _state.position),
+          onJumpToBookmark: (d) {
+            _player.seek(d);
+            _state.currentMenu = ActiveMenu.none;
+            _state.notifyListeners();
+          },
+          onRemoveBookmark: (d) =>
+              _libraryProvider.removeBookmark(_currentVideo.path, d),
+        );
+      case ActiveMenu.none:
+        return const SizedBox.shrink();
+    }
+  }
+
   Widget _buildSidePanel() {
     final t = AppLocalizations.of(context)!;
     const double panelWidth = 356.0;
     if (_state.currentMenu != ActiveMenu.none) _lastMenu = _state.currentMenu;
     final frameMenu = _lastMenu;
+    final openMenu = _state.currentMenu;
+    final contentMenu =
+        openMenu == ActiveMenu.none ? frameMenu : openMenu;
+
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOutCubic,
       top: 0,
       bottom: 0,
-      right: _state.currentMenu != ActiveMenu.none ? 0 : -panelWidth,
+      right: openMenu != ActiveMenu.none ? 0 : -panelWidth,
       width: panelWidth,
       child: RepaintBoundary(
         child: SafeArea(
           child: Directionality(
             textDirection: TextDirection.ltr,
             child: PanelFrame(
-              open: _state.currentMenu != ActiveMenu.none,
+              open: openMenu != ActiveMenu.none,
               icon: frameMenu == ActiveMenu.subtitles
                   ? Symbols.subtitles_rounded
                   : frameMenu == ActiveMenu.audio
@@ -1117,118 +1287,17 @@ class _PlayerScreenState extends State<PlayerScreen>
                 _state.notifyListeners();
                 _service.scheduleHide();
               },
-              child: _state.currentMenu == ActiveMenu.subtitles
-                  ? SubtitleAppearancePanel(
-                      subtitleTracks: _state.subtitleTracks,
-                      currentSubtitleTrack: _player.state.track.subtitle,
-                      onTrackSelected: (track) {
-                        if (track is SubtitleTrack) {
-                          _player.setSubtitleTrack(track);
-                        }
-                        _state.showSubtitles = true;
-                        _state.notifyListeners();
-                      },
-                      onPickSubtitle: _pickSubtitle,
-                      onRemoveExternal: _removeExternalSubtitle,
-                      hasExternalSubtitle: _state.hasExternalSubtitle,
-                      showSubtitles: _state.showSubtitles,
-                      onToggleSubtitles: (v) {
-                        _state.showSubtitles = v;
-                        _state.notifyListeners();
-                        if (!v) {
-                          _player.setSubtitleTrack(SubtitleTrack.no());
-                        }
-                      },
-                      subtitleSync: _state.subtitleSync,
-                      onSyncChanged: _onSubtitleSyncChanged,
-                      videoName: _currentVideo.name,
-                      onLoadSrt: _loadSrtFile,
-                    )
-                  : _state.currentMenu == ActiveMenu.audio
-                      ? AudioSettingsPanel(
-                          player: _player,
-                          service: _service,
-                          volumeLevel: _state.volumeLevel,
-                          audioBoost: _state.audioBoost,
-                          onVolumeChanged: _service.onVolumeChanged,
-                          onAudioBoostChanged: _service.setAudioBoost,
-                          audioTracks: _state.audioTracks,
-                          currentAudioTrack: _player.state.track.audio,
-                          onTrackSelected: (track) =>
-                              _player.setAudioTrack(track),
-                          audioDelay: _state.audioDelay,
-                          onAudioDelayChanged: (v) =>
-                              _service.setAudioDelay(v),
-                          onAudioFilterSettingsChanged:
-                              _service.applyPlayerSettings,
-                          audioOnly: _state.audioOnly,
-                          onAudioOnlyChanged: _service.setAudioOnly,
-                          onClose: () {
-                            _state.currentMenu = ActiveMenu.none;
-                            _state.notifyListeners();
-                          },
-                        )
-                      : _state.currentMenu == ActiveMenu.settings
-                          ? PlayerSettingsPanel(
-                              isFavorite: _libraryProvider
-                                  .isFavorite(_currentVideo.path),
-                              onToggleFavorite: _service.toggleFavorite,
-                              onAddToPlaylist: _service.addToPlaylist,
-                              onCaptureScreenshot: _service.captureScreenshot,
-                              onToggleFit: _toggleFit,
-                              onSetFitMode: _setFitMode,
-                              onEnterPip: () async => PipService.enter(),
-                              onShowInfo: () {
-                                _state.currentMenu = ActiveMenu.none;
-                                _state.notifyListeners();
-                                Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) =>
-                                            InfoScreen(video: _currentVideo)));
-                              },
-                              onSleepTimer: _showTimerPicker,
-                              onShowSpeedPicker: () {
-                                _state.currentMenu = ActiveMenu.none;
-                                _state.notifyListeners();
-                                _showSpeedPicker();
-                              },
-                              onToggleRememberPosition: () {
-                                _settingsProvider.setRememberPosition(
-                                    !_settingsProvider.rememberPosition);
-                              },
-                              rememberPosition:
-                                  _settingsProvider.rememberPosition,
-                              currentSpeed: _state.speed,
-                              currentFitMode: modeName(_state.fitMode, t),
-                              fitMode: _state.fitMode,
-                              onClose: () {
-                                _state.currentMenu = ActiveMenu.none;
-                                _state.notifyListeners();
-                              },
-                              onOpenPlaylistEditor: openPlaylistEditor,
-                              repeatPointA: _state.repeatPointA,
-                              repeatPointB: _state.repeatPointB,
-                              onSetRepeatA: _service.setRepeatPointA,
-                              onSetRepeatB: _service.setRepeatPointB,
-                              onClearRepeat: _service.clearRepeatPoints,
-                              showStats: _state.showStatsOverlay,
-                              onToggleStats: _service.toggleStatsOverlay,
-                              bookmarks: _libraryProvider
-                                  .getBookmarks(_currentVideo.path),
-                              onAddBookmark: () =>
-                                  _libraryProvider.addBookmark(
-                                      _currentVideo.path, _state.position),
-                              onJumpToBookmark: (d) {
-                                _player.seek(d);
-                                _state.currentMenu = ActiveMenu.none;
-                                _state.notifyListeners();
-                              },
-                              onRemoveBookmark: (d) =>
-                                  _libraryProvider.removeBookmark(
-                                      _currentVideo.path, d),
-                            )
-                          : const SizedBox.shrink(),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey(contentMenu),
+                  child: _panelContentFor(contentMenu, t),
+                ),
+              ),
             ),
           ),
         ),
@@ -1238,30 +1307,20 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Widget _buildPlaylistEditor() {
     final t = AppLocalizations.of(context)!;
+    context.watch<LibraryProvider>();
     final containingPlaylist = _libraryProvider
         .playlistsContaining(_currentVideo.path)
         .firstOrNull;
 
-    final videos = containingPlaylist != null
-        ? containingPlaylist.videoPaths
-            .map((path) => _libraryProvider.allVideos
-                .where((v) => v.path == path)
-                .firstOrNull)
-            .whereType<VideoItem>()
-            .toList()
-        : _libraryProvider.allVideos
-            .where((v) =>
-                v.folder == _currentVideo.folder &&
-                !_hiddenFromSession.contains(v.path))
-            .toList()
-          ..sort((a, b) => a.name.compareTo(b.name));
+    final videos = _state.playlistVideos
+        .where((v) => !_hiddenFromSession.contains(v.path))
+        .toList();
 
     void remove(String path) {
       if (containingPlaylist != null) {
         _libraryProvider.removeFromPlaylist(containingPlaylist.id, path);
-      } else {
-        _hiddenFromSession.add(path);
       }
+      _hiddenFromSession.add(path);
       setState(() {});
     }
 
@@ -1285,11 +1344,21 @@ class _PlayerScreenState extends State<PlayerScreen>
               child: ReorderableListView.builder(
                 itemCount: videos.length,
                 onReorder: (oldIndex, newIndex) {
+                  var target = newIndex;
+                  if (target > oldIndex) target -= 1;
+                  final item =
+                      _state.playlistVideos.removeAt(oldIndex);
+                  _state.playlistVideos.insert(target, item);
                   if (containingPlaylist != null) {
-                    _libraryProvider.reorderPlaylistItems(
-                        containingPlaylist.id, oldIndex, newIndex);
-                    setState(() {});
+                    _libraryProvider.setPlaylistOrder(
+                        containingPlaylist.id,
+                        _state.playlistVideos.map((v) => v.path).toList());
                   }
+                  final curIdx = _state.playlistVideos
+                      .indexWhere((v) => v.path == _currentVideo.path);
+                  if (curIdx >= 0) _state.currentPlaylistIndex = curIdx;
+                  _state.notifyListeners();
+                  setState(() {});
                 },
                 itemBuilder: (context, index) {
                   final video = videos[index];
@@ -1320,7 +1389,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                                     video: video, width: 80, height: 50),
                                 if (isPlaying)
                                   Container(
-                                    color: Colors.black.withValues(alpha: 0.55),
+                                    color:
+                                        Colors.black.withValues(alpha: 0.55),
                                     width: double.infinity,
                                     height: double.infinity,
                                     child: const Center(
@@ -1368,7 +1438,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
-  @override
+  // ────── الجزء الثاني في الرسالة التالية ──────
+    @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
@@ -1426,8 +1497,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                       volumeLevel: _state.volumeLevel,
                       brightnessNotifier: _brightnessNotifier,
                       seekMsNotifier: _seekMsNotifier,
-                      position: _state.position,
-                      duration: _state.duration,
+                      positionListenable: _state.positionNotifier,
+                      durationListenable: _state.durationNotifier,
                       isPlaying: _state.isPlaying,
                       isSpeedBoosted: _state.isSpeedBoosted,
                       isLongPressRewinding: _state.isLongPressRewinding,
@@ -1887,8 +1958,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                         right: 0,
                         child: RepaintBoundary(
                           child: PlayerBottomBar(
-                            position: _state.position,
-                            duration: _state.duration,
+                            positionListenable: _state.positionNotifier,
+                            durationListenable: _state.durationNotifier,
                             onSeek: (v) => _player.seek(Duration(
                                 milliseconds: (v *
                                         _state.duration.inMilliseconds)
@@ -2121,21 +2192,6 @@ class _StatsForNerdsPanel extends StatelessWidget {
     final fps = videoInfo?.fps ?? 0.0;
     final isHDR = state.hdrEnabled;
 
-    final rows = <String>[
-      t.statsResolution('${width ?? "---"}', '${height ?? "---"}',
-          _resolutionText(width, height)),
-      t.statsCodec(codec.toUpperCase()),
-      if (fps > 0) t.statsFps(fps.toStringAsFixed(2)),
-      t.statsHdr(isHDR ? t.yes : t.no),
-      t.statsHw(state.hwEnabled ? t.enabled : t.disabled),
-      t.statsPosition(_fmt(state.position), _fmt(state.duration)),
-      t.statsSpeed(state.speed.toStringAsFixed(2)),
-      if (state.audioDelay != 0)
-        t.statsAudioDelay(state.audioDelay.toStringAsFixed(2)),
-      if (state.subtitleSync != 0)
-        t.statsSubSync(state.subtitleSync.toStringAsFixed(2)),
-    ];
-
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Container(
@@ -2146,21 +2202,41 @@ class _StatsForNerdsPanel extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: rows
-              .map((r) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 1.5),
-                    child: Text(
-                      r,
-                      style: const TextStyle(
-                          color: Colors.greenAccent,
-                          fontSize: 11.5,
-                          fontFamily: 'monospace'),
-                    ),
-                  ))
-              .toList(),
+        child: ValueListenableBuilder<Duration>(
+          valueListenable: state.positionNotifier,
+          builder: (context, position, _) {
+            final rows = <String>[
+              t.statsResolution('${width ?? "---"}', '${height ?? "---"}',
+                  _resolutionText(width, height)),
+              t.statsCodec(codec.toUpperCase()),
+              if (fps > 0) t.statsFps(fps.toStringAsFixed(2)),
+              t.statsHdr(isHDR ? t.yes : t.no),
+              t.statsHw(state.hwEnabled ? t.enabled : t.disabled),
+              t.statsPosition(_fmt(position), _fmt(state.duration)),
+              t.statsSpeed(state.speed.toStringAsFixed(2)),
+              if (state.audioDelay != 0)
+                t.statsAudioDelay(state.audioDelay.toStringAsFixed(2)),
+              if (state.subtitleSync != 0)
+                t.statsSubSync(state.subtitleSync.toStringAsFixed(2)),
+            ];
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: rows
+                  .map((r) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 1.5),
+                        child: Text(
+                          r,
+                          style: const TextStyle(
+                              color: Colors.greenAccent,
+                              fontSize: 11.5,
+                              fontFamily: 'monospace'),
+                        ),
+                      ))
+                  .toList(),
+            );
+          },
         ),
       ),
     );

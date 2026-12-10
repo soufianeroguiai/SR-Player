@@ -44,7 +44,6 @@ class SettingsProvider extends ChangeNotifier {
   void setPreferredSubtitleLanguage(String v) { _preferredSubtitleLanguage = v; notifyListeners(); _save(); }
   void setDefaultSubtitleSync(double v) { _defaultSubtitleSync = v; notifyListeners(); _save(); }
   void setSubtitleItalic(bool v) {
-    _subtitleItalic = v;
     _subtitleSettings = _subtitleSettings.copyWith(italic: v);
     notifyListeners();
     _save();
@@ -320,15 +319,11 @@ class SettingsProvider extends ChangeNotifier {
   double _defaultSubtitleSync = 0.0;
   double get defaultSubtitleSync => _defaultSubtitleSync;
 
-  bool _subtitleItalic = false;
   bool get subtitleItalic => _subtitleSettings.italic;
 
   bool _subtitleRTL = false;
   bool get subtitleRTL => _subtitleRTL;
 
-  // مفتاح API الخاص بالمستخدم لخدمة OpenSubtitles (البحث عن ترجمات أونلاين).
-  // فارغ افتراضياً - المستخدم لازم يدخّله يدوياً من الإعدادات لأن كل مستخدم
-  // خاصو مفتاحه الخاص (خدمة OpenSubtitles ما كتسمحش بمفتاح عام مشترك).
   String _openSubtitlesApiKey = '';
   String get openSubtitlesApiKey => _openSubtitlesApiKey;
 
@@ -385,6 +380,11 @@ class SettingsProvider extends ChangeNotifier {
       } catch (e) {
         _subtitleSettings = SubtitleSettings();
       }
+    }
+
+    final oldItalic = p.getBool('subtitleItalic');
+    if (oldItalic == true && !_subtitleSettings.italic) {
+      _subtitleSettings = _subtitleSettings.copyWith(italic: true);
     }
 
     _themeMode = ThemeMode.values[p.getInt('themeMode') ?? 0];
@@ -461,11 +461,6 @@ class SettingsProvider extends ChangeNotifier {
     _subtitleEncoding = p.getString('subtitleEncoding') ?? 'UTF-8';
     _preferredSubtitleLanguage = p.getString('preferredSubtitleLanguage') ?? 'ara';
     _defaultSubtitleSync = p.getDouble('defaultSubtitleSync') ?? 0.0;
-    _subtitleItalic = p.getBool('subtitleItalic') ?? false;
-    // ترحيل: القيمة القديمة كانت منفصلة عن إعدادات الترجمة ولا تُطبَّق.
-    if (_subtitleItalic && !_subtitleSettings.italic) {
-      _subtitleSettings = _subtitleSettings.copyWith(italic: true);
-    }
     _subtitleRTL = p.getBool('subtitleRTL') ?? false;
     _sortBy = p.getString('sortBy') ?? 'date';
     _sortDesc = p.getBool('sortDesc') ?? true;
@@ -488,7 +483,6 @@ class SettingsProvider extends ChangeNotifier {
 
   Timer? _saveDebounce;
 
-  /// يؤجّل الكتابة 400ms ويدمج التغييرات المتتالية (مثل سحب slider) في كتابة واحدة.
   void _save() {
     _saveDebounce?.cancel();
     _saveDebounce = Timer(const Duration(milliseconds: 400), _saveNow);
@@ -577,7 +571,7 @@ class SettingsProvider extends ChangeNotifier {
     await p.setString('subtitleEncoding', _subtitleEncoding);
     await p.setString('preferredSubtitleLanguage', _preferredSubtitleLanguage);
     await p.setDouble('defaultSubtitleSync', _defaultSubtitleSync);
-    await p.setBool('subtitleItalic', _subtitleItalic);
+    await p.setBool('subtitleItalic', _subtitleSettings.italic);
     await p.setBool('subtitleRTL', _subtitleRTL);
     await p.setString('sortBy', _sortBy);
     await p.setBool('sortDesc', _sortDesc);
@@ -669,7 +663,6 @@ class SettingsProvider extends ChangeNotifier {
     _subtitleEncoding = 'UTF-8';
     _preferredSubtitleLanguage = 'ara';
     _defaultSubtitleSync = 0.0;
-    _subtitleItalic = false;
     _subtitleRTL = false;
     _sortBy = 'date';
     _sortDesc = true;
@@ -762,7 +755,7 @@ class SettingsProvider extends ChangeNotifier {
       'subtitleEncoding': _subtitleEncoding,
       'preferredSubtitleLanguage': _preferredSubtitleLanguage,
       'defaultSubtitleSync': _defaultSubtitleSync,
-      'subtitleItalic': _subtitleItalic,
+      'subtitleItalic': _subtitleSettings.italic,
       'subtitleRTL': _subtitleRTL,
       'sortBy': _sortBy,
       'sortDesc': _sortDesc,
@@ -792,6 +785,8 @@ class SettingsProvider extends ChangeNotifier {
 
     if (jsonSettings.containsKey('subtitleSettings')) {
       _subtitleSettings = SubtitleSettings.fromMap(jsonSettings['subtitleSettings']);
+    } else if (jsonSettings['subtitleItalic'] == true && !_subtitleSettings.italic) {
+      _subtitleSettings = _subtitleSettings.copyWith(italic: true);
     }
 
     _themeMode = ThemeMode.values[read('themeMode', _themeMode.index)];
@@ -865,7 +860,6 @@ class SettingsProvider extends ChangeNotifier {
     _subtitleEncoding = read('subtitleEncoding', _subtitleEncoding);
     _preferredSubtitleLanguage = read('preferredSubtitleLanguage', _preferredSubtitleLanguage);
     _defaultSubtitleSync = read('defaultSubtitleSync', _defaultSubtitleSync);
-    _subtitleItalic = read('subtitleItalic', _subtitleItalic);
     _subtitleRTL = read('subtitleRTL', _subtitleRTL);
     _sortBy = read('sortBy', _sortBy);
     _sortDesc = read('sortDesc', _sortDesc);

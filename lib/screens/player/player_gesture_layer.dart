@@ -16,8 +16,8 @@ class PlayerGestureLayer extends StatefulWidget {
   final double volumeLevel;
   final ValueNotifier<double> brightnessNotifier;
   final ValueNotifier<double> seekMsNotifier;
-  final Duration position;
-  final Duration duration;
+  final ValueListenable<Duration> positionListenable;
+  final ValueListenable<Duration> durationListenable;
   final bool isPlaying;
   final bool isSpeedBoosted;
   final bool isLongPressRewinding;
@@ -41,8 +41,8 @@ class PlayerGestureLayer extends StatefulWidget {
     required this.volumeLevel,
     required this.brightnessNotifier,
     required this.seekMsNotifier,
-    required this.position,
-    required this.duration,
+    required this.positionListenable,
+    required this.durationListenable,
     required this.isPlaying,
     this.isSpeedBoosted = false,
     this.isLongPressRewinding = false,
@@ -88,6 +88,9 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   Offset _startZoomPanOffset = Offset.zero;
   bool _longPressIsRewind = false;
 
+  Duration get _position => widget.positionListenable.value;
+  Duration get _duration => widget.durationListenable.value;
+
   @override
   void dispose() {
     _showVolNotifier.dispose();
@@ -108,12 +111,11 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
 
   void _showSeekHint(int seconds) {
     if (!context.read<SettingsProvider>().showSeekTime) return;
-    // إلا النافذة مازالت بادية وبنفس الاتجاه، كنزيدو على المجموع
-    // (بحال أغلب التطبيقات: تمرير متكرر سريع = +10 ثم +20 ثم +30...).
-    // وإلا تبدلات الجهة أو خرجات النافذة، كنبداو من جديد.
     final sameDirection = _hintSeconds != null &&
-        ((_hintSeconds! > 0 && seconds > 0) || (_hintSeconds! < 0 && seconds < 0));
-    _accumulatedSeekSeconds = sameDirection ? _accumulatedSeekSeconds + seconds : seconds;
+        ((_hintSeconds! > 0 && seconds > 0) ||
+            (_hintSeconds! < 0 && seconds < 0));
+    _accumulatedSeekSeconds =
+        sameDirection ? _accumulatedSeekSeconds + seconds : seconds;
     setState(() => _hintSeconds = _accumulatedSeekSeconds);
     _seekHintTimer?.cancel();
     _seekHintTimer = Timer(const Duration(milliseconds: 700), () {
@@ -139,9 +141,6 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
     return Stack(
       children: [
         GestureDetector(
-          // كنخليو النقر يخدم حتى وقت القفل، حيت هو اللي كيظهر نافذة
-          // "اسحب للفتح" (_toggleControls كيتحقق من isLocked بنفسه).
-          // إعداد tapToPause ماعندوش علاقة بهاد الحالة أصلاً.
           onTap: widget.isLocked
               ? widget.onToggleControls
               : (s.tapToPause ? widget.onToggleControls : null),
@@ -150,13 +149,19 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
               : (details) {
                   final seekSeconds = s.doubleTapSeekSeconds;
                   final x = details.localPosition.dx;
+                  final pos = _position;
+                  final dur = _duration;
                   if (x < screenWidth / 3) {
-                    final target = widget.position - Duration(seconds: seekSeconds);
-                    widget.player.seek(target.isNegative ? Duration.zero : target);
+                    final target =
+                        pos - Duration(seconds: seekSeconds);
+                    widget.player
+                        .seek(target.isNegative ? Duration.zero : target);
                     _showSeekHint(-seekSeconds);
                   } else if (x > screenWidth * 2 / 3) {
-                    final target = widget.position + Duration(seconds: seekSeconds);
-                    widget.player.seek(target > widget.duration ? widget.duration : target);
+                    final target =
+                        pos + Duration(seconds: seekSeconds);
+                    widget.player
+                        .seek(target > dur ? dur : target);
                     _showSeekHint(seekSeconds);
                   } else {
                     widget.onPlayPause();
@@ -165,9 +170,8 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
           onLongPressStart: widget.isLocked || !s.longPressSpeed
               ? null
               : (details) {
-                  // الجهة اليسرى من الشاشة = ترجيع مستمر للخلف.
-                  // باقي الشاشة = تسريع للأمام (كيفما كان من قبل).
-                  _longPressIsRewind = details.localPosition.dx < screenWidth / 2;
+                  _longPressIsRewind =
+                      details.localPosition.dx < screenWidth / 2;
                   if (_longPressIsRewind) {
                     widget.onLongPressRewindStart?.call();
                   } else {
@@ -197,9 +201,6 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
               _activeGesture = GestureType.subtitle;
               return;
             }
-            // تكبير/تحريك الفيديو بإصبعين: متاح دائماً وقت التشغيل، بلا حاجة
-            // لاختيار وضع خاص. وقت التوقف، إصبعين كيبقاو لتكبير الترجمة
-            // (تحت) باش الجستشرين ما يتلخبطوش مع بعضهم.
             if (details.pointerCount == 2 && widget.isPlaying) {
               _startZoomScale = widget.zoomScale;
               _startZoomPanOffset = widget.panOffset;
@@ -213,7 +214,8 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
               _activeGesture = GestureType.subtitle;
               _subtitleGestureActive = true;
             } else {
-              widget.seekMsNotifier.value = widget.position.inMilliseconds.toDouble();
+              widget.seekMsNotifier.value =
+                  _position.inMilliseconds.toDouble();
               _subtitleGestureActive = false;
             }
           },
@@ -221,34 +223,50 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
             if (widget.isLocked) return;
             final sub = s.subtitleSettings;
 
-            if (details.pointerCount == 3 && _activeGesture == GestureType.subtitle) {
-              final newScale = (_startSubtitleScale * details.scale).clamp(0.5, 3.0);
-              s.updateSubtitleSettings(sub.copyWith(subtitleScale: newScale));
+            if (details.pointerCount == 3 &&
+                _activeGesture == GestureType.subtitle) {
+              final newScale =
+                  (_startSubtitleScale * details.scale).clamp(0.5, 3.0);
+              s.updateSubtitleSettings(
+                  sub.copyWith(subtitleScale: newScale));
               return;
             }
 
-            if (details.pointerCount == 2 && _activeGesture == GestureType.zoomPan) {
-              final newScale = (_startZoomScale * details.scale).clamp(1.0, 6.0);
+            if (details.pointerCount == 2 &&
+                _activeGesture == GestureType.zoomPan) {
+              final newScale =
+                  (_startZoomScale * details.scale).clamp(1.0, 6.0);
               final panDelta = details.focalPoint - _startPanOffset;
               final newOffset = _startZoomPanOffset + panDelta;
               widget.onZoomPanChanged?.call(newScale, newOffset);
               return;
             }
 
-            if (details.pointerCount == 2 && _activeGesture == GestureType.subtitle && !widget.isPlaying) {
-              final newSize = (_startSubtitleSize * details.scale).clamp(10.0, 150.0);
+            if (details.pointerCount == 2 &&
+                _activeGesture == GestureType.subtitle &&
+                !widget.isPlaying) {
+              final newSize =
+                  (_startSubtitleSize * details.scale).clamp(10.0, 150.0);
               final dy = details.focalPoint.dy - _startFocalPoint.dy;
-              final newPadding = (_startBottomPadding - dy).clamp(0.0, screenHeight * 0.85);
-              s.updateSubtitleSettings(sub.copyWith(fontSize: newSize, bottomMargin: newPadding));
+              final newPadding =
+                  (_startBottomPadding - dy).clamp(0.0, screenHeight * 0.85);
+              s.updateSubtitleSettings(sub.copyWith(
+                  fontSize: newSize, bottomMargin: newPadding));
               return;
             }
 
-            if (details.pointerCount != 1 || _activeGesture == GestureType.subtitle || _activeGesture == GestureType.zoomPan) return;
+            if (details.pointerCount != 1 ||
+                _activeGesture == GestureType.subtitle ||
+                _activeGesture == GestureType.zoomPan) {
+              return;
+            }
             if (details.focalPointDelta.distance < 0.5) return;
 
             if (!_isPanLocked) {
-              final totalDx = (details.focalPoint.dx - _startPanOffset.dx).abs();
-              final totalDy = (details.focalPoint.dy - _startPanOffset.dy).abs();
+              final totalDx =
+                  (details.focalPoint.dx - _startPanOffset.dx).abs();
+              final totalDy =
+                  (details.focalPoint.dy - _startPanOffset.dy).abs();
 
               if (totalDx > 10 || totalDy > 10) {
                 _isPanLocked = true;
@@ -256,33 +274,47 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                   _activeGesture = GestureType.seek;
                 } else if (totalDx <= totalDy) {
                   _activeGesture = details.focalPoint.dx > screenWidth / 2
-                      ? (s.gestureVolume ? GestureType.volume : GestureType.none)
-                      : (s.gestureBrightness ? GestureType.brightness : GestureType.none);
+                      ? (s.gestureVolume
+                          ? GestureType.volume
+                          : GestureType.none)
+                      : (s.gestureBrightness
+                          ? GestureType.brightness
+                          : GestureType.none);
                 }
               }
             }
 
             if (_isPanLocked) {
               if (_activeGesture == GestureType.seek) {
-                final seekFactor = (widget.duration.inMilliseconds * 0.25).clamp(30000.0, 600000.0);
-                final change = (details.focalPointDelta.dx / screenWidth) * seekFactor;
-                widget.seekMsNotifier.value = (widget.seekMsNotifier.value + change)
-                    .clamp(0.0, widget.duration.inMilliseconds.toDouble());
+                final seekFactor = (_duration.inMilliseconds * 0.25)
+                    .clamp(30000.0, 600000.0);
+                final change =
+                    (details.focalPointDelta.dx / screenWidth) * seekFactor;
+                widget.seekMsNotifier.value =
+                    (widget.seekMsNotifier.value + change)
+                        .clamp(0.0, _duration.inMilliseconds.toDouble());
                 _showSeekNotifier.value = true;
                 _showVolNotifier.value = false;
                 _showBrightNotifier.value = false;
               } else if (_activeGesture == GestureType.volume) {
-                final delta = -details.focalPointDelta.dy / 180.0 * s.gestureSensitivity;
+                final delta = -details.focalPointDelta.dy /
+                    180.0 *
+                    s.gestureSensitivity;
                 widget.onVolumeChanged(widget.volumeLevel + delta);
                 _showVolNotifier.value = true;
                 _showBrightNotifier.value = false;
                 _showSeekNotifier.value = false;
                 _resetIndicatorTimer();
               } else if (_activeGesture == GestureType.brightness) {
-                final delta = -details.focalPointDelta.dy / 180.0 * s.gestureSensitivity;
-                final newBright = (widget.brightnessNotifier.value + delta).clamp(0.05, 1.0);
+                final delta = -details.focalPointDelta.dy /
+                    180.0 *
+                    s.gestureSensitivity;
+                final newBright =
+                    (widget.brightnessNotifier.value + delta)
+                        .clamp(0.05, 1.0);
                 widget.brightnessNotifier.value = newBright;
-                ScreenBrightness.instance.setApplicationScreenBrightness(newBright);
+                ScreenBrightness.instance
+                    .setApplicationScreenBrightness(newBright);
                 _showBrightNotifier.value = true;
                 _showVolNotifier.value = false;
                 _showSeekNotifier.value = false;
@@ -294,7 +326,8 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
             if (widget.isLocked) return;
 
             if (_showSeekNotifier.value) {
-              widget.player.seek(Duration(milliseconds: widget.seekMsNotifier.value.toInt()));
+              widget.player.seek(
+                  Duration(milliseconds: widget.seekMsNotifier.value.toInt()));
               _showSeekNotifier.value = false;
             }
 
@@ -304,7 +337,6 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
           },
           child: widget.child,
         ),
-
         ValueListenableBuilder<bool>(
           valueListenable: _showSeekNotifier,
           builder: (context, show, _) {
@@ -312,25 +344,33 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
             return ValueListenableBuilder<double>(
               valueListenable: widget.seekMsNotifier,
               builder: (context, seekMs, _) {
-                final isForward = widget.seekMsNotifier.value > widget.position.inMilliseconds;
+                final isForward = seekMs > _position.inMilliseconds;
                 return Center(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.75),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: cs.primary.withValues(alpha: 0.4), width: 1.5),
+                      border: Border.all(
+                          color: cs.primary.withValues(alpha: 0.4), width: 1.5),
                     ),
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    child:
+                        Column(mainAxisSize: MainAxisSize.min, children: [
                       Icon(
-                        isForward ? Icons.fast_forward_rounded : Icons.fast_rewind_rounded,
+                        isForward
+                            ? Icons.fast_forward_rounded
+                            : Icons.fast_rewind_rounded,
                         color: cs.primary,
                         size: 34,
                       ),
                       const SizedBox(height: 8),
                       Text(
                         _fmt(Duration(milliseconds: seekMs.toInt())),
-                        style: TextStyle(color: cs.primary, fontSize: 26, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            color: cs.primary,
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold),
                       ),
                     ]),
                   ),
@@ -339,7 +379,6 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
             );
           },
         ),
-
         ValueListenableBuilder<bool>(
           valueListenable: _showVolNotifier,
           builder: (context, show, _) {
@@ -356,12 +395,12 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                         : Icons.volume_down_rounded,
                 displayValue: (widget.volumeLevel / 2.0).clamp(0.0, 1.0),
                 labelText: '${(widget.volumeLevel * 100).round()}%',
-                color: isBoosted ? const Color(0xFFFF8A65) : const Color(0xFF64B5F6),
+                color:
+                    isBoosted ? const Color(0xFFFF8A65) : const Color(0xFF64B5F6),
               ),
             );
           },
         ),
-
         ValueListenableBuilder<bool>(
           valueListenable: _showBrightNotifier,
           builder: (context, show, _) {
@@ -387,11 +426,11 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
             );
           },
         ),
-
         if (_hintSeconds != null)
           Center(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: 0.8),
                 borderRadius: BorderRadius.circular(30),
@@ -401,7 +440,9 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    _hintSeconds! > 0 ? Icons.fast_forward_rounded : Icons.fast_rewind_rounded,
+                    _hintSeconds! > 0
+                        ? Icons.fast_forward_rounded
+                        : Icons.fast_rewind_rounded,
                     color: cs.primary,
                     size: 28,
                   ),
@@ -409,16 +450,14 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                   Text(
                     '${_hintSeconds! > 0 ? "+" : ""}${_hintSeconds}s',
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
             ),
           ),
-
         if (widget.isLongPressRewinding)
           Positioned(
             top: 60,
@@ -426,7 +465,8 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
             right: 0,
             child: Center(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.8),
                   borderRadius: BorderRadius.circular(20),
@@ -435,13 +475,13 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Symbols.fast_rewind_rounded, color: cs.primary, size: 18),
+                    Icon(Symbols.fast_rewind_rounded,
+                        color: cs.primary, size: 18),
                   ],
                 ),
               ),
             ),
           ),
-
         if (widget.isSpeedBoosted)
           Positioned(
             top: 60,
@@ -449,7 +489,8 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
             right: 0,
             child: Center(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.8),
                   borderRadius: BorderRadius.circular(20),
@@ -458,11 +499,15 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Symbols.fast_forward_rounded, color: cs.primary, size: 18),
+                    Icon(Symbols.fast_forward_rounded,
+                        color: cs.primary, size: 18),
                     const SizedBox(width: 6),
                     Text(
                       '${s.longPressSpeedValue.toStringAsFixed(1)}x',
-                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),

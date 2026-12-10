@@ -2,17 +2,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// قائمة مع مقبض سحب سريع بأسلوب Material 3 Expressive:
-/// - لا يوجد شريط/مسار ثابت؛ يظهر مقبض نحيف فقط أثناء التمرير ثم يختفي.
-/// - اسحب المقبض فتتحرك القائمة معه، وتظهر فقاعة كبيرة بحرف العنصر الحالي.
-///
-/// [builder] يستلم الـ controller (واجهة keyFor أُبقيت للتوافق وتعيد null).
 class AlphabetIndexedScroll extends StatefulWidget {
   final List<String> titles;
   final Widget Function(BuildContext context, ScrollController controller,
       Key? Function(int) keyFor) builder;
   final double topInset;
   final double bottomInset;
+  final bool enabled;
 
   const AlphabetIndexedScroll({
     super.key,
@@ -20,9 +16,9 @@ class AlphabetIndexedScroll extends StatefulWidget {
     required this.builder,
     this.topInset = 8,
     this.bottomInset = 100,
+    this.enabled = true,
   });
 
-  /// الحرف المعروض لعنوان: لاتيني كبير، عربي موحّد (أ إ آ → ا)، وغيره '#'.
   static String labelOf(String title) {
     final t = title.trim();
     if (t.isEmpty) return '#';
@@ -54,10 +50,22 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
   double _dragFrac = 0;
   double _track = 1;
 
+  List<String> _uniqueLetters = const [];
+  Map<String, int> _letterToIndex = const {};
+
   @override
   void initState() {
     super.initState();
+    _rebuildLetterIndex();
     _controller.addListener(_onScroll);
+  }
+
+  @override
+  void didUpdateWidget(covariant AlphabetIndexedScroll old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.titles, widget.titles)) {
+      _rebuildLetterIndex();
+    }
   }
 
   @override
@@ -66,6 +74,20 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
     _controller.removeListener(_onScroll);
     _controller.dispose();
     super.dispose();
+  }
+
+  void _rebuildLetterIndex() {
+    final letters = <String>[];
+    final map = <String, int>{};
+    for (var i = 0; i < widget.titles.length; i++) {
+      final letter = AlphabetIndexedScroll.labelOf(widget.titles[i]);
+      if (!map.containsKey(letter)) {
+        map[letter] = i;
+        letters.add(letter);
+      }
+    }
+    _uniqueLetters = letters;
+    _letterToIndex = map;
   }
 
   bool get _scrollable =>
@@ -94,10 +116,10 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
   }
 
   String _letterAtFrac(double f) {
-    final n = widget.titles.length;
-    if (n == 0) return '';
-    final idx = (f * (n - 1)).round().clamp(0, n - 1);
-    return AlphabetIndexedScroll.labelOf(widget.titles[idx]);
+    if (_uniqueLetters.isEmpty) return '';
+    final idx =
+        (f * (_uniqueLetters.length - 1)).round().clamp(0, _uniqueLetters.length - 1);
+    return _uniqueLetters[idx];
   }
 
   void _dragStart() {
@@ -114,11 +136,18 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
   void _dragUpdate(double dy) {
     if (!_scrollable) return;
     _dragFrac = (_dragFrac + dy / _track).clamp(0.0, 1.0).toDouble();
-    _controller.jumpTo(_dragFrac * _controller.position.maxScrollExtent);
-    final l = _letterAtFrac(_dragFrac);
-    if (l != _letter) {
+    final letter = _letterAtFrac(_dragFrac);
+    final targetIdx = _letterToIndex[letter];
+    if (targetIdx != null && widget.titles.length > 1) {
+      final maxScroll = _controller.position.maxScrollExtent;
+      if (maxScroll > 0) {
+        final targetFrac = targetIdx / (widget.titles.length - 1);
+        _controller.jumpTo(targetFrac * maxScroll);
+      }
+    }
+    if (letter != _letter) {
       HapticFeedback.selectionClick();
-      setState(() => _letter = l);
+      setState(() => _letter = letter);
     }
   }
 
@@ -133,7 +162,7 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
     final scaleAlignment =
         AlignmentDirectional.centerEnd.resolve(Directionality.of(context));
     final list = widget.builder(context, _controller, (_) => null);
-    if (widget.titles.length < 2) return list;
+    if (!widget.enabled || widget.titles.length < 2) return list;
 
     final show = _visible || _dragging;
 
@@ -172,26 +201,28 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  // الفقاعة: تظهر أثناء السحب فقط
                                   IgnorePointer(
                                     child: AnimatedScale(
                                       scale: _dragging ? 1 : 0.4,
                                       alignment: scaleAlignment,
-                                      duration: const Duration(milliseconds: 160),
+                                      duration: const Duration(
+                                          milliseconds: 160),
                                       curve: Curves.easeOutBack,
                                       child: AnimatedOpacity(
                                         opacity: _dragging ? 1 : 0,
-                                        duration: const Duration(milliseconds: 120),
+                                        duration: const Duration(
+                                            milliseconds: 120),
                                         child: Container(
                                           width: _bubbleSize,
                                           height: _bubbleSize,
-                                          margin: const EdgeInsetsDirectional.only(
-                                              end: 10),
+                                          margin: const EdgeInsetsDirectional
+                                              .only(end: 10),
                                           alignment: Alignment.center,
                                           decoration: BoxDecoration(
                                             color: cs.primaryContainer,
                                             borderRadius:
-                                                const BorderRadiusDirectional.only(
+                                                const BorderRadiusDirectional
+                                                    .only(
                                               topStart: Radius.circular(22),
                                               bottomStart: Radius.circular(22),
                                               topEnd: Radius.circular(22),
@@ -217,7 +248,6 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
                                       ),
                                     ),
                                   ),
-                                  // المقبض
                                   GestureDetector(
                                     behavior: HitTestBehavior.opaque,
                                     onVerticalDragStart: (_) => _dragStart(),
@@ -230,14 +260,15 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
                                       height: _handleH,
                                       child: Center(
                                         child: AnimatedContainer(
-                                          duration:
-                                              const Duration(milliseconds: 150),
+                                          duration: const Duration(
+                                              milliseconds: 150),
                                           width: _dragging ? _handleW : 12,
                                           height: _handleH,
                                           decoration: BoxDecoration(
                                             color: cs.primary,
                                             borderRadius:
-                                                BorderRadius.circular(_handleW / 2),
+                                                BorderRadius.circular(
+                                                    _handleW / 2),
                                             boxShadow: const [
                                               BoxShadow(
                                                   color: Color(0x33000000),
@@ -246,8 +277,10 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
                                             ],
                                           ),
                                           child: _dragging
-                                              ? Icon(Icons.unfold_more_rounded,
-                                                  size: 16, color: cs.onPrimary)
+                                              ? Icon(
+                                                  Icons.unfold_more_rounded,
+                                                  size: 16,
+                                                  color: cs.onPrimary)
                                               : null,
                                         ),
                                       ),

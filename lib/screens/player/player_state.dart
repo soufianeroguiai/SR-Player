@@ -8,18 +8,37 @@ class PlayerUIState extends ChangeNotifier {
   bool initialized = false;
   bool showControls = true;
   bool isLocked = false;
-  bool audioOnly = false; // وضع الصوت فقط (vid=no في mpv)
+  bool audioOnly = false;
   bool showQuickActions = false;
   ActiveMenu currentMenu = ActiveMenu.none;
 
   double volumeLevel = 1.0;
-  double audioBoost = 1.0; // 1.0 = 100% (بدون تعزيز) إلى 3.0 = 300%، مستقل تماماً عن volumeLevel
+  double audioBoost = 1.0;
   double audioDelay = 0.0;
   double speed = 1.0;
   double subtitleSync = 0.0;
 
-  Duration position = Duration.zero;
-  Duration duration = Duration.zero;
+  final ValueNotifier<Duration> positionNotifier =
+      ValueNotifier(Duration.zero);
+  final ValueNotifier<Duration> durationNotifier =
+      ValueNotifier(Duration.zero);
+
+  Duration _position = Duration.zero;
+  Duration get position => _position;
+  set position(Duration v) {
+    if (_position == v) return;
+    _position = v;
+    positionNotifier.value = v;
+  }
+
+  Duration _duration = Duration.zero;
+  Duration get duration => _duration;
+  set duration(Duration v) {
+    if (_duration == v) return;
+    _duration = v;
+    durationNotifier.value = v;
+  }
+
   bool isPlaying = false;
 
   bool showSubtitles = true;
@@ -65,7 +84,8 @@ class PlayerUIState extends ChangeNotifier {
   List<VideoItem> playlistVideos = [];
   int currentPlaylistIndex = -1;
 
-  final ValueNotifier<String?> currentSubtitleText = ValueNotifier<String?>(null);
+  final ValueNotifier<String?> currentSubtitleText =
+      ValueNotifier<String?>(null);
 
   double zoomScale = 1.0;
   Offset panOffset = Offset.zero;
@@ -108,6 +128,8 @@ class PlayerUIState extends ChangeNotifier {
   @override
   void dispose() {
     currentSubtitleText.dispose();
+    positionNotifier.dispose();
+    durationNotifier.dispose();
     super.dispose();
   }
 }

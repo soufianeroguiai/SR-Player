@@ -944,6 +944,7 @@ class _HomeScreenState extends State<HomeScreen>
   Widget _buildSubFilterContent(
       LibraryProvider lib, SettingsProvider settings, AppLocalizations t) {
     final cs = Theme.of(context).colorScheme;
+    final alphabeticalSort = settings.sortBy == 'name';
 
     switch (_subFilter) {
       case _LibrarySubFilter.privateFile:
@@ -965,6 +966,7 @@ class _HomeScreenState extends State<HomeScreen>
           t: t,
           seriesView: false,
           onSeriesViewChanged: (_) {},
+          alphabeticalSort: alphabeticalSort,
         );
 
       case _LibrarySubFilter.playlist:
@@ -1064,6 +1066,7 @@ class _HomeScreenState extends State<HomeScreen>
           t: t,
           seriesView: false,
           onSeriesViewChanged: (_) {},
+          alphabeticalSort: alphabeticalSort,
         );
 
       case _LibrarySubFilter.videos:
@@ -1092,6 +1095,7 @@ class _HomeScreenState extends State<HomeScreen>
                 ? _LibrarySubFilter.series
                 : _LibrarySubFilter.videos;
           }),
+          alphabeticalSort: alphabeticalSort,
         );
     }
   }
@@ -1228,6 +1232,7 @@ class _HomeScreenState extends State<HomeScreen>
           onSeriesViewChanged: (value) => setState(() => _subFilter = value
               ? _LibrarySubFilter.series
               : _LibrarySubFilter.videos),
+          alphabeticalSort: settings.sortBy == 'name',
         )),
       ]);
     }

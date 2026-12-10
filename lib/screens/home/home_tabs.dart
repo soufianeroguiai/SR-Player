@@ -27,6 +27,7 @@ class LibraryTab extends StatelessWidget {
   final VoidCallback? onRetry;
   final bool seriesView;
   final ValueChanged<bool> onSeriesViewChanged;
+  final bool alphabeticalSort;
 
   const LibraryTab({
     super.key,
@@ -45,6 +46,7 @@ class LibraryTab extends StatelessWidget {
     this.onRetry,
     this.seriesView = false,
     required this.onSeriesViewChanged,
+    this.alphabeticalSort = true,
   });
 
   Widget _deleteBackground(BuildContext context) {
@@ -201,89 +203,92 @@ class LibraryTab extends StatelessWidget {
 
     return AlphabetIndexedScroll(
       titles: [for (final v in videos) v.name],
+      enabled: alphabeticalSort,
       builder: (context, controller, keyFor) => CustomScrollView(
-      controller: controller,
-      slivers: [
-        heroWidget,
-        if (gridView)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  childAspectRatio: 0.72,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10),
-              delegate: SliverChildBuilderDelegate(
-                (_, i) {
-                  final v = videos[i];
-                  return KeyedSubtree(
+        controller: controller,
+        slivers: [
+          heroWidget,
+          if (gridView)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    childAspectRatio: 0.72,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10),
+                delegate: SliverChildBuilderDelegate(
+                  (_, i) {
+                    final v = videos[i];
+                    return KeyedSubtree(
+                        key: keyFor(i),
+                        child: VideoGridCard(
+                          video: v,
+                          isSelected: selectedVideos.contains(v),
+                          isPlaying: v.path == currentVideoPath,
+                          onTap: selectionMode
+                              ? () => onSelectionToggle(v)
+                              : () => onOpen(v),
+                          onMoreTap: () => onMore(v),
+                          onLongPress: () => onSelectionToggle(v),
+                        ));
+                  },
+                  childCount: videos.length,
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.only(top: 4, bottom: 90),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (_, i) {
+                    final v = videos[i];
+                    final rowCard = VideoCard(
+                      video: v,
+                      isSelected: selectedVideos.contains(v),
+                      isPlaying: v.path == currentVideoPath,
+                      onTap: selectionMode
+                          ? () => onSelectionToggle(v)
+                          : () => onOpen(v),
+                      onMoreTap: () => onMore(v),
+                      onLongPress: () => onSelectionToggle(v),
+                    );
+                    if (selectionMode ||
+                        (onDismiss == null && onFavoriteSwipe == null)) {
+                      return KeyedSubtree(key: keyFor(i), child: rowCard);
+                    }
+                    final isFav = lib.isFavorite(v.path);
+                    return KeyedSubtree(
                       key: keyFor(i),
-                      child: VideoGridCard(
-                    video: v,
-                    isSelected: selectedVideos.contains(v),
-                    isPlaying: v.path == currentVideoPath,
-                    onTap: selectionMode
-                        ? () => onSelectionToggle(v)
-                        : () => onOpen(v),
-                    onMoreTap: () => onMore(v),
-                    onLongPress: () => onSelectionToggle(v),
-                  ));
-                },
-                childCount: videos.length,
+                      child: Dismissible(
+                        key: ValueKey('vid_${v.path}_$isFav'),
+                        direction: DismissDirection.horizontal,
+                        background: _favoriteBackground(context, isFav),
+                        secondaryBackground: _deleteBackground(context),
+                        confirmDismiss: (direction) async {
+                          if (direction == DismissDirection.startToEnd) {
+                            onFavoriteSwipe?.call(v);
+                            return false;
+                          }
+                          return onDismiss != null;
+                        },
+                        onDismissed: (direction) {
+                          if (direction == DismissDirection.endToStart) {
+                            onDismiss?.call(v);
+                          }
+                        },
+                        child: rowCard,
+                      ),
+                    );
+                  },
+                  childCount: videos.length,
+                ),
               ),
             ),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.only(top: 4, bottom: 90),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (_, i) {
-                  final v = videos[i];
-                  final rowCard = VideoCard(
-                    video: v,
-                    isSelected: selectedVideos.contains(v),
-                    isPlaying: v.path == currentVideoPath,
-                    onTap: selectionMode
-                        ? () => onSelectionToggle(v)
-                        : () => onOpen(v),
-                    onMoreTap: () => onMore(v),
-                    onLongPress: () => onSelectionToggle(v),
-                  );
-                  if (selectionMode ||
-                      (onDismiss == null && onFavoriteSwipe == null)) {
-                    return KeyedSubtree(key: keyFor(i), child: rowCard);
-                  }
-                  final isFav = lib.isFavorite(v.path);
-                  return KeyedSubtree(
-                    key: keyFor(i),
-                    child: Dismissible(
-                    key: ValueKey('vid_${v.path}_$isFav'),
-                    direction: DismissDirection.horizontal,
-                    background: _favoriteBackground(context, isFav),
-                    secondaryBackground: _deleteBackground(context),
-                    confirmDismiss: (direction) async {
-                      if (direction == DismissDirection.startToEnd) {
-                        onFavoriteSwipe?.call(v);
-                        return false;
-                      }
-                      return onDismiss != null;
-                    },
-                    onDismissed: (direction) {
-                      if (direction == DismissDirection.endToStart) {
-                        onDismiss?.call(v);
-                      }
-                    },
-                    child: rowCard,
-                  ));
-                },
-                childCount: videos.length,
-              ),
-            ),
-          ),
-      ],
-    ));
+        ],
+      ),
+    );
   }
 
   Widget _buildSeriesList(BuildContext context, bool selectionMode) {
@@ -314,44 +319,47 @@ class LibraryTab extends StatelessWidget {
     return AlphabetIndexedScroll(
       titles: [for (final g in series) g.title],
       builder: (context, controller, keyFor) => ListView.builder(
-      controller: controller,
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
-      itemCount: series.length,
-      itemBuilder: (context, index) {
-        final group = series[index];
-        final episodeCount = group.seasons.values.fold<int>(
-          0,
-          (count, episodes) => count + episodes.length,
-        );
-        final seasons = group.seasons.keys.toList()..sort();
+        controller: controller,
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
+        itemCount: series.length,
+        itemBuilder: (context, index) {
+          final group = series[index];
+          final episodeCount = group.seasons.values.fold<int>(
+            0,
+            (count, episodes) => count + episodes.length,
+          );
+          final seasons = group.seasons.keys.toList()..sort();
 
-        return KeyedSubtree(
-          key: keyFor(index),
-          child: Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: ExpansionTile(
-            leading: const Icon(Symbols.live_tv_rounded),
-            title: Text(group.title,
-                maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-                '${seasons.length} ${t.seasonLabel} · $episodeCount ${t.episodeLabel}'),
-            children: [
-              for (final season in seasons)
-                ExpansionTile(
-                  key: PageStorageKey('${group.title}_$season'),
-                  tilePadding:
-                      const EdgeInsetsDirectional.only(start: 56, end: 16),
-                  title: Text('${t.seasonLabel} $season'),
-                  children: [
-                    for (final episode in group.seasons[season]!)
-                      _buildEpisodeTile(context, episode, selectionMode),
-                  ],
-                ),
-            ],
-          ),
-        ));
-      },
-    ));
+          return KeyedSubtree(
+            key: keyFor(index),
+            child: Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ExpansionTile(
+                leading: const Icon(Symbols.live_tv_rounded),
+                title: Text(group.title,
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                    '${seasons.length} ${t.seasonLabel} · $episodeCount ${t.episodeLabel}'),
+                children: [
+                  for (final season in seasons)
+                    ExpansionTile(
+                      key: PageStorageKey('${group.title}_$season'),
+                      tilePadding: const EdgeInsetsDirectional.only(
+                          start: 56, end: 16),
+                      title: Text('${t.seasonLabel} $season'),
+                      children: [
+                        for (final episode in group.seasons[season]!)
+                          _buildEpisodeTile(
+                              context, episode, selectionMode),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Widget _buildEpisodeTile(
@@ -640,8 +648,8 @@ class FoldersTab extends StatelessWidget {
                 borderRadius: BorderRadius.circular(24),
                 clipBehavior: Clip.antiAlias,
                 child: ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 6),
                   leading: Container(
                       width: 50,
                       height: 50,
@@ -806,7 +814,8 @@ class _ContinueWatchingCard extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               subtitle,
-                              style: TextStyle(color: cs.tertiary, fontSize: 12),
+                              style: TextStyle(
+                                  color: cs.tertiary, fontSize: 12),
                             ),
                           ],
                         ),

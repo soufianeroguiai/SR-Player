@@ -66,7 +66,8 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
       speed = p.getDouble('music_speed') ?? 1.0;
       eqPreset = p.getString('music_eq_preset') ?? 'off';
       final bands = p.getStringList('music_eq_bands');
-      if (bands != null && bands.length == EqualizerService.frequencies.length) {
+      if (bands != null &&
+          bands.length == EqualizerService.frequencies.length) {
         eqBands = bands.map((e) => double.tryParse(e) ?? 0.0).toList();
       }
       _loadPlaylists(p);
@@ -101,20 +102,33 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _saveChain = Future.value();
+  Future<void>? _saveInFlight;
+  bool _savePending = false;
 
   Future<void> _saveLibrary() {
-    _saveChain = _saveChain.then((_) async {
-      try {
-        final f = await _file('music_library.json');
-        final s = await compute(
-            _encodeSongs, _songs.map((e) => e.toJson()).toList());
-        await f.writeAsString(s);
-      } catch (e) {
-        debugPrint('MusicProvider save cache: $e');
+    if (_saveInFlight != null) {
+      _savePending = true;
+      return _saveInFlight!;
+    }
+    _saveInFlight = _doSaveLibrary().whenComplete(() {
+      _saveInFlight = null;
+      if (_savePending) {
+        _savePending = false;
+        unawaited(_saveLibrary());
       }
     });
-    return _saveChain;
+    return _saveInFlight!;
+  }
+
+  Future<void> _doSaveLibrary() async {
+    try {
+      final f = await _file('music_library.json');
+      final s = await compute(
+          _encodeSongs, _songs.map((e) => e.toJson()).toList());
+      await f.writeAsString(s);
+    } catch (e) {
+      debugPrint('MusicProvider save cache: $e');
+    }
   }
 
   List<AudioItem> _songs = [];
@@ -363,7 +377,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
 
-    await Future.wait([worker(), worker()]);
+    await Future.wait([worker(), worker(), worker(), worker()]);
     if (token != _enrichToken) return;
     _libChanged();
     progress.value = null;
@@ -540,7 +554,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (current == null || _dismissed) return;
     _wasPlayingBeforeDismiss = _playing;
     _dismissed = true;
-    _player?.pause();
     _dismissTimer?.cancel();
     _dismissTimer = Timer(const Duration(seconds: 5), () {
       _dismissTimer = null;
@@ -555,7 +568,6 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
     _dismissTimer = null;
     _dismissed = false;
     notifyListeners();
-    if (_wasPlayingBeforeDismiss) togglePlay();
   }
 
   void _clearDismiss() {
