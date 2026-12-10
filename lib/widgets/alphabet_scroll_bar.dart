@@ -164,96 +164,96 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
                             width: _handleW + 8,
                             height: _bubbleSize,
                             child: OverflowBox(
-                              alignment: AlignmentDirectional.centerEnd,
+                              alignment: Alignment.centerEnd,
                               minWidth: 0,
                               maxWidth: 200,
                               child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // الفقاعة: تظهر أثناء السحب فقط
-                              IgnorePointer(
-                                child: AnimatedScale(
-                                  scale: _dragging ? 1 : 0.4,
-                                  alignment: AlignmentDirectional.centerEnd,
-                                  duration: const Duration(milliseconds: 160),
-                                  curve: Curves.easeOutBack,
-                                  child: AnimatedOpacity(
-                                    opacity: _dragging ? 1 : 0,
-                                    duration: const Duration(milliseconds: 120),
-                                    child: Container(
-                                      width: _bubbleSize,
-                                      height: _bubbleSize,
-                                      margin: const EdgeInsetsDirectional.only(
-                                          end: 10),
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: cs.primaryContainer,
-                                        borderRadius:
-                                            const BorderRadiusDirectional.only(
-                                          topStart: Radius.circular(22),
-                                          bottomStart: Radius.circular(22),
-                                          topEnd: Radius.circular(22),
-                                          bottomEnd: Radius.circular(8),
-                                        ),
-                                        boxShadow: const [
-                                          BoxShadow(
-                                              color: Color(0x40000000),
-                                              blurRadius: 10,
-                                              offset: Offset(0, 3)),
-                                        ],
-                                      ),
-                                      child: Text(
-                                        _letter,
-                                        style: TextStyle(
-                                          fontSize: 32,
-                                          height: 1,
-                                          fontWeight: FontWeight.w700,
-                                          color: cs.onPrimaryContainer,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  // الفقاعة: تظهر أثناء السحب فقط
+                                  IgnorePointer(
+                                    child: AnimatedScale(
+                                      scale: _dragging ? 1 : 0.4,
+                                      alignment: AlignmentDirectional.centerEnd,
+                                      duration: const Duration(milliseconds: 160),
+                                      curve: Curves.easeOutBack,
+                                      child: AnimatedOpacity(
+                                        opacity: _dragging ? 1 : 0,
+                                        duration: const Duration(milliseconds: 120),
+                                        child: Container(
+                                          width: _bubbleSize,
+                                          height: _bubbleSize,
+                                          margin: const EdgeInsetsDirectional.only(
+                                              end: 10),
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: cs.primaryContainer,
+                                            borderRadius:
+                                                const BorderRadiusDirectional.only(
+                                              topStart: Radius.circular(22),
+                                              bottomStart: Radius.circular(22),
+                                              topEnd: Radius.circular(22),
+                                              bottomEnd: Radius.circular(8),
+                                            ),
+                                            boxShadow: const [
+                                              BoxShadow(
+                                                  color: Color(0x40000000),
+                                                  blurRadius: 10,
+                                                  offset: Offset(0, 3)),
+                                            ],
+                                          ),
+                                          child: Text(
+                                            _letter,
+                                            style: TextStyle(
+                                              fontSize: 32,
+                                              height: 1,
+                                              fontWeight: FontWeight.w700,
+                                              color: cs.onPrimaryContainer,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
-                              // المقبض
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onVerticalDragStart: (_) => _dragStart(),
-                                onVerticalDragUpdate: (d) =>
-                                    _dragUpdate(d.delta.dy),
-                                onVerticalDragEnd: (_) => _dragEnd(),
-                                onVerticalDragCancel: _dragEnd,
-                                child: SizedBox(
-                                  width: _handleW + 8,
-                                  height: _handleH,
-                                  child: Center(
-                                    child: AnimatedContainer(
-                                      duration:
-                                          const Duration(milliseconds: 150),
-                                      width: _dragging ? _handleW : 12,
+                                  // المقبض
+                                  GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onVerticalDragStart: (_) => _dragStart(),
+                                    onVerticalDragUpdate: (d) =>
+                                        _dragUpdate(d.delta.dy),
+                                    onVerticalDragEnd: (_) => _dragEnd(),
+                                    onVerticalDragCancel: _dragEnd,
+                                    child: SizedBox(
+                                      width: _handleW + 8,
                                       height: _handleH,
-                                      decoration: BoxDecoration(
-                                        color: cs.primary,
-                                        borderRadius:
-                                            BorderRadius.circular(_handleW / 2),
-                                        boxShadow: const [
-                                          BoxShadow(
-                                              color: Color(0x33000000),
-                                              blurRadius: 6,
-                                              offset: Offset(0, 2)),
-                                        ],
+                                      child: Center(
+                                        child: AnimatedContainer(
+                                          duration:
+                                              const Duration(milliseconds: 150),
+                                          width: _dragging ? _handleW : 12,
+                                          height: _handleH,
+                                          decoration: BoxDecoration(
+                                            color: cs.primary,
+                                            borderRadius:
+                                                BorderRadius.circular(_handleW / 2),
+                                            boxShadow: const [
+                                              BoxShadow(
+                                                  color: Color(0x33000000),
+                                                  blurRadius: 6,
+                                                  offset: Offset(0, 2)),
+                                            ],
+                                          ),
+                                          child: _dragging
+                                              ? Icon(Icons.unfold_more_rounded,
+                                                  size: 16, color: cs.onPrimary)
+                                              : null,
+                                        ),
                                       ),
-                                      child: _dragging
-                                          ? Icon(Icons.unfold_more_rounded,
-                                              size: 16, color: cs.onPrimary)
-                                          : null,
                                     ),
                                   ),
-                                ),
+                                ],
                               ),
-                            ],
-                          ),
-                          ),
+                            ),
                           ),
                         ),
                       ),
