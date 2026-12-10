@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../services/equalizer_service.dart';
 import '../../services/player_control_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/stream_strings.dart';
@@ -50,7 +51,6 @@ class AudioSettingsPanel extends StatefulWidget {
 }
 
 class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
-  // مجموعة بدل رقم وحيد: أكثر من قسم يقدر يبقى مفتوح فـ نفس الوقت.
   final Set<int> _openSections = {};
 
   void _toggleSection(int index) {
@@ -58,7 +58,6 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
       if (_openSections.contains(index)) {
         _openSections.remove(index);
       } else {
-        // قسم واحد مفتوح فقط فكل مرة (أوضح وأقصر على الشاشة الأفقية).
         _openSections
           ..clear()
           ..add(index);
@@ -73,13 +72,11 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
     final t = AppLocalizations.of(context)!;
 
     final activeAudioName = widget.currentAudioTrack?.title ??
-                            widget.currentAudioTrack?.language ??
-                            t.noActiveTrack;
+        widget.currentAudioTrack?.language ??
+        t.noActiveTrack;
     final isMuted = widget.volumeLevel <= 0.0;
 
     return Directionality(
-      // بقيت الواجهة بنفس الجهة دائماً (بلا مرآة) كيفما دار المستخدم فـ باقي
-      // شاشة المشغل — كيتبدل النص المترجم فقط، والتخطيط/الأيقونات ما كيتحركوش.
       textDirection: TextDirection.ltr,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
@@ -88,15 +85,14 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             icon: Symbols.audiotrack_rounded,
             title: t.audioLabel,
             subtitle: widget.currentAudioTrack != null ? activeAudioName : null,
-            // زر كتم واحد فقط، مربوط بآلية service.toggleMute الصحيحة
-            // (كتحتفظ بمستوى الصوت السابق وترجعه بالضبط عند الإلغاء).
             trailing: PanelIconButton(
-              icon: isMuted ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
+              icon: isMuted
+                  ? Symbols.volume_off_rounded
+                  : Symbols.volume_up_rounded,
               color: isMuted ? Colors.redAccent : cs.onSurfaceVariant,
               onTap: widget.service.toggleMute,
             ),
           ),
-
           if (widget.onAudioOnlyChanged != null)
             PanelSwitchTile(
               title: StreamStrings.of(context).audioOnlyTitle,
@@ -104,7 +100,6 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
               value: widget.audioOnly,
               onChanged: widget.onAudioOnlyChanged!,
             ),
-
           if (widget.audioTracks.isNotEmpty) ...[
             PanelSectionTile(
               icon: Symbols.audiotrack_rounded,
@@ -115,7 +110,6 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
               child: _buildAudioTrackSection(cs, t),
             ),
           ],
-
           PanelSectionTile(
             icon: Symbols.volume_up_rounded,
             title: t.volumeLevel,
@@ -124,7 +118,6 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             onTap: () => _toggleSection(1),
             child: _buildVolumeSection(t),
           ),
-
           PanelSectionTile(
             icon: Symbols.trending_up_rounded,
             title: t.audioBoostLabel,
@@ -133,25 +126,25 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             onTap: () => _toggleSection(5),
             child: _buildAudioBoostSection(t),
           ),
-
           PanelSectionTile(
             icon: Symbols.equalizer_rounded,
             title: t.equalizerLabel,
-            subtitle: s.equalizerPreset == 'custom' ? t.presetCustom : _presetName(s.equalizerPreset, t),
+            subtitle: s.equalizerPreset == 'custom'
+                ? t.presetCustom
+                : _presetName(s.equalizerPreset, t),
             isOpen: _openSections.contains(4),
             onTap: () => _toggleSection(4),
             child: _buildEqualizerSection(cs, s, t),
           ),
-
           PanelSectionTile(
             icon: Symbols.timeline_rounded,
             title: t.audioSyncLabel,
-            subtitle: '${widget.audioDelay > 0 ? '+' : ''}${widget.audioDelay.toStringAsFixed(0)} ms',
+            subtitle:
+                '${widget.audioDelay > 0 ? '+' : ''}${widget.audioDelay.toStringAsFixed(0)} ms',
             isOpen: _openSections.contains(2),
             onTap: () => _toggleSection(2),
             child: _buildAudioSyncSection(t),
           ),
-
           PanelSectionTile(
             icon: Symbols.speaker_group_rounded,
             title: t.outputSectionLabel,
@@ -160,7 +153,6 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             onTap: () => _toggleSection(6),
             child: _buildOutputSection(cs, s, t),
           ),
-
           PanelSectionTile(
             icon: Symbols.translate_rounded,
             title: t.preferredAudioSectionLabel,
@@ -169,7 +161,6 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             onTap: () => _toggleSection(7),
             child: _buildLanguageSection(cs, s, t),
           ),
-
           PanelSectionTile(
             icon: Symbols.tune_rounded,
             title: t.playbackSectionLabel,
@@ -178,7 +169,6 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
             onTap: () => _toggleSection(8),
             child: _buildPlaybackSection(cs, s, t),
           ),
-
           PanelSectionTile(
             icon: Symbols.info_rounded,
             title: t.audioInfo,
@@ -194,37 +184,55 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
 
   String _presetName(String preset, AppLocalizations t) {
     switch (preset) {
-      case 'rock': return t.presetRock;
-      case 'pop': return t.presetPop;
-      case 'movie': return t.presetMovie;
-      case 'classical': return t.presetClassical;
-      case 'jazz': return t.presetJazz;
-      case 'speech': return t.presetSpeech;
-      case 'custom': return t.presetCustom;
+      case 'rock':
+        return t.presetRock;
+      case 'pop':
+        return t.presetPop;
+      case 'movie':
+        return t.presetMovie;
+      case 'classical':
+        return t.presetClassical;
+      case 'jazz':
+        return t.presetJazz;
+      case 'speech':
+        return t.presetSpeech;
+      case 'custom':
+        return t.presetCustom;
       case 'off':
-      default: return t.presetOff;
+      default:
+        return t.presetOff;
     }
   }
 
   String _outputName(String mode, AppLocalizations t) {
     switch (mode) {
-      case 'mono': return t.outputMono;
-      case 'left': return t.outputLeft;
-      case 'right': return t.outputRight;
-      case 'downmix51': return t.output51Downmix;
-      case 'passthrough': return t.outputPassthrough;
+      case 'mono':
+        return t.outputMono;
+      case 'left':
+        return t.outputLeft;
+      case 'right':
+        return t.outputRight;
+      case 'downmix51':
+        return t.output51Downmix;
+      case 'passthrough':
+        return t.outputPassthrough;
       case 'stereo':
-      default: return t.outputStereo;
+      default:
+        return t.outputStereo;
     }
   }
 
   String _langName(String code, AppLocalizations t) {
     switch (code) {
-      case 'ara': return t.arabicLanguageOption;
-      case 'eng': return t.englishLanguageOption;
-      case 'jpn': return '日本語';
+      case 'ara':
+        return t.arabicLanguageOption;
+      case 'eng':
+        return t.englishLanguageOption;
+      case 'jpn':
+        return '日本語';
       case 'auto':
-      default: return t.autoOption;
+      default:
+        return t.autoOption;
     }
   }
 
@@ -233,21 +241,29 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
       children: widget.audioTracks.asMap().entries.map((entry) {
         final index = entry.key;
         final track = entry.value;
-        final name = track.title ?? track.language ?? t.audioTrackNumber(index + 1);
+        final name =
+            track.title ?? track.language ?? t.audioTrackNumber(index + 1);
         final isActive = widget.currentAudioTrack == track;
         final details = <String>[
-          if (track.codec != null && track.codec!.isNotEmpty) track.codec!.toUpperCase(),
+          if (track.codec != null && track.codec!.isNotEmpty)
+            track.codec!.toUpperCase(),
           if (track.channels != null) t.channelsCount(track.channels!),
           if (track.bitrate != null) '${(track.bitrate! / 1000).round()} kbps',
         ].join(' • ');
         return ListTile(
           dense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          title: Text(name, style: TextStyle(color: isActive ? cs.primary : Colors.white, fontSize: 13)),
+          title: Text(name,
+              style: TextStyle(
+                  color: isActive ? cs.primary : Colors.white, fontSize: 13)),
           subtitle: details.isNotEmpty
-              ? Text(details, style: const TextStyle(color: Colors.white38, fontSize: 11))
+              ? Text(details,
+                  style:
+                      const TextStyle(color: Colors.white38, fontSize: 11))
               : null,
-          trailing: isActive ? Icon(Symbols.check_rounded, color: cs.primary, size: 18) : null,
+          trailing: isActive
+              ? Icon(Symbols.check_rounded, color: cs.primary, size: 18)
+              : null,
           onTap: () => widget.onTrackSelected(track),
         );
       }).toList(),
@@ -257,8 +273,8 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
   Widget _buildVolumeSection(AppLocalizations t) {
     final cs = Theme.of(context).colorScheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      // مستوى الصوت العادي: 0% إلى 100% فقط، مربوط مباشرة بـ player.setVolume.
-      PanelSlider(t.volumeLevel, widget.volumeLevel, 0.0, 1.0, widget.onVolumeChanged, cs,
+      PanelSlider(t.volumeLevel, widget.volumeLevel, 0.0, 1.0,
+          widget.onVolumeChanged, cs,
           display: (v) => '${(v * 100).round()}%'),
     ]);
   }
@@ -266,29 +282,36 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
   Widget _buildAudioBoostSection(AppLocalizations t) {
     final cs = Theme.of(context).colorScheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      // تعزيز الصوت: 100% إلى 300%، مستقل كليًا عن مستوى الصوت العادي،
-      // ومطبّق كمرشح صوتي حقيقي (وليس عبر setVolume).
-      PanelSlider(t.audioBoostLabel, widget.audioBoost, 1.0, 3.0, widget.onAudioBoostChanged, cs,
+      PanelSlider(t.audioBoostLabel, widget.audioBoost, 1.0, 3.0,
+          widget.onAudioBoostChanged, cs,
           display: (v) => '${(v * 100).round()}%'),
     ]);
   }
 
-  /// كسب كل نطاق للبريست الفعّال (أو القيم اليدوية عند "مخصص")، 10 نطاقات.
   List<double> _gainsFor(SettingsProvider s) {
     final src = s.equalizerPreset == 'custom'
         ? s.equalizerBands
-        : (PlayerControlService.equalizerPresets[s.equalizerPreset] ??
-            PlayerControlService.equalizerPresets['off']!);
-    return List<double>.generate(10, (i) => i < src.length ? src[i] : 0.0);
+        : (EqualizerService.presets[s.equalizerPreset] ??
+            EqualizerService.presets['off']!);
+    return List<double>.generate(
+        EqualizerService.frequencies.length,
+        (i) => i < src.length ? src[i] : 0.0);
   }
 
   static const List<String> _eqPresets = [
-    'off', 'rock', 'pop', 'movie', 'classical', 'jazz', 'speech', 'custom'
+    'off',
+    'rock',
+    'pop',
+    'movie',
+    'classical',
+    'jazz',
+    'speech',
+    'custom'
   ];
 
-  Widget _buildEqualizerSection(ColorScheme cs, SettingsProvider s, AppLocalizations t) {
+  Widget _buildEqualizerSection(
+      ColorScheme cs, SettingsProvider s, AppLocalizations t) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      // منحنى مصغّر يعرض شكل المعادل الحالي
       Container(
         height: 64,
         margin: const EdgeInsets.only(bottom: 10),
@@ -313,7 +336,8 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
         runSpacing: 6,
         children: _eqPresets.map((p) {
           return ChoiceChip(
-            label: Text(_presetName(p, t), style: const TextStyle(fontSize: 12)),
+            label:
+                Text(_presetName(p, t), style: const TextStyle(fontSize: 12)),
             selected: s.equalizerPreset == p,
             showCheckmark: false,
             visualDensity: VisualDensity.compact,
@@ -370,12 +394,15 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      PanelSlider(t.audioDelay, widget.audioDelay, -500.0, 500.0, widget.onAudioDelayChanged, cs,
+      PanelSlider(
+          t.audioDelay, widget.audioDelay, -500.0, 500.0,
+          widget.onAudioDelayChanged, cs,
           display: (v) => '${v > 0 ? '+' : ''}${v.toStringAsFixed(0)} ms'),
       const SizedBox(height: 6),
-      Text(t.audioDelayHelp, style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 11)),
+      Text(t.audioDelayHelp,
+          style:
+              TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 11)),
       const SizedBox(height: 10),
-      // أزرار سريعة بدل الاعتماد على السلايدر وحده (أدق وأسهل بإصبع واحد).
       Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
         _DelayStepButton(label: '-500', onTap: () => nudge(-500)),
         _DelayStepButton(label: '-50', onTap: () => nudge(-50)),
@@ -394,7 +421,8 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
     ]);
   }
 
-  Widget _buildOutputSection(ColorScheme cs, SettingsProvider s, AppLocalizations t) {
+  Widget _buildOutputSection(
+      ColorScheme cs, SettingsProvider s, AppLocalizations t) {
     final options = [
       ('stereo', t.outputStereo, Symbols.speaker_group_rounded),
       ('mono', t.outputMono, Symbols.speaker_rounded),
@@ -409,9 +437,14 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
         return ListTile(
           dense: true,
           contentPadding: EdgeInsets.zero,
-          leading: Icon(opt.$3, size: 18, color: selected ? cs.primary : Colors.white54),
-          title: Text(opt.$2, style: TextStyle(color: selected ? cs.primary : Colors.white, fontSize: 13)),
-          trailing: selected ? Icon(Symbols.check_rounded, color: cs.primary, size: 18) : null,
+          leading:
+              Icon(opt.$3, size: 18, color: selected ? cs.primary : Colors.white54),
+          title: Text(opt.$2,
+              style: TextStyle(
+                  color: selected ? cs.primary : Colors.white, fontSize: 13)),
+          trailing: selected
+              ? Icon(Symbols.check_rounded, color: cs.primary, size: 18)
+              : null,
           onTap: () {
             s.setAudioOutputMode(opt.$1);
             widget.onAudioFilterSettingsChanged();
@@ -421,7 +454,8 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
     );
   }
 
-  Widget _buildLanguageSection(ColorScheme cs, SettingsProvider s, AppLocalizations t) {
+  Widget _buildLanguageSection(
+      ColorScheme cs, SettingsProvider s, AppLocalizations t) {
     final options = [
       ('auto', t.autoOption),
       ('ara', t.arabicLanguageOption),
@@ -434,20 +468,26 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
         return ListTile(
           dense: true,
           contentPadding: EdgeInsets.zero,
-          title: Text(opt.$2, style: TextStyle(color: selected ? cs.primary : Colors.white, fontSize: 13)),
-          trailing: selected ? Icon(Symbols.check_rounded, color: cs.primary, size: 18) : null,
+          title: Text(opt.$2,
+              style: TextStyle(
+                  color: selected ? cs.primary : Colors.white, fontSize: 13)),
+          trailing: selected
+              ? Icon(Symbols.check_rounded, color: cs.primary, size: 18)
+              : null,
           onTap: () => s.setPreferredAudioLanguage(opt.$1),
         );
       }).toList(),
     );
   }
 
-  Widget _buildPlaybackSection(ColorScheme cs, SettingsProvider s, AppLocalizations t) {
+  Widget _buildPlaybackSection(
+      ColorScheme cs, SettingsProvider s, AppLocalizations t) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SwitchListTile(
         dense: true,
         contentPadding: EdgeInsets.zero,
-        title: Text(t.pitchCorrectionOption, style: const TextStyle(color: Colors.white, fontSize: 13)),
+        title: Text(t.pitchCorrectionOption,
+            style: const TextStyle(color: Colors.white, fontSize: 13)),
         value: s.pitchCorrection,
         onChanged: (v) {
           s.setPitchCorrection(v);
@@ -459,8 +499,10 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
       SwitchListTile(
         dense: true,
         contentPadding: EdgeInsets.zero,
-        title: Text(t.replayGainLabel, style: const TextStyle(color: Colors.white, fontSize: 13)),
-        subtitle: Text(t.replayGainDesc, style: const TextStyle(color: Colors.white38, fontSize: 11)),
+        title: Text(t.replayGainLabel,
+            style: const TextStyle(color: Colors.white, fontSize: 13)),
+        subtitle: Text(t.replayGainDesc,
+            style: const TextStyle(color: Colors.white38, fontSize: 11)),
         value: s.replayGain,
         onChanged: (v) {
           s.setReplayGain(v);
@@ -472,8 +514,10 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
       SwitchListTile(
         dense: true,
         contentPadding: EdgeInsets.zero,
-        title: Text(t.skipSilenceLabel, style: const TextStyle(color: Colors.white, fontSize: 13)),
-        subtitle: Text(t.skipSilenceDesc, style: const TextStyle(color: Colors.white38, fontSize: 11)),
+        title: Text(t.skipSilenceLabel,
+            style: const TextStyle(color: Colors.white, fontSize: 13)),
+        subtitle: Text(t.skipSilenceDesc,
+            style: const TextStyle(color: Colors.white38, fontSize: 11)),
         value: s.skipSilence,
         onChanged: (v) {
           s.setSkipSilence(v);
@@ -487,19 +531,28 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
   Widget _buildAudioInfoSection(AppLocalizations t) {
     final track = widget.currentAudioTrack;
     if (track == null) {
-      return Text(t.noAudioInfo, style: const TextStyle(color: Colors.white38));
+      return Text(t.noAudioInfo,
+          style: const TextStyle(color: Colors.white38));
     }
-    // معدل العينة وعمق البت مبنيين على audioParams الحية من المشغل (وهي
-    // متوفرة فقط للمسار الجاري تشغيله حالياً، ماشي لكل المسارات المتاحة).
     final params = widget.player.state.audioParams;
     return Column(children: [
       _infoTile(t.language, track.language ?? t.unknown),
       _infoTile(t.titleLabel, track.title ?? t.unknown),
       _infoTile(t.codec, track.codec ?? t.unknown),
-      _infoTile(t.channel, track.channels != null ? '${track.channels}' : t.unknown),
-      _infoTile(t.bitrate, track.bitrate != null ? '${(track.bitrate! / 1000).round()} kbps' : t.unknown),
-      _infoTile(t.sampleRate, params?.sampleRate != null ? '${params!.sampleRate} Hz' : t.unknown),
-      _infoTile(t.bitDepth, params?.format != null ? params!.format! : t.unknown),
+      _infoTile(t.channel,
+          track.channels != null ? '${track.channels}' : t.unknown),
+      _infoTile(
+          t.bitrate,
+          track.bitrate != null
+              ? '${(track.bitrate! / 1000).round()} kbps'
+              : t.unknown),
+      _infoTile(
+          t.sampleRate,
+          params?.sampleRate != null
+              ? '${params!.sampleRate} Hz'
+              : t.unknown),
+      _infoTile(t.bitDepth,
+          params?.format != null ? params!.format! : t.unknown),
     ]);
   }
 
@@ -507,23 +560,35 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+        Text(label,
+            style: const TextStyle(color: Colors.white70, fontSize: 12)),
         Flexible(
-          child: Text(value, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 11, fontWeight: FontWeight.w600), textAlign: TextAlign.left),
+          child: Text(value,
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600),
+              textAlign: TextAlign.left),
         ),
       ]),
     );
   }
 
-  // المعادل الرسومي دابا Bottom Sheet بدل AlertDialog: 10 سلايدرز داخل
-  // Dialog كتضيق بزاف على الهاتف، والـ Sheet كيعطيهم مساحة كاملة.
-  /// المعادل الرسومي: 10 منزلقات عمودية متجاورة (كما في المعادلات الكلاسيكية).
-  /// لا يُحفَظ شيء إلا عند الضغط على "تطبيق"؛ الإلغاء يترك الإعدادات كما هي.
-  void _openGraphicEqualizerPanel(BuildContext context, SettingsProvider s, AppLocalizations t) {
-    const freqLabels = ['60', '170', '310', '600', '1k', '3k', '6k', '12k', '14k', '16k'];
+  void _openGraphicEqualizerPanel(
+      BuildContext context, SettingsProvider s, AppLocalizations t) {
+    const freqLabels = [
+      '60',
+      '170',
+      '310',
+      '600',
+      '1k',
+      '3k',
+      '6k',
+      '12k',
+      '14k',
+      '16k'
+    ];
     final scheme = PlayerPalette.darkFor(s.themeSeedColor);
-    // الحالة تُبنى مرة واحدة خارج الـ builder المتكرر، وإلا ترجع القيم
-    // للأصل بعد كل سحبة.
     var presetName = s.equalizerPreset;
     final bands = _gainsFor(s);
 
@@ -541,7 +606,8 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
         data: Theme.of(context).copyWith(colorScheme: scheme),
         child: StatefulBuilder(
           builder: (ctx, setSheet) {
-            final height = math.min(420.0, MediaQuery.of(ctx).size.height * 0.88);
+            final height =
+                math.min(420.0, MediaQuery.of(ctx).size.height * 0.88);
             return SizedBox(
               height: height,
               child: Padding(
@@ -574,8 +640,8 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
                               visualDensity: VisualDensity.compact,
                               onSelected: (_) {
                                 if (p != 'custom') {
-                                  final g = PlayerControlService.equalizerPresets[p] ??
-                                      PlayerControlService.equalizerPresets['off']!;
+                                  final g = EqualizerService.presets[p] ??
+                                      EqualizerService.presets['off']!;
                                   for (var i = 0; i < bands.length; i++) {
                                     bands[i] = i < g.length ? g[i] : 0.0;
                                   }
@@ -593,7 +659,8 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                          color:
+                              scheme.surfaceContainerHighest.withValues(alpha: 0.4),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
@@ -618,27 +685,29 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
                                       child: SliderTheme(
                                         data: SliderTheme.of(ctx).copyWith(
                                           trackHeight: 6,
-                                          thumbShape: const RoundSliderThumbShape(
-                                              enabledThumbRadius: 8,
-                                              elevation: 0,
-                                              pressedElevation: 0),
-                                          overlayShape: const RoundSliderOverlayShape(
-                                              overlayRadius: 16),
+                                          thumbShape:
+                                              const RoundSliderThumbShape(
+                                                  enabledThumbRadius: 8,
+                                                  elevation: 0,
+                                                  pressedElevation: 0),
+                                          overlayShape:
+                                              const RoundSliderOverlayShape(
+                                                  overlayRadius: 16),
                                           activeTrackColor: scheme.primary,
-                                          inactiveTrackColor:
-                                              scheme.onSurface.withValues(alpha: 0.14),
+                                          inactiveTrackColor: scheme.onSurface
+                                              .withValues(alpha: 0.14),
                                           thumbColor: scheme.primary,
-                                          overlayColor:
-                                              scheme.primary.withValues(alpha: 0.16),
+                                          overlayColor: scheme.primary
+                                              .withValues(alpha: 0.16),
                                         ),
                                         child: Slider(
-                                          value: v.clamp(-20.0, 20.0).toDouble(),
+                                          value:
+                                              v.clamp(-20.0, 20.0).toDouble(),
                                           min: -20,
                                           max: 20,
                                           divisions: 80,
                                           onChanged: (nv) {
                                             bands[i] = nv;
-                                            // أي تعديل يدوي يحوّل البريست إلى "مخصص".
                                             presetName = 'custom';
                                             setSheet(() {});
                                           },
@@ -649,7 +718,8 @@ class _AudioSettingsPanelState extends State<AudioSettingsPanel> {
                                   Text(
                                     freqLabels[i],
                                     style: TextStyle(
-                                        color: scheme.onSurfaceVariant, fontSize: 11),
+                                        color: scheme.onSurfaceVariant,
+                                        fontSize: 11),
                                   ),
                                 ],
                               ),
@@ -708,12 +778,13 @@ class _DelayStepButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         minimumSize: Size.zero,
       ),
-      child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+      child: Text(label,
+          style:
+              const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
     );
   }
 }
 
-/// منحنى مصغّر لمعادل الصوت: خط ناعم يمر بنقاط الكسب العشرة.
 class _EqCurvePainter extends CustomPainter {
   final List<double> gains;
   final Color color;
@@ -737,7 +808,9 @@ class _EqCurvePainter extends CustomPainter {
     ];
 
     canvas.drawLine(Offset(0, h / 2), Offset(w, h / 2),
-        Paint()..color = baseline..strokeWidth = 1);
+        Paint()
+          ..color = baseline
+          ..strokeWidth = 1);
 
     final path = Path()..moveTo(pts.first.dx, pts.first.dy);
     for (var i = 0; i < n - 1; i++) {
@@ -746,9 +819,12 @@ class _EqCurvePainter extends CustomPainter {
       final p2 = pts[i + 1];
       final p3 = pts[i + 2 < n ? i + 2 : n - 1];
       path.cubicTo(
-        p1.dx + (p2.dx - p0.dx) / 6, p1.dy + (p2.dy - p0.dy) / 6,
-        p2.dx - (p3.dx - p1.dx) / 6, p2.dy - (p3.dy - p1.dy) / 6,
-        p2.dx, p2.dy,
+        p1.dx + (p2.dx - p0.dx) / 6,
+        p1.dy + (p2.dy - p0.dy) / 6,
+        p2.dx - (p3.dx - p1.dx) / 6,
+        p2.dy - (p3.dy - p1.dy) / 6,
+        p2.dx,
+        p2.dy,
       );
     }
 
@@ -773,5 +849,12 @@ class _EqCurvePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _EqCurvePainter old) => true;
+  bool shouldRepaint(covariant _EqCurvePainter old) {
+    if (old.color != color || old.baseline != baseline) return true;
+    if (old.gains.length != gains.length) return true;
+    for (var i = 0; i < gains.length; i++) {
+      if ((old.gains[i] - gains[i]).abs() > 0.01) return true;
+    }
+    return false;
+  }
 }
