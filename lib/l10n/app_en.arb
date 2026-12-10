@@ -1,8 +1,23 @@
 {
   "@@locale": "en",
   "mediaKitInitError": "Failed to initialize MediaKit:\n{error}",
+  "@mediaKitInitError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "ffmpegInitError": "Failed to initialize FFmpeg:\n{error}",
+  "@ffmpegInitError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "settingsLoadError": "Failed to load settings:\n{error}",
+  "@settingsLoadError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "errorOccurredTitle": "Sorry, an error occurred",
   "retryButton": "Retry",
   "requestingPermissions": "Requesting permissions...",
@@ -15,6 +30,11 @@
   "renamePlaylistTitle": "Rename Playlist",
   "deletePlaylistTitle": "Delete Playlist",
   "deletePlaylistConfirmMessage": "Delete playlist \"{name}\"?",
+  "@deletePlaylistConfirmMessage": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
   "newPlaylistNameHint": "Playlist name",
   "createPlaylistTitle": "New Playlist",
   "addToPlaylistSheetTitle": "Add to Playlist",
@@ -40,8 +60,8 @@
   "rememberSpeedOption": "Remember playback speed",
   "repeatModeOption": "Repeat mode",
   "repeatNone": "None",
-  "repeatVideo": "Repeat video",
-  "repeatPlaylist": "Repeat playlist",
+  "repeatVideo": "Repeat: Video",
+  "repeatPlaylist": "Repeat: Playlist",
   "autoNextOption": "Auto next video",
   "autoPipOption": "Auto picture-in-picture",
   "speedSection": "Playback speed",
@@ -88,6 +108,11 @@
   "sleepTimerOption": "Sleep timer",
   "sleepTimerDisabled": "Disabled",
   "sleepTimerMinutes": "{minutes} min",
+  "@sleepTimerMinutes": {
+    "placeholders": {
+      "minutes": {"type": "int"}
+    }
+  },
   "controlSection": "Control",
   "volumeKeysSeekOption": "Volume keys to seek",
   "keyboardSupportOption": "Keyboard support",
@@ -241,9 +266,24 @@
   "clearCacheDialogBody": "All cached thumbnails will be deleted and regenerated when you open the library again.",
   "cacheClearedMessage": "Thumbnail cache cleared",
   "exportSuccessMessage": "Settings saved to: {path}",
+  "@exportSuccessMessage": {
+    "placeholders": {
+      "path": {"type": "String"}
+    }
+  },
   "exportFailMessage": "Export failed: {error}",
+  "@exportFailMessage": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "importSuccessMessage": "Settings imported successfully",
   "importFailMessage": "Import failed: {error}",
+  "@importFailMessage": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "decoderAuto": "Auto (recommended)",
   "decoderHW": "HW+ (hardware)",
   "decoderSW": "SW (software)",
@@ -312,15 +352,31 @@
   "ascending": "Ascending",
   "noPreviousVideo": "No previous video",
   "selectedCount": "{selected} / {total} selected",
+  "@selectedCount": {
+    "placeholders": {
+      "selected": {"type": "String"},
+      "total": {"type": "String"}
+    }
+  },
   "shareFiles": "Share files",
   "hiddenFilesToast": "{count} file(s) hidden",
+  "@hiddenFilesToast": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "backToFolders": "Back to folders",
   "videosCount": "{count} video(s)",
+  "@videosCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "playVideo": "Play",
-  "videoInfo": "Info",
-  "addToFavorites": "Add to favorites",
-  "removeFromFavorites": "Remove from favorites",
-  "addToPlaylist": "Add to playlist",
+  "videoInfo": "Video Info",
+  "addToFavorites": "Add to Favorites",
+  "removeFromFavorites": "Remove from Favorites",
+  "addToPlaylist": "Add to Playlist",
   "alreadyInPlaylist": "Already in playlist",
   "addedToPlaylist": "Added to playlist",
   "alreadyInPlaylistToast": "File already in playlist",
@@ -341,51 +397,156 @@
   "okButton": "OK",
   "deleteFileTitle": "Delete file",
   "deleteFileConfirm": "Are you sure you want to delete \"{name}\"?",
+  "@deleteFileConfirm": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
   "deleteFilesTitle": "Delete files",
   "deleteFilesConfirm": "Are you sure you want to delete {count} video(s)?",
+  "@deleteFilesConfirm": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "deleteFolderTitle": "Delete folder",
   "deleteFolderConfirm": "Are you sure you want to delete {count} video(s)?",
+  "@deleteFolderConfirm": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "fileDeletedToast": "\"{name}\" deleted",
+  "@fileDeletedToast": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
   "filesDeletedToast": "{count} video(s) deleted",
+  "@filesDeletedToast": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "renameSuccess": "Renamed successfully",
   "renameFailed": "Rename failed: {error}",
+  "@renameFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "pathCopiedToast": "Path copied",
   "fileManagerError": "Could not open file manager",
   "comingSoon": "Coming soon",
   "cancel": "Cancel",
   "hideFilesToast": "{count} file(s) hidden",
+  "@hideFilesToast": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "folderVideosCount": "{count} video(s)  •  {size}",
+  "@folderVideosCount": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "size": {"type": "String"}
+    }
+  },
   "screenLocked": "Screen locked",
   "colorAdjustment": "Color adjustment",
   "playbackSpeed": "Playback speed",
   "speed": "Speed",
   "custom": "Custom",
   "apply": "Apply",
-  "sleepTimer": "Sleep timer",
+  "sleepTimer": "Sleep Timer",
   "selectTimeMinutes": "Select time (minutes)",
   "customMinute": "Custom (minute)",
   "start": "Start",
   "resumeFrom": "Resume from {time}",
+  "@resumeFrom": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
   "tapToStartFromBeginning": "Tap to start from beginning",
   "subtitleSettings": "Subtitle settings",
   "audioSettings": "Audio settings",
   "more": "More",
-  "playlistEditor": "Playlist editor",
+  "playingQueue": "Playing Queue",
+  "playlistEditor": "Playlist Editor",
   "releaseToOpen": "Release to open",
   "slideToUnlock": "Slide to unlock →",
   "subtitleLoaded": "✅ Subtitle loaded",
   "subtitleLoadFailed": "Failed to load subtitle: {error}",
+  "@subtitleLoadFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "externalSubtitleRemoved": "External subtitle removed",
   "playerError": "Unable to play file: {error}",
+  "@playerError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "statsResolution": "Resolution: {width}×{height} ({res})",
+  "@statsResolution": {
+    "placeholders": {
+      "width": {"type": "String"},
+      "height": {"type": "String"},
+      "res": {"type": "String"}
+    }
+  },
   "statsCodec": "Codec: {codec}",
+  "@statsCodec": {
+    "placeholders": {
+      "codec": {"type": "String"}
+    }
+  },
   "statsFps": "Frame rate: {fps} fps",
+  "@statsFps": {
+    "placeholders": {
+      "fps": {"type": "String"}
+    }
+  },
   "statsHdr": "HDR: {status}",
+  "@statsHdr": {
+    "placeholders": {
+      "status": {"type": "String"}
+    }
+  },
   "statsHw": "Hardware acceleration: {status}",
+  "@statsHw": {
+    "placeholders": {
+      "status": {"type": "String"}
+    }
+  },
   "statsPosition": "Position: {pos} / {dur}",
+  "@statsPosition": {
+    "placeholders": {
+      "pos": {"type": "String"},
+      "dur": {"type": "String"}
+    }
+  },
   "statsSpeed": "Speed: {speed}x",
+  "@statsSpeed": {
+    "placeholders": {
+      "speed": {"type": "String"}
+    }
+  },
   "statsAudioDelay": "Audio delay: {delay}s",
+  "@statsAudioDelay": {
+    "placeholders": {
+      "delay": {"type": "String"}
+    }
+  },
   "statsSubSync": "Subtitle sync: {sync}s",
+  "@statsSubSync": {
+    "placeholders": {
+      "sync": {"type": "String"}
+    }
+  },
   "yes": "Yes",
   "no": "No",
   "enabled": "Enabled",
@@ -397,11 +558,21 @@
   "audioLabel": "Audio",
   "audioTracks": "Audio Tracks",
   "audioTracksCount": "{count} tracks",
+  "@audioTracksCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "volumeLevel": "Volume Level",
   "equalizerLabel": "Equalizer",
   "audioSyncLabel": "Audio Sync",
   "audioInfo": "Audio Info",
   "audioTrackNumber": "Audio Track {number}",
+  "@audioTrackNumber": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
   "mute": "Mute",
   "bassBoostLabel": "Bass Boost",
   "trebleBoostLabel": "Treble Boost",
@@ -421,6 +592,11 @@
   "subtitleLabel": "Subtitles",
   "embeddedSubtitles": "Embedded Subtitles",
   "embeddedSubtitlesCount": "{count} tracks",
+  "@embeddedSubtitlesCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "externalSubtitles": "External Subtitles",
   "externalFile": "External file",
   "none": "None",
@@ -430,6 +606,11 @@
   "encoding": "Encoding",
   "advancedOptions": "Advanced Options",
   "subtitleTrackNumber": "Subtitle {number}",
+  "@subtitleTrackNumber": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
   "pickSubtitleFile": "Pick subtitle file",
   "removeExternalSubtitle": "Remove external subtitle",
   "fontSize": "Font Size",
@@ -443,14 +624,8 @@
   "subtitleDelayHelp": "Negative value speeds up subtitles, positive delays them",
   "saveAsDefault": "Save as default",
   "saveAsDefaultDesc": "Apply to all videos",
-  "playlistEditor": "Playlist Editor",
-  "removeFromFavorites": "Remove from Favorites",
-  "addToFavorites": "Add to Favorites",
-  "addToPlaylist": "Add to Playlist",
   "screenshot": "Screenshot",
   "repeatOff": "Repeat: Off",
-  "repeatVideo": "Repeat: Video",
-  "repeatPlaylist": "Repeat: Playlist",
   "screenLockDisabled": "Screen Lock: Disabled",
   "screenLockEnabled": "Screen Lock: Enabled",
   "hideVideoInfo": "Hide Video Info",
@@ -462,8 +637,6 @@
   "stretch": "Stretch",
   "free": "Free (Drag/Pinch to zoom)",
   "pip": "Picture-in-Picture",
-  "sleepTimer": "Sleep Timer",
-  "videoInfo": "Video Info",
   "repeatAB": "A-B Repeat",
   "repeatABDisabled": "Disabled",
   "repeatABSetA": "A set",
@@ -477,6 +650,11 @@
   "noBookmarks": "No bookmarks saved",
   "playerSettings": "Player Settings",
   "playbackSpeedWithValue": "Playback Speed ({speed}x)",
+  "@playbackSpeedWithValue": {
+    "placeholders": {
+      "speed": {"type": "String"}
+    }
+  },
   "rememberPosition": "Remember Playback Position",
   "statsForNerds": "Stats for Nerds",
   "graphicEqualizerTitle": "Graphic Equalizer",
@@ -486,9 +664,20 @@
   "noVideosFound": "No videos found",
   "noRecentVideos": "No videos watched yet",
   "fileCount": "{count} file(s)",
+  "@fileCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "clear": "Clear",
   "noFoldersFound": "No folders found",
   "folderVideoCount": "{count} video(s)  •  {size}",
+  "@folderVideoCount": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "size": {"type": "String"}
+    }
+  },
   "openFileHint": "Tap \"Open File\" to select a video",
   "chooseFont": "Choose Font",
   "chooseBoost": "Default Volume Boost (%)",
@@ -536,7 +725,6 @@
   "hue": "Hue",
   "subtitlePreviewText": "Welcome to SR Player",
   "thumbnailError": "Failed to load image",
-
   "sleepTimerStoppedMessage": "Playback stopped by sleep timer",
   "smartEnhanceWaitMessage": "Smart Enhance: wait for playback to start first",
   "hwDecodeFallbackMessage": "Your device's hardware doesn't support decoding this format automatically; switched to software decoding.",
@@ -553,7 +741,11 @@
   "searchOnlineSubtitles": "Search Online Subtitles",
   "noSubtitlesFound": "No subtitles found",
   "downloadFailed": "Download failed: {error}",
-
+  "@downloadFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "audioBoostLabel": "Audio Boost",
   "equalizerPresetLabel": "Preset",
   "presetOff": "Off",
@@ -584,5 +776,25 @@
   "bitDepth": "Bit Depth",
   "restorePreviousVolume": "Restore previous volume",
   "graphicEqualizerPanelTitle": "Graphic Equalizer (10 bands)",
-  "channelsCount": "{count} channels"
+  "channelsCount": "{count} channels",
+  "@channelsCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "privateFilesTitle": "Private Files",
+  "privateFilesLocked": "This section is PIN-protected",
+  "setPinTitle": "Set PIN",
+  "setPinBody": "Enter a 4-6 digit PIN to protect private files",
+  "enterPinTitle": "Enter PIN",
+  "enterPinBody": "Enter your PIN to access private files",
+  "pinLabel": "PIN",
+  "pinConfirmLabel": "Confirm PIN",
+  "pinMismatch": "PINs do not match",
+  "pinInvalidLength": "PIN must be 4-6 digits",
+  "pinIncorrect": "Incorrect PIN",
+  "unlockButton": "Unlock",
+  "setPinButton": "Set",
+  "pinSetSuccess": "PIN set successfully",
+  "privateFilesNoFiles": "No private files"
 }

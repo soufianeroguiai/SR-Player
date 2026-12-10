@@ -14,12 +14,12 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String ffmpegInitError(Object error) {
+  String ffmpegInitError(String error) {
     return 'فشل تهيئة FFmpeg:\n$error';
   }
 
   @override
-  String settingsLoadError(Object error) {
+  String settingsLoadError(String error) {
     return 'فشل تحميل الإعدادات:\n$error';
   }
 
@@ -59,7 +59,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deletePlaylistTitle => 'حذف القائمة';
 
   @override
-  String deletePlaylistConfirmMessage(Object name) {
+  String deletePlaylistConfirmMessage(String name) {
     return 'هل تريد حذف القائمة \"$name\"؟';
   }
 
@@ -280,7 +280,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sleepTimerDisabled => 'معطل';
 
   @override
-  String sleepTimerMinutes(Object minutes) {
+  String sleepTimerMinutes(int minutes) {
     return '$minutes دقيقة';
   }
 
@@ -746,12 +746,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cacheClearedMessage => 'تم مسح ذاكرة الصور المصغرة';
 
   @override
-  String exportSuccessMessage(Object path) {
+  String exportSuccessMessage(String path) {
     return 'تم حفظ الإعدادات في: $path';
   }
 
   @override
-  String exportFailMessage(Object error) {
+  String exportFailMessage(String error) {
     return 'فشل التصدير: $error';
   }
 
@@ -759,7 +759,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get importSuccessMessage => 'تم استيراد الإعدادات بنجاح';
 
   @override
-  String importFailMessage(Object error) {
+  String importFailMessage(String error) {
     return 'فشل الاستيراد: $error';
   }
 
@@ -965,7 +965,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noPreviousVideo => 'لا يوجد فيديو سابق';
 
   @override
-  String selectedCount(Object selected, Object total) {
+  String selectedCount(String selected, String total) {
     return '$selected / $total محدد';
   }
 
@@ -973,7 +973,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get shareFiles => 'مشاركة ملفات';
 
   @override
-  String hiddenFilesToast(Object count) {
+  String hiddenFilesToast(int count) {
     return 'تم إخفاء $count ملف';
   }
 
@@ -981,7 +981,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get backToFolders => 'رجوع إلى المجلدات';
 
   @override
-  String videosCount(Object count) {
+  String videosCount(int count) {
     return '$count فيديو';
   }
 
@@ -1058,7 +1058,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deleteFileTitle => 'حذف الملف';
 
   @override
-  String deleteFileConfirm(Object name) {
+  String deleteFileConfirm(String name) {
     return 'هل أنت متأكد من حذف \"$name\"؟';
   }
 
@@ -1066,7 +1066,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deleteFilesTitle => 'حذف الملفات';
 
   @override
-  String deleteFilesConfirm(Object count) {
+  String deleteFilesConfirm(int count) {
     return 'هل أنت متأكد من حذف $count فيديو؟';
   }
 
@@ -1074,17 +1074,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deleteFolderTitle => 'حذف المجلد';
 
   @override
-  String deleteFolderConfirm(Object count) {
+  String deleteFolderConfirm(int count) {
     return 'هل أنت متأكد من حذف $count فيديو؟';
   }
 
   @override
-  String fileDeletedToast(Object name) {
+  String fileDeletedToast(String name) {
     return 'تم حذف \"$name\"';
   }
 
   @override
-  String filesDeletedToast(Object count) {
+  String filesDeletedToast(int count) {
     return 'تم حذف $count فيديو';
   }
 
@@ -1092,7 +1092,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get renameSuccess => 'تم تغيير الاسم بنجاح';
 
   @override
-  String renameFailed(Object error) {
+  String renameFailed(String error) {
     return 'فشل تغيير الاسم: $error';
   }
 
@@ -1109,12 +1109,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cancel => 'إلغاء';
 
   @override
-  String hideFilesToast(Object count) {
+  String hideFilesToast(int count) {
     return 'تم إخفاء $count ملف';
   }
 
   @override
-  String folderVideosCount(Object count, Object size) {
+  String folderVideosCount(int count, String size) {
     return '$count فيديو  •  $size';
   }
 
@@ -1149,7 +1149,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get start => 'بدء';
 
   @override
-  String resumeFrom(Object time) {
+  String resumeFrom(String time) {
     return 'استئناف $time';
   }
 
@@ -1166,6 +1166,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get more => 'المزيد';
 
   @override
+  String get playingQueue => 'قائمة التشغيل';
+
+  @override
   String get playlistEditor => 'قوائم التشغيل';
 
   @override
@@ -1178,7 +1181,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subtitleLoaded => '✅ تم تحميل الترجمة';
 
   @override
-  String subtitleLoadFailed(Object error) {
+  String subtitleLoadFailed(String error) {
     return 'فشل تحميل الترجمة: $error';
   }
 
@@ -1186,52 +1189,52 @@ class AppLocalizationsAr extends AppLocalizations {
   String get externalSubtitleRemoved => 'تمت إزالة الترجمة الخارجية';
 
   @override
-  String playerError(Object error) {
+  String playerError(String error) {
     return 'تعذر تشغيل الملف: $error';
   }
 
   @override
-  String statsResolution(Object height, Object res, Object width) {
+  String statsResolution(String width, String height, String res) {
     return 'الدقة: $width×$height ($res)';
   }
 
   @override
-  String statsCodec(Object codec) {
+  String statsCodec(String codec) {
     return 'الترميز: $codec';
   }
 
   @override
-  String statsFps(Object fps) {
+  String statsFps(String fps) {
     return 'معدل الإطارات: $fps fps';
   }
 
   @override
-  String statsHdr(Object status) {
+  String statsHdr(String status) {
     return 'HDR: $status';
   }
 
   @override
-  String statsHw(Object status) {
+  String statsHw(String status) {
     return 'تسريع العتاد (HW): $status';
   }
 
   @override
-  String statsPosition(Object dur, Object pos) {
+  String statsPosition(String pos, String dur) {
     return 'الموضع: $pos / $dur';
   }
 
   @override
-  String statsSpeed(Object speed) {
+  String statsSpeed(String speed) {
     return 'السرعة: ${speed}x';
   }
 
   @override
-  String statsAudioDelay(Object delay) {
+  String statsAudioDelay(String delay) {
     return 'تأخير الصوت: ${delay}s';
   }
 
   @override
-  String statsSubSync(Object sync) {
+  String statsSubSync(String sync) {
     return 'مزامنة الترجمة: ${sync}s';
   }
 
@@ -1266,7 +1269,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get audioTracks => 'المسارات الصوتية';
 
   @override
-  String audioTracksCount(Object count) {
+  String audioTracksCount(int count) {
     return '$count مسارات';
   }
 
@@ -1283,7 +1286,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get audioInfo => 'معلومات الصوت';
 
   @override
-  String audioTrackNumber(Object number) {
+  String audioTrackNumber(int number) {
     return 'مسار صوتي $number';
   }
 
@@ -1342,7 +1345,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get embeddedSubtitles => 'الترجمات المدمجة';
 
   @override
-  String embeddedSubtitlesCount(Object count) {
+  String embeddedSubtitlesCount(int count) {
     return '$count مسارات';
   }
 
@@ -1371,7 +1374,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get advancedOptions => 'خيارات متقدمة';
 
   @override
-  String subtitleTrackNumber(Object number) {
+  String subtitleTrackNumber(int number) {
     return 'ترجمة $number';
   }
 
@@ -1491,7 +1494,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get playerSettings => 'إعدادات المشغل';
 
   @override
-  String playbackSpeedWithValue(Object speed) {
+  String playbackSpeedWithValue(String speed) {
     return 'سرعة التشغيل (${speed}x)';
   }
 
@@ -1520,7 +1523,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noRecentVideos => 'ما شفتي فيديو بعد';
 
   @override
-  String fileCount(Object count) {
+  String fileCount(int count) {
     return '$count ملف';
   }
 
@@ -1531,7 +1534,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noFoldersFound => 'ما لقينا مجلدات';
 
   @override
-  String folderVideoCount(Object count, Object size) {
+  String folderVideoCount(int count, String size) {
     return '$count فيديو  •  $size';
   }
 
@@ -1724,7 +1727,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noSubtitlesFound => 'لم يتم العثور على ترجمة';
 
   @override
-  String downloadFailed(Object error) {
+  String downloadFailed(String error) {
     return 'فشل التنزيل: $error';
   }
 
@@ -1819,7 +1822,53 @@ class AppLocalizationsAr extends AppLocalizations {
   String get graphicEqualizerPanelTitle => 'المعادل الرسومي (10 نطاقات)';
 
   @override
-  String channelsCount(Object count) {
+  String channelsCount(int count) {
     return '$count قنوات';
   }
+
+  @override
+  String get privateFilesTitle => 'ملفات خاصة';
+
+  @override
+  String get privateFilesLocked => 'هذا القسم محمي برقم سري';
+
+  @override
+  String get setPinTitle => 'تعيين رقم سري';
+
+  @override
+  String get setPinBody =>
+      'أدخل رقماً سرياً من 4 إلى 6 أرقام لحماية الملفات الخاصة';
+
+  @override
+  String get enterPinTitle => 'أدخل الرقم السري';
+
+  @override
+  String get enterPinBody => 'أدخل الرقم السري للوصول إلى الملفات الخاصة';
+
+  @override
+  String get pinLabel => 'الرقم السري';
+
+  @override
+  String get pinConfirmLabel => 'تأكيد الرقم السري';
+
+  @override
+  String get pinMismatch => 'الرقمان غير متطابقين';
+
+  @override
+  String get pinInvalidLength => 'يجب أن يكون الرقم من 4 إلى 6 أرقام';
+
+  @override
+  String get pinIncorrect => 'رقم سري غير صحيح';
+
+  @override
+  String get unlockButton => 'فتح';
+
+  @override
+  String get setPinButton => 'تعيين';
+
+  @override
+  String get pinSetSuccess => 'تم تعيين الرقم السري';
+
+  @override
+  String get privateFilesNoFiles => 'لا توجد ملفات خاصة';
 }

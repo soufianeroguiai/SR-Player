@@ -11,6 +11,7 @@ import '../../models/video_item.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/player_provider.dart';
+import '../../services/pin_hasher.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/stream_strings.dart';
 import '../../widgets/stream_url_dialog.dart';
@@ -47,6 +48,7 @@ class _HomeScreenState extends State<HomeScreen>
   _LibrarySubFilter _subFilter = _LibrarySubFilter.videos;
   bool _musicVisited = false;
   bool _compactSearch = false;
+  bool _privateFilesUnlocked = false;
 
   late AnimationController _tuneController;
   late Animation<double> _tuneAnimation;
@@ -87,7 +89,8 @@ class _HomeScreenState extends State<HomeScreen>
       final videoProvider = context.read<PlayerProvider>();
       final music = context.read<MusicProvider>();
       music.pauseVideo = () => videoProvider.player?.pause();
-      music.isVideoPlaying = () => videoProvider.player?.state.playing ?? false;
+      music.isVideoPlaying = () =>
+          videoProvider.player?.state.playing ?? false;
     });
 
     _tuneController = AnimationController(
@@ -209,6 +212,84 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  void _setSubFilter(_LibrarySubFilter filter) {
+    if (filter == _LibrarySubFilter.privateFile) {
+      _onPrivateChipTapped();
+      return;
+    }
+    setState(() {
+      if (_subFilter == _LibrarySubFilter.privateFile &&
+          filter != _LibrarySubFilter.privateFile) {
+        _privateFilesUnlocked = false;
+      }
+      _subFilter = filter;
+    });
+  }
+
+  Future<void> _onPrivateChipTapped() async {
+    if (_subFilter == _LibrarySubFilter.privateFile &&
+        _privateFilesUnlocked) {
+      return;
+    }
+    final settings = context.read<SettingsProvider>();
+    final t = AppLocalizations.of(context)!;
+
+    if (!settings.hasPrivateFilesPin) {
+      await _showSetPinDialog();
+      return;
+    }
+
+    final unlocked = await _showVerifyPinDialog();
+    if (!unlocked || !mounted) return;
+    setState(() {
+      _privateFilesUnlocked = true;
+      _subFilter = _LibrarySubFilter.privateFile;
+    });
+  }
+
+  Future<void> _showSetPinDialog() async {
+    final t = AppLocalizations.of(context)!;
+    final settings = context.read<SettingsProvider>();
+    final pin = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => _SetPinDialog(t: t),
+    );
+    if (pin == null) return;
+    final salt = PinHasher.generateSalt();
+    final hash = PinHasher.hashPin(pin, salt);
+    settings.setPrivateFilesPin(hash, salt);
+    if (!mounted) return;
+    setState(() {
+      _privateFilesUnlocked = true;
+      _subFilter = _LibrarySubFilter.privateFile;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.pinSetSuccess)));
+  }
+
+  Future<bool> _showVerifyPinDialog() async {
+    final t = AppLocalizations.of(context)!;
+    final settings = context.read<SettingsProvider>();
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => _VerifyPinDialog(
+        t: t,
+        hash: settings.privateFilesPinHash!,
+        salt: settings.privateFilesPinSalt!,
+      ),
+    );
+    return ok == true;
+  }
+
+  void _lockPrivateFiles() {
+    setState(() {
+      _privateFilesUnlocked = false;
+      _subFilter = _LibrarySubFilter.videos;
+    });
+  }
+
   Future<void> _openSearch(LibraryProvider lib, AppLocalizations t) async {
     await _searchController.forward();
     await _searchController.reverse();
@@ -265,19 +346,23 @@ class _HomeScreenState extends State<HomeScreen>
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Material(
-                color: selected ? cs.primaryContainer : cs.surfaceContainerHigh,
+                color: selected
+                    ? cs.primaryContainer
+                    : cs.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(18),
                 clipBehavior: Clip.antiAlias,
                 child: ListTile(
                   leading: Icon(
                     icon,
-                    color:
-                        selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                    color: selected
+                        ? cs.onPrimaryContainer
+                        : cs.onSurfaceVariant,
                   ),
                   title: Text(
                     title,
                     style: TextStyle(
-                      color: selected ? cs.onPrimaryContainer : cs.onSurface,
+                      color:
+                          selected ? cs.onPrimaryContainer : cs.onSurface,
                       fontWeight:
                           selected ? FontWeight.w600 : FontWeight.w500,
                     ),
@@ -426,7 +511,8 @@ class _HomeScreenState extends State<HomeScreen>
             },
           ),
         PopupMenuButton<String>(
-          icon: Icon(Icons.more_vert_rounded, color: cs.onPrimaryContainer),
+          icon:
+              Icon(Icons.more_vert_rounded, color: cs.onPrimaryContainer),
           onSelected: (value) {
             if (value == 'rename') {
               if (isSingle) _renameFile(firstVideo);
@@ -466,10 +552,11 @@ class _HomeScreenState extends State<HomeScreen>
                 if (File(v.path).existsSync()) File(v.path).deleteSync();
               }
               context.read<LibraryProvider>().scan();
-              ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(t.filesDeletedToast(videos.length))));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(t.filesDeletedToast(videos.length))));
             },
-            child: Text(t.delete, style: const TextStyle(color: Colors.red)),
+            child: Text(t.delete,
+                style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -511,7 +598,8 @@ class _HomeScreenState extends State<HomeScreen>
                               final selectedWidth =
                                   math.max(total * 0.34, 92.0);
                               final otherWidth =
-                                  (total - selectedWidth) / (tabs.length - 1);
+                                  (total - selectedWidth) /
+                                      (tabs.length - 1);
                               double widthOf(int i) =>
                                   i == _currentIndex
                                       ? selectedWidth
@@ -535,6 +623,7 @@ class _HomeScreenState extends State<HomeScreen>
                                     setState(() {
                                       _currentIndex = i;
                                       if (i == 0) _browsingFolder = null;
+                                      _privateFilesUnlocked = false;
                                     });
                                   }
                                 },
@@ -547,7 +636,10 @@ class _HomeScreenState extends State<HomeScreen>
                                       behavior: HitTestBehavior.opaque,
                                       onTap: () => setState(() {
                                         _currentIndex = index;
-                                        if (index == 0) _browsingFolder = null;
+                                        if (index == 0) {
+                                          _browsingFolder = null;
+                                        }
+                                        _privateFilesUnlocked = false;
                                       }),
                                       child: AnimatedContainer(
                                         duration: const Duration(
@@ -587,7 +679,8 @@ class _HomeScreenState extends State<HomeScreen>
                                                 )
                                               : Icon(tab.inactive,
                                                   size: 23,
-                                                  color: cs.onSurfaceVariant),
+                                                  color:
+                                                      cs.onSurfaceVariant),
                                         ),
                                       ),
                                     );
@@ -609,6 +702,7 @@ class _HomeScreenState extends State<HomeScreen>
                               setState(() {
                                 _currentIndex = tab;
                                 if (tab == 0) _browsingFolder = null;
+                                _privateFilesUnlocked = false;
                               });
                             }
                           },
@@ -671,8 +765,9 @@ class _HomeScreenState extends State<HomeScreen>
             height: 48,
             child: Icon(icon,
                 size: 22,
-                color:
-                    active ? cs.onPrimaryContainer : cs.onSecondaryContainer),
+                color: active
+                    ? cs.onPrimaryContainer
+                    : cs.onSecondaryContainer),
           ),
         ),
       ),
@@ -778,6 +873,9 @@ class _HomeScreenState extends State<HomeScreen>
     final title =
         _currentIndex < titles.length ? titles[_currentIndex] : t.appTitle;
     final showChips = _currentIndex == 0 && _browsingFolder == null;
+    final inPrivateMode =
+        _subFilter == _LibrarySubFilter.privateFile &&
+            _privateFilesUnlocked;
 
     return SafeArea(
       bottom: false,
@@ -800,7 +898,18 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                   ),
                 ),
-                if (_currentIndex == 0)
+                if (inPrivateMode)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: _headerRoundBtn(
+                      cs,
+                      Icons.lock_rounded,
+                      _lockPrivateFiles,
+                      tooltip: t.privateFilesTitle,
+                      active: true,
+                    ),
+                  ),
+                if (_currentIndex == 0 && !inPrivateMode)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
                     child: _headerRoundBtn(
@@ -816,7 +925,8 @@ class _HomeScreenState extends State<HomeScreen>
                   switchOutCurve: Curves.easeInCubic,
                   transitionBuilder: (child, animation) => FadeTransition(
                     opacity: animation,
-                    child: ScaleTransition(scale: animation, child: child),
+                    child:
+                        ScaleTransition(scale: animation, child: child),
                   ),
                   child: (_currentIndex != 2 && _compactSearch)
                       ? _headerRoundBtn(
@@ -831,7 +941,7 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
               ],
             ),
-            if (_currentIndex != 2)
+            if (_currentIndex != 2 && !inPrivateMode)
               AnimatedSize(
                 duration: const Duration(milliseconds: 240),
                 curve: Curves.easeOutCubic,
@@ -846,8 +956,8 @@ class _HomeScreenState extends State<HomeScreen>
                             onTap: () => _openSearch(lib, t),
                             child: Container(
                               height: 52,
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 18),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 18),
                               child: Row(
                                 children: [
                                   Icon(Icons.search_rounded,
@@ -867,7 +977,7 @@ class _HomeScreenState extends State<HomeScreen>
                       )
                     : const SizedBox.shrink(),
               ),
-            if (showChips) ...[
+            if (showChips && !inPrivateMode) ...[
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -884,50 +994,51 @@ class _HomeScreenState extends State<HomeScreen>
                               cs,
                               t.videosTab,
                               _subFilter == _LibrarySubFilter.videos,
-                              () => setState(() =>
-                                  _subFilter = _LibrarySubFilter.videos)),
+                              () => _setSubFilter(
+                                  _LibrarySubFilter.videos)),
                           const SizedBox(width: 8),
                           _filterChip(
                               cs,
                               t.seriesTab,
                               _subFilter == _LibrarySubFilter.series,
-                              () => setState(() =>
-                                  _subFilter = _LibrarySubFilter.series)),
+                              () => _setSubFilter(
+                                  _LibrarySubFilter.series)),
                           const SizedBox(width: 8),
                           _filterChip(
                               cs,
                               'Recent',
                               _subFilter == _LibrarySubFilter.recent,
-                              () => setState(() =>
-                                  _subFilter = _LibrarySubFilter.recent)),
+                              () => _setSubFilter(
+                                  _LibrarySubFilter.recent)),
                           const SizedBox(width: 8),
                           _filterChip(
                               cs,
                               'Playlist',
                               _subFilter == _LibrarySubFilter.playlist,
-                              () => setState(() =>
-                                  _subFilter = _LibrarySubFilter.playlist)),
+                              () => _setSubFilter(
+                                  _LibrarySubFilter.playlist)),
                           const SizedBox(width: 8),
                           _filterChip(
                               cs,
                               t.favoritesLabel,
                               _subFilter == _LibrarySubFilter.favorites,
-                              () => setState(() =>
-                                  _subFilter = _LibrarySubFilter.favorites)),
+                              () => _setSubFilter(
+                                  _LibrarySubFilter.favorites)),
                           const SizedBox(width: 8),
                           _filterChip(
                               cs,
                               'Queue',
                               _subFilter == _LibrarySubFilter.queue,
-                              () => setState(
-                                  () => _subFilter = _LibrarySubFilter.queue)),
+                              () => _setSubFilter(
+                                  _LibrarySubFilter.queue)),
                           const SizedBox(width: 8),
                           _filterChip(
                               cs,
-                              'Private File',
-                              _subFilter == _LibrarySubFilter.privateFile,
-                              () => setState(() =>
-                                  _subFilter = _LibrarySubFilter.privateFile)),
+                              t.privateFilesTitle,
+                              _subFilter ==
+                                      _LibrarySubFilter.privateFile &&
+                                  _privateFilesUnlocked,
+                              _onPrivateChipTapped),
                         ],
                       ),
                     ),
@@ -935,6 +1046,86 @@ class _HomeScreenState extends State<HomeScreen>
                 ],
               ),
             ],
+            if (inPrivateMode) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _gridTogglePill(cs, settings),
+                  const SizedBox(width: 6),
+                  _sortActionPill(cs),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        _filterChip(
+                            cs,
+                            t.privateFilesTitle,
+                            true,
+                            _onPrivateChipTapped),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLockedPrivateFiles(ColorScheme cs, AppLocalizations t) {
+    final settings = context.read<SettingsProvider>();
+    final hasPin = settings.hasPrivateFilesPin;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                color: cs.secondaryContainer,
+                borderRadius: BorderRadius.circular(32),
+              ),
+              child: Icon(Icons.lock_rounded,
+                  size: 46, color: cs.onSecondaryContainer),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              t.privateFilesLocked,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: cs.onSurfaceVariant,
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: hasPin
+                  ? () async {
+                      final unlocked = await _showVerifyPinDialog();
+                      if (unlocked && mounted) {
+                        setState(() {
+                          _privateFilesUnlocked = true;
+                          _subFilter = _LibrarySubFilter.privateFile;
+                        });
+                      }
+                    }
+                  : _showSetPinDialog,
+              icon: Icon(hasPin
+                  ? Icons.lock_open_rounded
+                  : Icons.password_rounded),
+              label: Text(
+                  hasPin ? t.unlockButton : t.setPinButton),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(200, 48),
+                shape: const StadiumBorder(),
+              ),
+            ),
           ],
         ),
       ),
@@ -948,12 +1139,15 @@ class _HomeScreenState extends State<HomeScreen>
 
     switch (_subFilter) {
       case _LibrarySubFilter.privateFile:
+        if (!_privateFilesUnlocked) {
+          return _buildLockedPrivateFiles(cs, t);
+        }
         final hiddenVideos = lib.allVideos
             .where((v) => lib.hiddenPaths.contains(v.path))
             .toList();
         if (hiddenVideos.isEmpty) {
           return EmptyState(
-              'No hidden private files', Symbols.lock_rounded, t);
+              t.privateFilesNoFiles, Symbols.lock_rounded, t);
         }
         return LibraryTab(
           videos: _sorted(hiddenVideos),
@@ -985,8 +1179,8 @@ class _HomeScreenState extends State<HomeScreen>
             if (playlists.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 32),
-                child: EmptyState(
-                    t.noPlaylistsYetMessage, Symbols.queue_music_rounded, t),
+                child: EmptyState(t.noPlaylistsYetMessage,
+                    Symbols.queue_music_rounded, t),
               )
             else
               ...playlists.map((pl) {
@@ -1010,14 +1204,17 @@ class _HomeScreenState extends State<HomeScreen>
                           color: cs.onPrimaryContainer),
                     ),
                     title: Text(pl.name,
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600)),
                     subtitle: Text(t.fileCount(videos.length)),
-                    trailing: const Icon(Symbols.chevron_right_rounded),
+                    trailing:
+                        const Icon(Symbols.chevron_right_rounded),
                     onTap: () {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => PlaylistScreen(playlistId: pl.id),
+                          builder: (_) =>
+                              PlaylistScreen(playlistId: pl.id),
                         ),
                       );
                     },
@@ -1142,12 +1339,14 @@ class _HomeScreenState extends State<HomeScreen>
         extendBody: true,
         appBar: isSelectionMode ? _buildSelectionAppBar() : null,
         body: Column(children: [
-          if (!isSelectionMode) _buildExpressiveHeader(cs, t, lib, settings),
+          if (!isSelectionMode)
+            _buildExpressiveHeader(cs, t, lib, settings),
           Expanded(
               child: Padding(
             padding: EdgeInsets.only(
-                bottom:
-                    context.watch<MusicProvider>().current != null ? 88 : 0),
+                bottom: context.watch<MusicProvider>().current != null
+                    ? 88
+                    : 0),
             child: NotificationListener<ScrollUpdateNotification>(
               onNotification: (notification) {
                 if (notification.dragDetails != null) {
@@ -1157,7 +1356,9 @@ class _HomeScreenState extends State<HomeScreen>
               },
               child: GestureDetector(
                 onTap: () {
-                  if (isSelectionMode) setState(() => _selectedVideos.clear());
+                  if (isSelectionMode) {
+                    setState(() => _selectedVideos.clear());
+                  }
                 },
                 child: IndexedStack(
                   index: _currentIndex,
@@ -1190,7 +1391,8 @@ class _HomeScreenState extends State<HomeScreen>
       return Column(children: [
         Container(
           color: cs.surface,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          padding:
+              const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           child: Row(children: [
             IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
@@ -1207,8 +1409,8 @@ class _HomeScreenState extends State<HomeScreen>
                       color: cs.onSurface)),
             ),
             Text(t.videosCount(folderVideos.length),
-                style:
-                    TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+                style: TextStyle(
+                    color: cs.onSurfaceVariant, fontSize: 13)),
             const SizedBox(width: 8),
             _gridTogglePill(cs, settings),
             const SizedBox(width: 6),
@@ -1229,9 +1431,10 @@ class _HomeScreenState extends State<HomeScreen>
           onSelectionToggle: _toggleSelection,
           t: t,
           seriesView: _subFilter == _LibrarySubFilter.series,
-          onSeriesViewChanged: (value) => setState(() => _subFilter = value
-              ? _LibrarySubFilter.series
-              : _LibrarySubFilter.videos),
+          onSeriesViewChanged: (value) => setState(() => _subFilter =
+              value
+                  ? _LibrarySubFilter.series
+                  : _LibrarySubFilter.videos),
           alphabeticalSort: settings.sortBy == 'name',
         )),
       ]);
@@ -1303,7 +1506,8 @@ class _HomeScreenState extends State<HomeScreen>
                   icon: isFav
                       ? Icons.favorite_rounded
                       : Icons.favorite_border_rounded,
-                  title: isFav ? t.removeFromFavorites : t.addToFavorites,
+                  title:
+                      isFav ? t.removeFromFavorites : t.addToFavorites,
                   iconBg: cs.tertiaryContainer,
                   iconColor: cs.onTertiaryContainer,
                   onTap: () {
@@ -1413,7 +1617,9 @@ class _HomeScreenState extends State<HomeScreen>
                       ? Icons.visibility_rounded
                       : Icons.visibility_off_rounded,
                   title: isHidden ? t.unhide : t.hide,
-                  iconBg: isHidden ? cs.secondaryContainer : cs.errorContainer,
+                  iconBg: isHidden
+                      ? cs.secondaryContainer
+                      : cs.errorContainer,
                   iconColor: isHidden
                       ? cs.onSecondaryContainer
                       : cs.onErrorContainer,
@@ -1476,9 +1682,11 @@ class _HomeScreenState extends State<HomeScreen>
                           fontWeight: FontWeight.w500,
                           fontSize: 14)),
                   const SizedBox(height: 4),
-                  Text(t.folderVideosCount(folderVideos.length, sizeStr),
-                      style:
-                          TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+                  Text(
+                      t.folderVideosCount(
+                          folderVideos.length, sizeStr),
+                      style: TextStyle(
+                          color: cs.onSurfaceVariant, fontSize: 12)),
                 ]),
               ),
               const SizedBox(height: 6),
@@ -1510,8 +1718,9 @@ class _HomeScreenState extends State<HomeScreen>
                   icon: isFolderFav
                       ? Icons.favorite_rounded
                       : Icons.favorite_border_rounded,
-                  title:
-                      isFolderFav ? t.removeFromFavorites : t.addToFavorites,
+                  title: isFolderFav
+                      ? t.removeFromFavorites
+                      : t.addToFavorites,
                   iconBg: cs.tertiaryContainer,
                   iconColor: cs.onTertiaryContainer,
                   onTap: () {
@@ -1563,7 +1772,8 @@ class _HomeScreenState extends State<HomeScreen>
     return Opacity(
       opacity: enabled ? 1.0 : 0.5,
       child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22)),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         leading: Container(
@@ -1572,11 +1782,13 @@ class _HomeScreenState extends State<HomeScreen>
           decoration: BoxDecoration(
               color: iconBg ?? cs.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(14)),
-          child: Icon(icon, color: iconColor ?? cs.onSurfaceVariant, size: 22),
+          child:
+              Icon(icon, color: iconColor ?? cs.onSurfaceVariant, size: 22),
         ),
         title: Text(title,
             style: TextStyle(
-                color: enabled ? cs.onSurface : cs.onSurfaceVariant,
+                color:
+                    enabled ? cs.onSurface : cs.onSurfaceVariant,
                 fontSize: 14)),
         onTap: enabled
             ? onTap
@@ -1609,8 +1821,9 @@ class _HomeScreenState extends State<HomeScreen>
                     child: Row(children: [
                       Expanded(
                           child: Text(t.addToPlaylistSheetTitle,
-                              style:
-                                  Theme.of(context).textTheme.titleMedium)),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium)),
                     ]),
                   ),
                   if (playlists.isEmpty)
@@ -1629,19 +1842,22 @@ class _HomeScreenState extends State<HomeScreen>
                         itemCount: playlists.length,
                         itemBuilder: (context, i) {
                           final pl = playlists[i];
-                          final contains = pl.videoPaths.contains(video.path);
+                          final contains =
+                              pl.videoPaths.contains(video.path);
                           return ListTile(
                             leading: Icon(contains
                                 ? Icons.check_circle_rounded
                                 : Icons.playlist_play_rounded),
                             title: Text(pl.name),
-                            subtitle: Text(t.fileCount(pl.videoPaths.length)),
+                            subtitle:
+                                Text(t.fileCount(pl.videoPaths.length)),
                             onTap: () async {
                               if (contains) {
                                 await lib.removeFromPlaylist(
                                     pl.id, video.path);
                               } else {
-                                await lib.addToPlaylist(pl.id, video.path);
+                                await lib.addToPlaylist(
+                                    pl.id, video.path);
                               }
                             },
                           );
@@ -1676,17 +1892,20 @@ class _HomeScreenState extends State<HomeScreen>
         title: Text(t.createPlaylistTitle),
         content: TextField(
             controller: controller,
-            decoration: InputDecoration(hintText: t.newPlaylistNameHint),
+            decoration:
+                InputDecoration(hintText: t.newPlaylistNameHint),
             autofocus: true),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(t.cancel)),
           TextButton(
             onPressed: () async {
               final name = controller.text.trim();
               if (name.isEmpty) return;
-              final playlist =
-                  await context.read<LibraryProvider>().createPlaylist(name);
+              final playlist = await context
+                  .read<LibraryProvider>()
+                  .createPlaylist(name);
               if (addVideo != null) {
                 await context
                     .read<LibraryProvider>()
@@ -1714,7 +1933,8 @@ class _HomeScreenState extends State<HomeScreen>
             autofocus: true),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(t.cancel)),
           TextButton(
             onPressed: () {
               final newName = controller.text.trim();
@@ -1726,8 +1946,9 @@ class _HomeScreenState extends State<HomeScreen>
                   ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(t.renameSuccess)));
                 } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(t.renameFailed(e.toString()))));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content:
+                          Text(t.renameFailed(e.toString()))));
                 }
               }
               Navigator.pop(ctx);
@@ -1748,18 +1969,21 @@ class _HomeScreenState extends State<HomeScreen>
         content: Text(t.deleteFileConfirm(video.name)),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(t.cancel)),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               if (File(video.path).existsSync()) {
                 File(video.path).deleteSync();
                 context.read<LibraryProvider>().scan();
-                ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(t.fileDeletedToast(video.name))));
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content:
+                        Text(t.fileDeletedToast(video.name))));
               }
             },
-            child: Text(t.delete, style: const TextStyle(color: Colors.red)),
+            child:
+                Text(t.delete, style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -1775,18 +1999,22 @@ class _HomeScreenState extends State<HomeScreen>
         content: Text(t.deleteFolderConfirm(videos.length)),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(t.cancel)),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               for (final v in videos) {
-                if (File(v.path).existsSync()) File(v.path).deleteSync();
+                if (File(v.path).existsSync()) {
+                  File(v.path).deleteSync();
+                }
               }
               context.read<LibraryProvider>().scan();
-              ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(t.filesDeletedToast(videos.length))));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(t.filesDeletedToast(videos.length))));
             },
-            child: Text(t.delete, style: const TextStyle(color: Colors.red)),
+            child:
+                Text(t.delete, style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -1803,5 +2031,162 @@ class _HomeScreenState extends State<HomeScreen>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(t.fileManagerError)));
     }
+  }
+}
+
+class _SetPinDialog extends StatefulWidget {
+  final AppLocalizations t;
+  const _SetPinDialog({required this.t});
+
+  @override
+  State<_SetPinDialog> createState() => _SetPinDialogState();
+}
+
+class _SetPinDialogState extends State<_SetPinDialog> {
+  final _pinCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _pinCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final pin = _pinCtrl.text.trim();
+    final confirm = _confirmCtrl.text.trim();
+    if (pin.length < 4 || pin.length > 6) {
+      setState(() => _error = widget.t.pinInvalidLength);
+      return;
+    }
+    if (pin != confirm) {
+      setState(() => _error = widget.t.pinMismatch);
+      return;
+    }
+    Navigator.pop(context, pin);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.t.setPinTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(widget.t.setPinBody),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _pinCtrl,
+            keyboardType: TextInputType.number,
+            obscureText: true,
+            maxLength: 6,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: widget.t.pinLabel,
+              counterText: '',
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _confirmCtrl,
+            keyboardType: TextInputType.number,
+            obscureText: true,
+            maxLength: 6,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(
+              labelText: widget.t.pinConfirmLabel,
+              counterText: '',
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!,
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontSize: 12)),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(widget.t.cancel)),
+        FilledButton(
+            onPressed: _submit, child: Text(widget.t.setPinButton)),
+      ],
+    );
+  }
+}
+
+class _VerifyPinDialog extends StatefulWidget {
+  final AppLocalizations t;
+  final String hash;
+  final String salt;
+  const _VerifyPinDialog({
+    required this.t,
+    required this.hash,
+    required this.salt,
+  });
+
+  @override
+  State<_VerifyPinDialog> createState() => _VerifyPinDialogState();
+}
+
+class _VerifyPinDialogState extends State<_VerifyPinDialog> {
+  final _ctrl = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final pin = _ctrl.text.trim();
+    if (PinHasher.verify(pin, widget.salt, widget.hash)) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() => _error = widget.t.pinIncorrect);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.t.enterPinTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(widget.t.enterPinBody),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _ctrl,
+            keyboardType: TextInputType.number,
+            obscureText: true,
+            maxLength: 6,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: widget.t.pinLabel,
+              counterText: '',
+              errorText: _error,
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(widget.t.cancel)),
+        FilledButton(
+            onPressed: _submit, child: Text(widget.t.unlockButton)),
+      ],
+    );
   }
 }

@@ -1,9 +1,23 @@
 {
   "@@locale": "ar",
   "mediaKitInitError": "فشل تهيئة MediaKit:\n{error}",
-  "@mediaKitInitError": {"placeholders": {"error": {"type": "String"}}},
+  "@mediaKitInitError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "ffmpegInitError": "فشل تهيئة FFmpeg:\n{error}",
+  "@ffmpegInitError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "settingsLoadError": "فشل تحميل الإعدادات:\n{error}",
+  "@settingsLoadError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "errorOccurredTitle": "عذراً، حدث خطأ",
   "retryButton": "إعادة المحاولة",
   "requestingPermissions": "جاري طلب الصلاحيات...",
@@ -16,6 +30,11 @@
   "renamePlaylistTitle": "إعادة تسمية القائمة",
   "deletePlaylistTitle": "حذف القائمة",
   "deletePlaylistConfirmMessage": "هل تريد حذف القائمة \"{name}\"؟",
+  "@deletePlaylistConfirmMessage": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
   "newPlaylistNameHint": "اسم القائمة",
   "createPlaylistTitle": "قائمة تشغيل جديدة",
   "addToPlaylistSheetTitle": "إضافة إلى قائمة تشغيل",
@@ -41,8 +60,8 @@
   "rememberSpeedOption": "تذكر سرعة التشغيل",
   "repeatModeOption": "التشغيل المتكرر",
   "repeatNone": "بدون",
-  "repeatVideo": "تكرار الفيديو",
-  "repeatPlaylist": "تكرار القائمة",
+  "repeatVideo": "تكرار: الفيديو",
+  "repeatPlaylist": "تكرار: القائمة",
   "autoNextOption": "الانتقال للفيديو التالي تلقائياً",
   "autoPipOption": "الانتقال للوضع المصغر عند الخروج",
   "speedSection": "سرعة التشغيل",
@@ -89,6 +108,11 @@
   "sleepTimerOption": "مؤقت النوم (Sleep Timer)",
   "sleepTimerDisabled": "معطل",
   "sleepTimerMinutes": "{minutes} دقيقة",
+  "@sleepTimerMinutes": {
+    "placeholders": {
+      "minutes": {"type": "int"}
+    }
+  },
   "controlSection": "التحكم",
   "volumeKeysSeekOption": "أزرار الصوت للتقديم",
   "keyboardSupportOption": "دعم لوحة المفاتيح",
@@ -242,9 +266,24 @@
   "clearCacheDialogBody": "سيتم حذف كل الصور المصغرة المخزَّنة، وستُعاد توليدها تلقائياً عند فتح المكتبة من جديد.",
   "cacheClearedMessage": "تم مسح ذاكرة الصور المصغرة",
   "exportSuccessMessage": "تم حفظ الإعدادات في: {path}",
+  "@exportSuccessMessage": {
+    "placeholders": {
+      "path": {"type": "String"}
+    }
+  },
   "exportFailMessage": "فشل التصدير: {error}",
+  "@exportFailMessage": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "importSuccessMessage": "تم استيراد الإعدادات بنجاح",
   "importFailMessage": "فشل الاستيراد: {error}",
+  "@importFailMessage": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "decoderAuto": "تلقائي (موصى)",
   "decoderHW": "HW+ (عتاد)",
   "decoderSW": "SW (برمجي)",
@@ -313,12 +352,28 @@
   "ascending": "تصاعدي",
   "noPreviousVideo": "لا يوجد فيديو سابق",
   "selectedCount": "{selected} / {total} محدد",
+  "@selectedCount": {
+    "placeholders": {
+      "selected": {"type": "String"},
+      "total": {"type": "String"}
+    }
+  },
   "shareFiles": "مشاركة ملفات",
   "hiddenFilesToast": "تم إخفاء {count} ملف",
+  "@hiddenFilesToast": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "backToFolders": "رجوع إلى المجلدات",
   "videosCount": "{count} فيديو",
+  "@videosCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "playVideo": "تشغيل",
-  "videoInfo": "معلومات",
+  "videoInfo": "معلومات الفيديو",
   "addToFavorites": "إضافة للمفضلة",
   "removeFromFavorites": "إزالة من المفضلة",
   "addToPlaylist": "إضافة إلى قائمة التشغيل",
@@ -342,20 +397,61 @@
   "okButton": "موافق",
   "deleteFileTitle": "حذف الملف",
   "deleteFileConfirm": "هل أنت متأكد من حذف \"{name}\"؟",
+  "@deleteFileConfirm": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
   "deleteFilesTitle": "حذف الملفات",
   "deleteFilesConfirm": "هل أنت متأكد من حذف {count} فيديو؟",
+  "@deleteFilesConfirm": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "deleteFolderTitle": "حذف المجلد",
   "deleteFolderConfirm": "هل أنت متأكد من حذف {count} فيديو؟",
+  "@deleteFolderConfirm": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "fileDeletedToast": "تم حذف \"{name}\"",
+  "@fileDeletedToast": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
   "filesDeletedToast": "تم حذف {count} فيديو",
+  "@filesDeletedToast": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "renameSuccess": "تم تغيير الاسم بنجاح",
   "renameFailed": "فشل تغيير الاسم: {error}",
+  "@renameFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "pathCopiedToast": "تم نسخ المسار",
   "fileManagerError": "تعذر فتح مدير الملفات",
   "comingSoon": "قريباً",
   "cancel": "إلغاء",
   "hideFilesToast": "تم إخفاء {count} ملف",
+  "@hideFilesToast": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "folderVideosCount": "{count} فيديو  •  {size}",
+  "@folderVideosCount": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "size": {"type": "String"}
+    }
+  },
   "screenLocked": "تم قفل الشاشة",
   "colorAdjustment": "تنسيق الألوان",
   "playbackSpeed": "سرعة التشغيل",
@@ -367,26 +463,90 @@
   "customMinute": "مخصص (دقيقة)",
   "start": "بدء",
   "resumeFrom": "استئناف {time}",
+  "@resumeFrom": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
   "tapToStartFromBeginning": "اضغط للبداية",
   "subtitleSettings": "إعدادات الترجمة",
   "audioSettings": "إعدادات الصوت",
   "more": "المزيد",
+  "playingQueue": "قائمة التشغيل",
   "playlistEditor": "قوائم التشغيل",
   "releaseToOpen": "أطلق للفتح",
   "slideToUnlock": "اسحب لفتح القفل ←",
   "subtitleLoaded": "✅ تم تحميل الترجمة",
   "subtitleLoadFailed": "فشل تحميل الترجمة: {error}",
+  "@subtitleLoadFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "externalSubtitleRemoved": "تمت إزالة الترجمة الخارجية",
   "playerError": "تعذر تشغيل الملف: {error}",
+  "@playerError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "statsResolution": "الدقة: {width}×{height} ({res})",
+  "@statsResolution": {
+    "placeholders": {
+      "width": {"type": "String"},
+      "height": {"type": "String"},
+      "res": {"type": "String"}
+    }
+  },
   "statsCodec": "الترميز: {codec}",
+  "@statsCodec": {
+    "placeholders": {
+      "codec": {"type": "String"}
+    }
+  },
   "statsFps": "معدل الإطارات: {fps} fps",
+  "@statsFps": {
+    "placeholders": {
+      "fps": {"type": "String"}
+    }
+  },
   "statsHdr": "HDR: {status}",
+  "@statsHdr": {
+    "placeholders": {
+      "status": {"type": "String"}
+    }
+  },
   "statsHw": "تسريع العتاد (HW): {status}",
+  "@statsHw": {
+    "placeholders": {
+      "status": {"type": "String"}
+    }
+  },
   "statsPosition": "الموضع: {pos} / {dur}",
+  "@statsPosition": {
+    "placeholders": {
+      "pos": {"type": "String"},
+      "dur": {"type": "String"}
+    }
+  },
   "statsSpeed": "السرعة: {speed}x",
+  "@statsSpeed": {
+    "placeholders": {
+      "speed": {"type": "String"}
+    }
+  },
   "statsAudioDelay": "تأخير الصوت: {delay}s",
+  "@statsAudioDelay": {
+    "placeholders": {
+      "delay": {"type": "String"}
+    }
+  },
   "statsSubSync": "مزامنة الترجمة: {sync}s",
+  "@statsSubSync": {
+    "placeholders": {
+      "sync": {"type": "String"}
+    }
+  },
   "yes": "نعم",
   "no": "لا",
   "enabled": "مفعّل",
@@ -398,11 +558,21 @@
   "audioLabel": "الصوت",
   "audioTracks": "المسارات الصوتية",
   "audioTracksCount": "{count} مسارات",
+  "@audioTracksCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "volumeLevel": "مستوى الصوت",
   "equalizerLabel": "المعادل",
   "audioSyncLabel": "مزامنة الصوت",
   "audioInfo": "معلومات الصوت",
   "audioTrackNumber": "مسار صوتي {number}",
+  "@audioTrackNumber": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
   "mute": "كتم الصوت",
   "bassBoostLabel": "Bass Boost",
   "trebleBoostLabel": "Treble Boost",
@@ -422,6 +592,11 @@
   "subtitleLabel": "الترجمة",
   "embeddedSubtitles": "الترجمات المدمجة",
   "embeddedSubtitlesCount": "{count} مسارات",
+  "@embeddedSubtitlesCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "externalSubtitles": "الترجمات الخارجية",
   "externalFile": "ملف خارجي",
   "none": "لا يوجد",
@@ -431,6 +606,11 @@
   "encoding": "الترميز",
   "advancedOptions": "خيارات متقدمة",
   "subtitleTrackNumber": "ترجمة {number}",
+  "@subtitleTrackNumber": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
   "pickSubtitleFile": "اختيار ملف ترجمة",
   "removeExternalSubtitle": "إزالة الترجمة الخارجية",
   "fontSize": "حجم الخط",
@@ -444,13 +624,8 @@
   "subtitleDelayHelp": "القيمة السالبة تُقدم الترجمة، والموجبة تؤخرها",
   "saveAsDefault": "حفظ الإعدادات كافتراضية",
   "saveAsDefaultDesc": "تنطبق على جميع الفيديوهات",
-  "removeFromFavorites": "إزالة من المفضلة",
-  "addToFavorites": "إضافة للمفضلة",
-  "addToPlaylist": "إضافة إلى قائمة التشغيل",
   "screenshot": "لقطة شاشة",
   "repeatOff": "تكرار: بدون",
-  "repeatVideo": "تكرار: الفيديو",
-  "repeatPlaylist": "تكرار: القائمة",
   "screenLockDisabled": "قفل الشاشة: ممنوع",
   "screenLockEnabled": "قفل الشاشة: مسموح",
   "hideVideoInfo": "إخفاء معلومات الفيديو",
@@ -462,7 +637,6 @@
   "stretch": "تمديد",
   "free": "حر (سحب/تكبير بإصبعين)",
   "pip": "نافذة عائمة (PiP)",
-  "videoInfo": "معلومات الفيديو",
   "repeatAB": "تكرار مقطع A-B",
   "repeatABDisabled": "غير مفعّل",
   "repeatABSetA": "A محددة",
@@ -476,6 +650,11 @@
   "noBookmarks": "لا توجد إشارات محفوظة فهاد الفيديو",
   "playerSettings": "إعدادات المشغل",
   "playbackSpeedWithValue": "سرعة التشغيل ({speed}x)",
+  "@playbackSpeedWithValue": {
+    "placeholders": {
+      "speed": {"type": "String"}
+    }
+  },
   "rememberPosition": "تذكر موضع التشغيل",
   "statsForNerds": "معلومات تقنية (Stats for Nerds)",
   "graphicEqualizerTitle": "المعادل الرسومي",
@@ -485,9 +664,20 @@
   "noVideosFound": "ما لقينا فيديوهات",
   "noRecentVideos": "ما شفتي فيديو بعد",
   "fileCount": "{count} ملف",
+  "@fileCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "clear": "مسح",
   "noFoldersFound": "ما لقينا مجلدات",
   "folderVideoCount": "{count} فيديو  •  {size}",
+  "@folderVideoCount": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "size": {"type": "String"}
+    }
+  },
   "openFileHint": "اضغط \"فتح ملف\" لاختيار فيديو",
   "chooseFont": "اختر الخط",
   "chooseBoost": "تضخيم الصوت الافتراضي (%)",
@@ -535,7 +725,6 @@
   "hue": "درجة اللون",
   "subtitlePreviewText": "مرحباً بك في SR Player",
   "thumbnailError": "فشل تحميل الصورة",
-
   "sleepTimerStoppedMessage": "تم إيقاف التشغيل بواسطة مؤقت النوم",
   "smartEnhanceWaitMessage": "Smart Enhance: انتظر بدء التشغيل أولاً",
   "hwDecodeFallbackMessage": "عتاد الهاتف لا يدعم فك تشفير هذا التنسيق تلقائياً، تم التحويل للسوفتوير.",
@@ -552,7 +741,11 @@
   "searchOnlineSubtitles": "بحث عن ترجمة أونلاين",
   "noSubtitlesFound": "لم يتم العثور على ترجمة",
   "downloadFailed": "فشل التنزيل: {error}",
-
+  "@downloadFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "audioBoostLabel": "تعزيز الصوت",
   "equalizerPresetLabel": "البريست",
   "presetOff": "بلا",
@@ -583,5 +776,25 @@
   "bitDepth": "عمق البت",
   "restorePreviousVolume": "استعادة مستوى الصوت السابق",
   "graphicEqualizerPanelTitle": "المعادل الرسومي (10 نطاقات)",
-  "channelsCount": "{count} قنوات"
+  "channelsCount": "{count} قنوات",
+  "@channelsCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "privateFilesTitle": "ملفات خاصة",
+  "privateFilesLocked": "هذا القسم محمي برقم سري",
+  "setPinTitle": "تعيين رقم سري",
+  "setPinBody": "أدخل رقماً سرياً من 4 إلى 6 أرقام لحماية الملفات الخاصة",
+  "enterPinTitle": "أدخل الرقم السري",
+  "enterPinBody": "أدخل الرقم السري للوصول إلى الملفات الخاصة",
+  "pinLabel": "الرقم السري",
+  "pinConfirmLabel": "تأكيد الرقم السري",
+  "pinMismatch": "الرقمان غير متطابقين",
+  "pinInvalidLength": "يجب أن يكون الرقم من 4 إلى 6 أرقام",
+  "pinIncorrect": "رقم سري غير صحيح",
+  "unlockButton": "فتح",
+  "setPinButton": "تعيين",
+  "pinSetSuccess": "تم تعيين الرقم السري",
+  "privateFilesNoFiles": "لا توجد ملفات خاصة"
 }

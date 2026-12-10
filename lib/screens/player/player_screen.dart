@@ -1333,8 +1333,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             AppBar(
               backgroundColor: Colors.transparent,
               elevation: 0,
-              title:
-                  Text(t.playlistEditor, style: const TextStyle(fontSize: 16)),
+              title: Text(t.playingQueue, style: const TextStyle(fontSize: 16)),
               leading: IconButton(
                 icon: const Icon(Icons.close),
                 onPressed: () => setState(() => _showPlaylistEditor = false),

@@ -51,6 +51,28 @@ class SettingsProvider extends ChangeNotifier {
   void setSubtitleRTL(bool v) { _subtitleRTL = v; notifyListeners(); _save(); }
   void setOpenSubtitlesApiKey(String v) { _openSubtitlesApiKey = v.trim(); notifyListeners(); _save(); }
 
+  String? _privateFilesPinHash;
+  String? _privateFilesPinSalt;
+
+  String? get privateFilesPinHash => _privateFilesPinHash;
+  String? get privateFilesPinSalt => _privateFilesPinSalt;
+  bool get hasPrivateFilesPin =>
+      _privateFilesPinHash != null && _privateFilesPinSalt != null;
+
+  void setPrivateFilesPin(String hash, String salt) {
+    _privateFilesPinHash = hash;
+    _privateFilesPinSalt = salt;
+    notifyListeners();
+    _save();
+  }
+
+  void clearPrivateFilesPin() {
+    _privateFilesPinHash = null;
+    _privateFilesPinSalt = null;
+    notifyListeners();
+    _save();
+  }
+
   bool _autoPlay = true;
   bool get autoPlay => _autoPlay;
 
@@ -300,7 +322,7 @@ class SettingsProvider extends ChangeNotifier {
   bool get resetVolumePerVideo => _resetVolumePerVideo;
   void setResetVolumePerVideo(bool v) { _resetVolumePerVideo = v; notifyListeners(); _save(); }
 
-  List<double> _equalizerBands = [0,0,0,0,0,0,0,0,0,0];
+  List<double> _equalizerBands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   List<double> get equalizerBands => _equalizerBands;
   void setEqualizerBands(List<double> bands) { _equalizerBands = bands; notifyListeners(); _save(); }
 
@@ -368,7 +390,8 @@ class SettingsProvider extends ChangeNotifier {
 
   String _appLanguageCode = 'system';
   String get appLanguageCode => _appLanguageCode;
-  Locale? get appLocale => _appLanguageCode == 'system' ? null : Locale(_appLanguageCode);
+  Locale? get appLocale =>
+      _appLanguageCode == 'system' ? null : Locale(_appLanguageCode);
   void setAppLanguageCode(String v) { _appLanguageCode = v; notifyListeners(); _save(); }
 
   Future<void> load() async {
@@ -376,7 +399,8 @@ class SettingsProvider extends ChangeNotifier {
     final subtitleJsonString = p.getString('subtitleSettingsData');
     if (subtitleJsonString != null) {
       try {
-        _subtitleSettings = SubtitleSettings.fromMap(json.decode(subtitleJsonString));
+        _subtitleSettings =
+            SubtitleSettings.fromMap(json.decode(subtitleJsonString));
       } catch (e) {
         _subtitleSettings = SubtitleSettings();
       }
@@ -454,12 +478,14 @@ class SettingsProvider extends ChangeNotifier {
     _resetVolumePerVideo = p.getBool('resetVolumePerVideo') ?? true;
     final eqList = p.getStringList('equalizerBands');
     if (eqList != null && eqList.length == 10) {
-      _equalizerBands = eqList.map((e) => double.tryParse(e) ?? 0.0).toList();
+      _equalizerBands =
+          eqList.map((e) => double.tryParse(e) ?? 0.0).toList();
     }
     _showSubtitlesByDefault = p.getBool('showSubtitles') ?? true;
     _subtitleFolder = p.getString('subtitleFolder') ?? '';
     _subtitleEncoding = p.getString('subtitleEncoding') ?? 'UTF-8';
-    _preferredSubtitleLanguage = p.getString('preferredSubtitleLanguage') ?? 'ara';
+    _preferredSubtitleLanguage =
+        p.getString('preferredSubtitleLanguage') ?? 'ara';
     _defaultSubtitleSync = p.getDouble('defaultSubtitleSync') ?? 0.0;
     _subtitleRTL = p.getBool('subtitleRTL') ?? false;
     _sortBy = p.getString('sortBy') ?? 'date';
@@ -477,6 +503,8 @@ class SettingsProvider extends ChangeNotifier {
     _colorFormat = p.getString('colorFormat') ?? 'yuv';
     _appLanguageCode = p.getString('appLanguageCode') ?? 'system';
     _openSubtitlesApiKey = p.getString('openSubtitlesApiKey') ?? '';
+    _privateFilesPinHash = p.getString('privateFilesPinHash');
+    _privateFilesPinSalt = p.getString('privateFilesPinSalt');
 
     notifyListeners();
   }
@@ -499,7 +527,8 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> _saveNow() async {
     final p = await SharedPreferences.getInstance();
-    await p.setString('subtitleSettingsData', json.encode(_subtitleSettings.toMap()));
+    await p.setString(
+        'subtitleSettingsData', json.encode(_subtitleSettings.toMap()));
     await p.setInt('themeMode', _themeMode.index);
     await p.setBool('autoPlay', _autoPlay);
     await p.setBool('rememberPosition', _rememberPosition);
@@ -565,7 +594,8 @@ class SettingsProvider extends ChangeNotifier {
     await p.setBool('autoSwitchBluetooth', _autoSwitchBluetooth);
     await p.setBool('rememberVolumePerVideo', _rememberVolumePerVideo);
     await p.setBool('resetVolumePerVideo', _resetVolumePerVideo);
-    await p.setStringList('equalizerBands', _equalizerBands.map((e) => e.toString()).toList());
+    await p.setStringList(
+        'equalizerBands', _equalizerBands.map((e) => e.toString()).toList());
     await p.setBool('showSubtitles', _showSubtitlesByDefault);
     await p.setString('subtitleFolder', _subtitleFolder);
     await p.setString('subtitleEncoding', _subtitleEncoding);
@@ -588,6 +618,17 @@ class SettingsProvider extends ChangeNotifier {
     await p.setString('colorFormat', _colorFormat);
     await p.setString('appLanguageCode', _appLanguageCode);
     await p.setString('openSubtitlesApiKey', _openSubtitlesApiKey);
+
+    if (_privateFilesPinHash != null) {
+      await p.setString('privateFilesPinHash', _privateFilesPinHash!);
+    } else {
+      await p.remove('privateFilesPinHash');
+    }
+    if (_privateFilesPinSalt != null) {
+      await p.setString('privateFilesPinSalt', _privateFilesPinSalt!);
+    } else {
+      await p.remove('privateFilesPinSalt');
+    }
   }
 
   void resetAll() {
@@ -657,7 +698,7 @@ class SettingsProvider extends ChangeNotifier {
     _autoSwitchBluetooth = true;
     _rememberVolumePerVideo = false;
     _resetVolumePerVideo = true;
-    _equalizerBands = [0,0,0,0,0,0,0,0,0,0];
+    _equalizerBands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     _showSubtitlesByDefault = true;
     _subtitleFolder = '';
     _subtitleEncoding = 'UTF-8';
@@ -677,6 +718,8 @@ class SettingsProvider extends ChangeNotifier {
     _longPressSpeedValue = 2.0;
     _gestureSensitivity = 1.0;
     _colorFormat = 'yuv';
+    _privateFilesPinHash = null;
+    _privateFilesPinSalt = null;
     _save();
     notifyListeners();
   }
@@ -770,6 +813,8 @@ class SettingsProvider extends ChangeNotifier {
       'longPressSpeedValue': _longPressSpeedValue,
       'gestureSensitivity': _gestureSensitivity,
       'colorFormat': _colorFormat,
+      'privateFilesPinHash': _privateFilesPinHash,
+      'privateFilesPinSalt': _privateFilesPinSalt,
     };
   }
 
@@ -779,20 +824,25 @@ class SettingsProvider extends ChangeNotifier {
       if (v is T) return v;
       if (v != null && fallback is double && v is num) return v.toDouble() as T;
       if (fallback is int && v is num) return v.toInt() as T;
-      if (fallback is List<double> && v is List) return List<double>.from(v) as T;
+      if (fallback is List<double> && v is List) {
+        return List<double>.from(v) as T;
+      }
       return fallback;
     }
 
     if (jsonSettings.containsKey('subtitleSettings')) {
-      _subtitleSettings = SubtitleSettings.fromMap(jsonSettings['subtitleSettings']);
-    } else if (jsonSettings['subtitleItalic'] == true && !_subtitleSettings.italic) {
+      _subtitleSettings =
+          SubtitleSettings.fromMap(jsonSettings['subtitleSettings']);
+    } else if (jsonSettings['subtitleItalic'] == true &&
+        !_subtitleSettings.italic) {
       _subtitleSettings = _subtitleSettings.copyWith(italic: true);
     }
 
     _themeMode = ThemeMode.values[read('themeMode', _themeMode.index)];
     _autoPlay = read('autoPlay', _autoPlay);
     _rememberPosition = read('rememberPosition', _rememberPosition);
-    _rememberPlaybackSpeed = read('rememberPlaybackSpeed', _rememberPlaybackSpeed);
+    _rememberPlaybackSpeed =
+        read('rememberPlaybackSpeed', _rememberPlaybackSpeed);
     _loopMode = read('loopMode', _loopMode);
     _autoNextVideo = read('autoNextVideo', _autoNextVideo);
     _defaultSpeed = read('defaultSpeed', _defaultSpeed);
@@ -811,7 +861,8 @@ class SettingsProvider extends ChangeNotifier {
     _doubleTapSeek = read('doubleTapSeek', _doubleTapSeek);
     _longPressSpeed = read('longPressSpeed', _longPressSpeed);
     _vibrateOnEnd = read('vibrateOnEnd', _vibrateOnEnd);
-    _doubleTapSeekSeconds = read('doubleTapSeekSeconds', _doubleTapSeekSeconds);
+    _doubleTapSeekSeconds =
+        read('doubleTapSeekSeconds', _doubleTapSeekSeconds);
     _showSeekPreview = read('showSeekPreview', _showSeekPreview);
     _showSeekTime = read('showSeekTime', _showSeekTime);
     _autoHideControls = read('autoHideControls', _autoHideControls);
@@ -822,12 +873,15 @@ class SettingsProvider extends ChangeNotifier {
     _showBattery = read('showBattery', _showBattery);
     _showClock = read('showClock', _showClock);
     _continuousPlayback = read('continuousPlayback', _continuousPlayback);
-    _removeVideoAfterPlayback = read('removeVideoAfterPlayback', _removeVideoAfterPlayback);
-    _rememberLastPlaylist = read('rememberLastPlaylist', _rememberLastPlaylist);
+    _removeVideoAfterPlayback =
+        read('removeVideoAfterPlayback', _removeVideoAfterPlayback);
+    _rememberLastPlaylist =
+        read('rememberLastPlaylist', _rememberLastPlaylist);
     _savePlaylistOrder = read('savePlaylistOrder', _savePlaylistOrder);
     _shufflePlaylist = read('shufflePlaylist', _shufflePlaylist);
     _preventScreenLock = read('preventScreenLock', _preventScreenLock);
-    _reduceBrightnessOnPause = read('reduceBrightnessOnPause', _reduceBrightnessOnPause);
+    _reduceBrightnessOnPause =
+        read('reduceBrightnessOnPause', _reduceBrightnessOnPause);
     _stopAfterVideo = read('stopAfterVideo', _stopAfterVideo);
     _sleepTimerMinutes = read('sleepTimerMinutes', _sleepTimerMinutes);
     _volumeKeysSeek = read('volumeKeysSeek', _volumeKeysSeek);
@@ -841,7 +895,8 @@ class SettingsProvider extends ChangeNotifier {
     _loggingEnabled = read('loggingEnabled', _loggingEnabled);
     _showVideoInfo = read('showVideoInfo', _showVideoInfo);
     _defaultAudioBoost = read('defaultAudioBoost', _defaultAudioBoost);
-    _preferredAudioLanguage = read('preferredAudioLanguage', _preferredAudioLanguage);
+    _preferredAudioLanguage =
+        read('preferredAudioLanguage', _preferredAudioLanguage);
     _surroundSound = read('surroundSound', _surroundSound);
     _bassBoost = read('bassBoost', _bassBoost);
     _equalizerPreset = read('equalizerPreset', _equalizerPreset);
@@ -852,28 +907,41 @@ class SettingsProvider extends ChangeNotifier {
     _audioOutputMode = read('audioOutputMode', _audioOutputMode);
     _audioDelayMs = read('audioDelayMs', _audioDelayMs);
     _autoSwitchBluetooth = read('autoSwitchBluetooth', _autoSwitchBluetooth);
-    _rememberVolumePerVideo = read('rememberVolumePerVideo', _rememberVolumePerVideo);
+    _rememberVolumePerVideo =
+        read('rememberVolumePerVideo', _rememberVolumePerVideo);
     _resetVolumePerVideo = read('resetVolumePerVideo', _resetVolumePerVideo);
     _equalizerBands = read<List<double>>('equalizerBands', _equalizerBands);
-    _showSubtitlesByDefault = read('showSubtitlesByDefault', _showSubtitlesByDefault);
+    _showSubtitlesByDefault =
+        read('showSubtitlesByDefault', _showSubtitlesByDefault);
     _subtitleFolder = read('subtitleFolder', _subtitleFolder);
     _subtitleEncoding = read('subtitleEncoding', _subtitleEncoding);
-    _preferredSubtitleLanguage = read('preferredSubtitleLanguage', _preferredSubtitleLanguage);
-    _defaultSubtitleSync = read('defaultSubtitleSync', _defaultSubtitleSync);
+    _preferredSubtitleLanguage =
+        read('preferredSubtitleLanguage', _preferredSubtitleLanguage);
+    _defaultSubtitleSync =
+        read('defaultSubtitleSync', _defaultSubtitleSync);
     _subtitleRTL = read('subtitleRTL', _subtitleRTL);
     _sortBy = read('sortBy', _sortBy);
     _sortDesc = read('sortDesc', _sortDesc);
     _libraryGridView = read('libraryGridView', _libraryGridView);
     _foldersGridView = read('foldersGridView', _foldersGridView);
     _recentGridView = read('recentGridView', _recentGridView);
-    _themeSeedColorValue = read('themeSeedColorValue', _themeSeedColorValue);
+    _themeSeedColorValue =
+        read('themeSeedColorValue', _themeSeedColorValue);
     _silentResume = read('silentResume', _silentResume);
-    _autoPipOnBackground = read('autoPipOnBackground', _autoPipOnBackground);
-    _smartRotationEnabled = read('smartRotationEnabled', _smartRotationEnabled);
-    _longPressSpeedEnabled = read('longPressSpeedEnabled', _longPressSpeedEnabled);
-    _longPressSpeedValue = read('longPressSpeedValue', _longPressSpeedValue);
+    _autoPipOnBackground =
+        read('autoPipOnBackground', _autoPipOnBackground);
+    _smartRotationEnabled =
+        read('smartRotationEnabled', _smartRotationEnabled);
+    _longPressSpeedEnabled =
+        read('longPressSpeedEnabled', _longPressSpeedEnabled);
+    _longPressSpeedValue =
+        read('longPressSpeedValue', _longPressSpeedValue);
     _gestureSensitivity = read('gestureSensitivity', _gestureSensitivity);
     _colorFormat = read('colorFormat', _colorFormat);
+    _privateFilesPinHash =
+        jsonSettings['privateFilesPinHash'] as String?;
+    _privateFilesPinSalt =
+        jsonSettings['privateFilesPinSalt'] as String?;
 
     notifyListeners();
     await _saveNow();

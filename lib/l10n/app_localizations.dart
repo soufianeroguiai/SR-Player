@@ -110,13 +110,13 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'فشل تهيئة FFmpeg:\n{error}'**
-  String ffmpegInitError(Object error);
+  String ffmpegInitError(String error);
 
   /// No description provided for @settingsLoadError.
   ///
   /// In ar, this message translates to:
   /// **'فشل تحميل الإعدادات:\n{error}'**
-  String settingsLoadError(Object error);
+  String settingsLoadError(String error);
 
   /// No description provided for @errorOccurredTitle.
   ///
@@ -188,7 +188,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'هل تريد حذف القائمة \"{name}\"؟'**
-  String deletePlaylistConfirmMessage(Object name);
+  String deletePlaylistConfirmMessage(String name);
 
   /// No description provided for @newPlaylistNameHint.
   ///
@@ -626,7 +626,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'{minutes} دقيقة'**
-  String sleepTimerMinutes(Object minutes);
+  String sleepTimerMinutes(int minutes);
 
   /// No description provided for @controlSection.
   ///
@@ -1544,13 +1544,13 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'تم حفظ الإعدادات في: {path}'**
-  String exportSuccessMessage(Object path);
+  String exportSuccessMessage(String path);
 
   /// No description provided for @exportFailMessage.
   ///
   /// In ar, this message translates to:
   /// **'فشل التصدير: {error}'**
-  String exportFailMessage(Object error);
+  String exportFailMessage(String error);
 
   /// No description provided for @importSuccessMessage.
   ///
@@ -1562,7 +1562,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'فشل الاستيراد: {error}'**
-  String importFailMessage(Object error);
+  String importFailMessage(String error);
 
   /// No description provided for @decoderAuto.
   ///
@@ -1970,7 +1970,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'{selected} / {total} محدد'**
-  String selectedCount(Object selected, Object total);
+  String selectedCount(String selected, String total);
 
   /// No description provided for @shareFiles.
   ///
@@ -1982,7 +1982,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'تم إخفاء {count} ملف'**
-  String hiddenFilesToast(Object count);
+  String hiddenFilesToast(int count);
 
   /// No description provided for @backToFolders.
   ///
@@ -1994,7 +1994,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'{count} فيديو'**
-  String videosCount(Object count);
+  String videosCount(int count);
 
   /// No description provided for @playVideo.
   ///
@@ -2144,7 +2144,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'هل أنت متأكد من حذف \"{name}\"؟'**
-  String deleteFileConfirm(Object name);
+  String deleteFileConfirm(String name);
 
   /// No description provided for @deleteFilesTitle.
   ///
@@ -2156,7 +2156,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'هل أنت متأكد من حذف {count} فيديو؟'**
-  String deleteFilesConfirm(Object count);
+  String deleteFilesConfirm(int count);
 
   /// No description provided for @deleteFolderTitle.
   ///
@@ -2168,19 +2168,19 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'هل أنت متأكد من حذف {count} فيديو؟'**
-  String deleteFolderConfirm(Object count);
+  String deleteFolderConfirm(int count);
 
   /// No description provided for @fileDeletedToast.
   ///
   /// In ar, this message translates to:
   /// **'تم حذف \"{name}\"'**
-  String fileDeletedToast(Object name);
+  String fileDeletedToast(String name);
 
   /// No description provided for @filesDeletedToast.
   ///
   /// In ar, this message translates to:
   /// **'تم حذف {count} فيديو'**
-  String filesDeletedToast(Object count);
+  String filesDeletedToast(int count);
 
   /// No description provided for @renameSuccess.
   ///
@@ -2192,7 +2192,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'فشل تغيير الاسم: {error}'**
-  String renameFailed(Object error);
+  String renameFailed(String error);
 
   /// No description provided for @pathCopiedToast.
   ///
@@ -2222,13 +2222,13 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'تم إخفاء {count} ملف'**
-  String hideFilesToast(Object count);
+  String hideFilesToast(int count);
 
   /// No description provided for @folderVideosCount.
   ///
   /// In ar, this message translates to:
   /// **'{count} فيديو  •  {size}'**
-  String folderVideosCount(Object count, Object size);
+  String folderVideosCount(int count, String size);
 
   /// No description provided for @screenLocked.
   ///
@@ -2294,7 +2294,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'استئناف {time}'**
-  String resumeFrom(Object time);
+  String resumeFrom(String time);
 
   /// No description provided for @tapToStartFromBeginning.
   ///
@@ -2319,6 +2319,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'المزيد'**
   String get more;
+
+  /// No description provided for @playingQueue.
+  ///
+  /// In ar, this message translates to:
+  /// **'قائمة التشغيل'**
+  String get playingQueue;
 
   /// No description provided for @playlistEditor.
   ///
@@ -2348,7 +2354,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'فشل تحميل الترجمة: {error}'**
-  String subtitleLoadFailed(Object error);
+  String subtitleLoadFailed(String error);
 
   /// No description provided for @externalSubtitleRemoved.
   ///
@@ -2360,61 +2366,61 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'تعذر تشغيل الملف: {error}'**
-  String playerError(Object error);
+  String playerError(String error);
 
   /// No description provided for @statsResolution.
   ///
   /// In ar, this message translates to:
   /// **'الدقة: {width}×{height} ({res})'**
-  String statsResolution(Object height, Object res, Object width);
+  String statsResolution(String width, String height, String res);
 
   /// No description provided for @statsCodec.
   ///
   /// In ar, this message translates to:
   /// **'الترميز: {codec}'**
-  String statsCodec(Object codec);
+  String statsCodec(String codec);
 
   /// No description provided for @statsFps.
   ///
   /// In ar, this message translates to:
   /// **'معدل الإطارات: {fps} fps'**
-  String statsFps(Object fps);
+  String statsFps(String fps);
 
   /// No description provided for @statsHdr.
   ///
   /// In ar, this message translates to:
   /// **'HDR: {status}'**
-  String statsHdr(Object status);
+  String statsHdr(String status);
 
   /// No description provided for @statsHw.
   ///
   /// In ar, this message translates to:
   /// **'تسريع العتاد (HW): {status}'**
-  String statsHw(Object status);
+  String statsHw(String status);
 
   /// No description provided for @statsPosition.
   ///
   /// In ar, this message translates to:
   /// **'الموضع: {pos} / {dur}'**
-  String statsPosition(Object dur, Object pos);
+  String statsPosition(String pos, String dur);
 
   /// No description provided for @statsSpeed.
   ///
   /// In ar, this message translates to:
   /// **'السرعة: {speed}x'**
-  String statsSpeed(Object speed);
+  String statsSpeed(String speed);
 
   /// No description provided for @statsAudioDelay.
   ///
   /// In ar, this message translates to:
   /// **'تأخير الصوت: {delay}s'**
-  String statsAudioDelay(Object delay);
+  String statsAudioDelay(String delay);
 
   /// No description provided for @statsSubSync.
   ///
   /// In ar, this message translates to:
   /// **'مزامنة الترجمة: {sync}s'**
-  String statsSubSync(Object sync);
+  String statsSubSync(String sync);
 
   /// No description provided for @yes.
   ///
@@ -2480,7 +2486,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'{count} مسارات'**
-  String audioTracksCount(Object count);
+  String audioTracksCount(int count);
 
   /// No description provided for @volumeLevel.
   ///
@@ -2510,7 +2516,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'مسار صوتي {number}'**
-  String audioTrackNumber(Object number);
+  String audioTrackNumber(int number);
 
   /// No description provided for @mute.
   ///
@@ -2624,7 +2630,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'{count} مسارات'**
-  String embeddedSubtitlesCount(Object count);
+  String embeddedSubtitlesCount(int count);
 
   /// No description provided for @externalSubtitles.
   ///
@@ -2678,7 +2684,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'ترجمة {number}'**
-  String subtitleTrackNumber(Object number);
+  String subtitleTrackNumber(int number);
 
   /// No description provided for @pickSubtitleFile.
   ///
@@ -2912,7 +2918,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'سرعة التشغيل ({speed}x)'**
-  String playbackSpeedWithValue(Object speed);
+  String playbackSpeedWithValue(String speed);
 
   /// No description provided for @rememberPosition.
   ///
@@ -2966,7 +2972,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'{count} ملف'**
-  String fileCount(Object count);
+  String fileCount(int count);
 
   /// No description provided for @clear.
   ///
@@ -2984,7 +2990,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'{count} فيديو  •  {size}'**
-  String folderVideoCount(Object count, Object size);
+  String folderVideoCount(int count, String size);
 
   /// No description provided for @openFileHint.
   ///
@@ -3362,7 +3368,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'فشل التنزيل: {error}'**
-  String downloadFailed(Object error);
+  String downloadFailed(String error);
 
   /// No description provided for @audioBoostLabel.
   ///
@@ -3548,7 +3554,97 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'{count} قنوات'**
-  String channelsCount(Object count);
+  String channelsCount(int count);
+
+  /// No description provided for @privateFilesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملفات خاصة'**
+  String get privateFilesTitle;
+
+  /// No description provided for @privateFilesLocked.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا القسم محمي برقم سري'**
+  String get privateFilesLocked;
+
+  /// No description provided for @setPinTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعيين رقم سري'**
+  String get setPinTitle;
+
+  /// No description provided for @setPinBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل رقماً سرياً من 4 إلى 6 أرقام لحماية الملفات الخاصة'**
+  String get setPinBody;
+
+  /// No description provided for @enterPinTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل الرقم السري'**
+  String get enterPinTitle;
+
+  /// No description provided for @enterPinBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل الرقم السري للوصول إلى الملفات الخاصة'**
+  String get enterPinBody;
+
+  /// No description provided for @pinLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرقم السري'**
+  String get pinLabel;
+
+  /// No description provided for @pinConfirmLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد الرقم السري'**
+  String get pinConfirmLabel;
+
+  /// No description provided for @pinMismatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرقمان غير متطابقين'**
+  String get pinMismatch;
+
+  /// No description provided for @pinInvalidLength.
+  ///
+  /// In ar, this message translates to:
+  /// **'يجب أن يكون الرقم من 4 إلى 6 أرقام'**
+  String get pinInvalidLength;
+
+  /// No description provided for @pinIncorrect.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم سري غير صحيح'**
+  String get pinIncorrect;
+
+  /// No description provided for @unlockButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتح'**
+  String get unlockButton;
+
+  /// No description provided for @setPinButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعيين'**
+  String get setPinButton;
+
+  /// No description provided for @pinSetSuccess.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تعيين الرقم السري'**
+  String get pinSetSuccess;
+
+  /// No description provided for @privateFilesNoFiles.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد ملفات خاصة'**
+  String get privateFilesNoFiles;
 }
 
 class _AppLocalizationsDelegate
