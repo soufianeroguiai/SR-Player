@@ -90,6 +90,29 @@ class StreamStrings {
       'Pour définir une sonnerie, autorisez « Modifier les paramètres système », puis revenez et appuyez à nouveau.');
   String get openSettings => _t('فتح الإعدادات', 'Open settings', 'Ouvrir les paramètres');
 
+  // ── دمج الترجمة مع الفيديو ──
+  String get menuMergeSubs => _t('دمج ترجمة مع الفيديو', 'Merge subtitles into video', 'Fusionner des sous-titres');
+  String get noSubtitle => _t('لم يتم اختيار ترجمة', 'No subtitle selected', 'Aucun sous-titre choisi');
+  String get pickSubtitle => _t('اختيار', 'Pick', 'Choisir');
+  String get encodingLabel => _t('الترميز', 'Encoding', 'Encodage');
+  String get previewEmpty => _t('تعذّر قراءة الترجمة. جرّب ترميزاً آخر.', 'Could not read the subtitle. Try another encoding.', "Lecture impossible. Essayez un autre encodage.");
+  String get delayLabel => _t('تأخير الترجمة', 'Subtitle delay', 'Décalage des sous-titres');
+  String get modeSoft => _t('مسار ترجمة', 'Subtitle track', 'Piste de sous-titres');
+  String get modeBurn => _t('مدموجة بالصورة', 'Burned in', 'Incrustés');
+  String get modeSoftHint => _t(
+      'سريع وبلا فقد جودة، ويمكن إيقاف الترجمة من المشغّل',
+      'Fast, lossless, and can be turned off in the player',
+      'Rapide, sans perte, désactivable dans le lecteur');
+  String get modeBurnHint => _t(
+      'تُرسم على الصورة نفسها وتظهر في أي مشغّل (إعادة ترميز أبطأ)',
+      'Drawn onto the picture so it shows in any player (slower re-encode)',
+      "Dessinés dans l'image, visibles partout (réencodage plus lent)");
+  String get langLabel => _t('اللغة', 'Language', 'Langue');
+  String get langAr => _t('العربية', 'Arabic', 'Arabe');
+  String get mergeAction => _t('دمج وحفظ', 'Merge & save', 'Fusionner et enregistrer');
+  String get mergeDone => _t('تم حفظ الفيديو مع الترجمة في المعرض', 'Video with subtitles saved to gallery', 'Vidéo avec sous-titres enregistrée dans la galerie');
+  String get mergeFailed => _t('فشل دمج الترجمة', 'Subtitle merge failed', 'Échec de la fusion');
+
   // ── وضع الصوت فقط ──
   String get audioOnlyTitle => _t('وضع الصوت فقط', 'Audio only', 'Audio uniquement');
   String get audioOnlyDesc => _t(

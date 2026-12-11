@@ -28,6 +28,10 @@ class ClipExportService {
         .timeout(const Duration(minutes: 10), onTimeout: () => false);
   }
 
+  /// نسخة عامة لتشغيل أمر ffmpeg والتحقق من الملف الناتج (تستعملها خدمات أخرى).
+  static Future<bool> run(String cmd) => _run(cmd);
+  static Future<bool> fileOk(String path) => _fileOk(path);
+
   static Future<bool> _fileOk(String path) async {
     final f = File(path);
     return await f.exists() && await f.length() > 0;
