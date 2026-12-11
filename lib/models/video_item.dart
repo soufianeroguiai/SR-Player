@@ -31,6 +31,17 @@ class VideoItem {
 
   String get extension => path.split('.').last.toLowerCase();
 
+  String get baseName {
+    final lastDot = name.lastIndexOf('.');
+    if (lastDot > 0) return name.substring(0, lastDot);
+    return name;
+  }
+
+  String get parentDir {
+    final lastSlash = path.lastIndexOf('/');
+    return lastSlash > 0 ? path.substring(0, lastSlash) : path;
+  }
+
   String get formattedSize {
     if (size < 1024 * 1024) return '${(size / 1024).toStringAsFixed(0)} KB';
     if (size < 1024 * 1024 * 1024) {
@@ -50,10 +61,30 @@ class VideoItem {
     return '${modified.year}-${modified.month.toString().padLeft(2, '0')}-${modified.day.toString().padLeft(2, '0')}';
   }
 
-  /// ينشئ [VideoItem] من مسار ملف موجود على القرص (يُستخدم للملفات
-  /// المفتوحة يدوياً أو الموجودة في قائمة "الأخيرة" والتي لم تعد ضمن
-  /// نتائج مسح مكتبة الوسائط). يستخدم المسار نفسه كمعرّف لأنه فريد
-  /// وثابت، بخلاف hashCode الذي لا يضمن الثبات بين تشغيلات مختلفة.
+  VideoItem copyWith({
+    String? id,
+    String? path,
+    String? name,
+    int? size,
+    DateTime? modified,
+    String? folder,
+    Duration? duration,
+    String? thumbnailPath,
+    List<String>? subtitleTypes,
+  }) {
+    return VideoItem(
+      id: id ?? this.id,
+      path: path ?? this.path,
+      name: name ?? this.name,
+      size: size ?? this.size,
+      modified: modified ?? this.modified,
+      folder: folder ?? this.folder,
+      duration: duration ?? this.duration,
+      thumbnailPath: thumbnailPath ?? this.thumbnailPath,
+      subtitleTypes: subtitleTypes ?? this.subtitleTypes,
+    );
+  }
+
   factory VideoItem.fromPath({
     required String path,
     required int size,

@@ -12,6 +12,7 @@ class VideoCard extends StatelessWidget {
   final VoidCallback? onMoreTap;
   final VoidCallback? onLongPress;
   final bool isSelected;
+  final bool selectionMode;
   final bool isPlaying;
 
   const VideoCard({
@@ -21,12 +22,15 @@ class VideoCard extends StatelessWidget {
     this.onMoreTap,
     this.onLongPress,
     this.isSelected = false,
+    this.selectionMode = false,
     this.isPlaying = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final showCheckCircle = isSelected || selectionMode;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       child: Material(
@@ -80,17 +84,30 @@ class VideoCard extends StatelessWidget {
                                 const PlayingIndicator(color: Colors.white),
                           ),
                         ),
-                      if (isSelected)
+                      if (showCheckCircle)
                         Positioned(
-                          top: 4,
-                          right: 4,
-                          child: Container(
+                          top: 5,
+                          right: 5,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            width: 22,
+                            height: 22,
                             decoration: BoxDecoration(
-                              color: cs.primary,
+                              color: isSelected
+                                  ? cs.primary
+                                  : Colors.black.withOpacity(0.45),
                               shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isSelected
+                                    ? cs.onPrimary
+                                    : Colors.white.withOpacity(0.85),
+                                width: 1.8,
+                              ),
                             ),
-                            child: Icon(Symbols.check_rounded,
-                                color: Colors.white, size: 18),
+                            child: isSelected
+                                ? Icon(Symbols.check_rounded,
+                                    color: cs.onPrimary, size: 15, weight: 700)
+                                : null,
                           ),
                         ),
                     ]),
@@ -98,7 +115,7 @@ class VideoCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 14),
                 Expanded(child: _Info(video: video)),
-                if (onMoreTap != null)
+                if (onMoreTap != null && !selectionMode)
                   IconButton(
                     icon: Icon(Symbols.more_vert_rounded,
                         color: cs.onSurfaceVariant, size: 22),
@@ -122,6 +139,7 @@ class VideoGridCard extends StatelessWidget {
   final VoidCallback? onMoreTap;
   final VoidCallback? onLongPress;
   final bool isSelected;
+  final bool selectionMode;
   final bool isPlaying;
 
   const VideoGridCard({
@@ -131,15 +149,18 @@ class VideoGridCard extends StatelessWidget {
     this.onMoreTap,
     this.onLongPress,
     this.isSelected = false,
+    this.selectionMode = false,
     this.isPlaying = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final showCheckCircle = isSelected || selectionMode;
+
     return Card(
       clipBehavior: Clip.antiAlias,
-      color: isSelected ? cs.primary.withOpacity(0.15) : null,
+      color: isSelected ? cs.primaryContainer.withOpacity(0.55) : null,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress ?? onMoreTap,
@@ -189,17 +210,30 @@ class VideoGridCard extends StatelessWidget {
                               const PlayingIndicator(color: Colors.white),
                         ),
                       ),
-                    if (isSelected)
+                    if (showCheckCircle)
                       Positioned(
                         top: 6,
                         right: 6,
-                        child: Container(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: 24,
+                          height: 24,
                           decoration: BoxDecoration(
-                            color: cs.primary,
+                            color: isSelected
+                                ? cs.primary
+                                : Colors.black.withOpacity(0.45),
                             shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isSelected
+                                  ? cs.onPrimary
+                                  : Colors.white.withOpacity(0.85),
+                              width: 1.8,
+                            ),
                           ),
-                          child: Icon(Symbols.check_rounded,
-                              color: Colors.white, size: 20),
+                          child: isSelected
+                              ? Icon(Symbols.check_rounded,
+                                  color: cs.onPrimary, size: 16, weight: 700)
+                              : null,
                         ),
                       ),
                   ]),
@@ -225,7 +259,7 @@ class VideoGridCard extends StatelessWidget {
                           style: TextStyle(
                               color: cs.onSurfaceVariant, fontSize: 10.5)),
                     ])),
-                if (onMoreTap != null)
+                if (onMoreTap != null && !selectionMode)
                   IconButton(
                     icon: Icon(Symbols.more_vert_rounded,
                         color: cs.onSurfaceVariant, size: 18),

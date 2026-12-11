@@ -38,6 +38,7 @@ import 'player_gesture_layer.dart';
 import 'subtitle_style_builder.dart';
 import 'player_state.dart';
 import 'package:media_kit/src/player/native/player/real.dart';
+import '../smart_rename_sheet.dart';
 
 class PlayerScreen extends StatefulWidget {
   final VideoItem video;
@@ -1201,12 +1202,38 @@ class _PlayerScreenState extends State<PlayerScreen>
           onSetFitMode: _setFitMode,
           onEnterPip: () async => PipService.enter(),
           onShowInfo: () {
-            _state.currentMenu = ActiveMenu.none;
-            _state.notifyListeners();
-            Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => InfoScreen(video: _currentVideo)));
+  _state.currentMenu = ActiveMenu.none;
+  _state.notifyListeners();
+
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => InfoScreen(video: _currentVideo),
+    ),
+  );
+},
+
+onRenameVideo: () async {
+  _state.currentMenu = ActiveMenu.none;
+  _state.notifyListeners();
+
+  final updated = await showSmartRenameSheet(
+    context,
+    video: _currentVideo,
+  );
+
+  if (!mounted || updated == null) return;
+
+  setState(() {
+    _currentVideo = updated;
+  });
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text('تمت إعادة التسمية إلى: ${updated.name}'),
+    ),
+  );
+},
           },
           onSleepTimer: _showTimerPicker,
           onShowSpeedPicker: () {

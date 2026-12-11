@@ -210,7 +210,7 @@ class LibraryTab extends StatelessWidget {
           heroWidget,
           if (gridView)
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 110),
               sliver: SliverGrid(
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
@@ -225,6 +225,7 @@ class LibraryTab extends StatelessWidget {
                         child: VideoGridCard(
                           video: v,
                           isSelected: selectedVideos.contains(v),
+                          selectionMode: selectionMode,
                           isPlaying: v.path == currentVideoPath,
                           onTap: selectionMode
                               ? () => onSelectionToggle(v)
@@ -239,7 +240,7 @@ class LibraryTab extends StatelessWidget {
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.only(top: 4, bottom: 90),
+              padding: const EdgeInsets.only(top: 4, bottom: 110),
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (_, i) {
@@ -247,6 +248,7 @@ class LibraryTab extends StatelessWidget {
                     final rowCard = VideoCard(
                       video: v,
                       isSelected: selectedVideos.contains(v),
+                      selectionMode: selectionMode,
                       isPlaying: v.path == currentVideoPath,
                       onTap: selectionMode
                           ? () => onSelectionToggle(v)
@@ -320,7 +322,7 @@ class LibraryTab extends StatelessWidget {
       titles: [for (final g in series) g.title],
       builder: (context, controller, keyFor) => ListView.builder(
         controller: controller,
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 110),
         itemCount: series.length,
         itemBuilder: (context, index) {
           final group = series[index];
@@ -339,14 +341,14 @@ class LibraryTab extends StatelessWidget {
                 title: Text(group.title,
                     maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(
-                    '${seasons.length} ${t.seasonLabel} · $episodeCount ${t.episodeLabel}'),
+                    '${seasons.length}${t.seasonLabel} · $episodeCount${t.episodeLabel}'),
                 children: [
                   for (final season in seasons)
                     ExpansionTile(
                       key: PageStorageKey('${group.title}_$season'),
                       tilePadding: const EdgeInsetsDirectional.only(
                           start: 56, end: 16),
-                      title: Text('${t.seasonLabel} $season'),
+                      title: Text('${t.seasonLabel}$season'),
                       children: [
                         for (final episode in group.seasons[season]!)
                           _buildEpisodeTile(
@@ -377,7 +379,7 @@ class LibraryTab extends StatelessWidget {
     final subtitle = watched
         ? t.watchedStatus
         : position != null
-            ? '${t.continueLabel} · ${(progress * 100).round()}%'
+            ? '${t.continueLabel} ·${(progress * 100).round()}%'
             : t.newEpisodeStatus;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -525,7 +527,7 @@ class RecentTab extends StatelessWidget {
       Expanded(
         child: gridView
             ? GridView.builder(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 110),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
                     childAspectRatio: 0.72,
@@ -537,6 +539,7 @@ class RecentTab extends StatelessWidget {
                   return VideoGridCard(
                     video: v,
                     isSelected: selectedVideos.contains(v),
+                    selectionMode: selectionMode,
                     isPlaying: v.path == currentVideoPath,
                     onTap: selectionMode
                         ? () => onSelectionToggle(v)
@@ -545,13 +548,14 @@ class RecentTab extends StatelessWidget {
                   );
                 })
             : ListView.builder(
-                padding: const EdgeInsets.only(bottom: 90),
+                padding: const EdgeInsets.only(bottom: 110),
                 itemCount: items.length,
                 itemBuilder: (_, i) {
                   final v = items[i];
                   return VideoCard(
                     video: v,
                     isSelected: selectedVideos.contains(v),
+                    selectionMode: selectionMode,
                     isPlaying: v.path == currentVideoPath,
                     onTap: selectionMode
                         ? () => onSelectionToggle(v)
@@ -757,7 +761,7 @@ class _ContinueWatchingCard extends StatelessWidget {
         ? position.inMilliseconds / total.inMilliseconds
         : null;
     final subtitle = total.inMilliseconds > 0
-        ? '${_fmt(position)} / ${_fmt(total)}'
+        ? '${_fmt(position)} /${_fmt(total)}'
         : t.resumeFrom(_fmt(position));
 
     return Column(

@@ -8,7 +8,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../models/video_item.dart';
-import '../../models/trash_item.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/player_provider.dart';
@@ -19,11 +18,12 @@ import '../../l10n/stream_strings.dart';
 import '../../widgets/stream_url_dialog.dart';
 import '../clip_editor_screen.dart';
 import '../subtitle_merge_screen.dart';
-import '../subtitle_batch_merge_screen.dart';
 import '../folder_files_screen.dart';
 import '../settings/settings_screen.dart';
 import '../info_screen.dart';
 import '../playlist_screen.dart';
+import '../smart_rename_sheet.dart';
+import '../batch_rename_screen.dart';
 import 'home_tabs.dart';
 import '../../providers/music_provider.dart';
 import '../music/music_tab.dart';
@@ -268,8 +268,8 @@ class _HomeScreenState extends State<HomeScreen>
       _privateFilesUnlocked = true;
       _subFilter = _LibrarySubFilter.privateFile;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t.pinSetSuccess)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(t.pinSetSuccess)));
   }
 
   Future<bool> _showVerifyPinDialog() async {
@@ -444,6 +444,8 @@ class _HomeScreenState extends State<HomeScreen>
     ).whenComplete(() => _tuneController.reverse());
   }
 
+  // ── Selection Mode & Batch/Smart Actions ──
+
   void _toggleSelection(VideoItem video) {
     setState(() {
       if (_selectedVideos.contains(video)) {
@@ -454,14 +456,27 @@ class _HomeScreenState extends State<HomeScreen>
     });
   }
 
-  PreferredSizeWidget _buildSelectionAppBar() {
+  void _toggleSelectAll(List<VideoItem> availableVideos) {
+    if (availableVideos.isEmpty) return;
+    final allSelected =
+        availableVideos.every((v) => _selectedVideos.contains(v));
+    setState(() {
+      if (allSelected) {
+        _selectedVideos.clear();
+      } else {
+        _selectedVideos
+          ..clear()
+          ..addAll(availableVideos);
+      }
+    });
+  }
+
+  PreferredSizeWidget _buildSelectionAppBar(List<VideoItem> availableVideos) {
     final t = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final lib = context.read<LibraryProvider>();
-    final totalCount = lib.videos.length;
     final selectedCount = _selectedVideos.length;
-    final isSingle = selectedCount == 1;
-    final firstVideo = _selectedVideos.first;
+    final allSelected = availableVideos.isNotEmpty &&
+        availableVideos.every((v) => _selectedVideos.contains(v));
 
     return AppBar(
       backgroundColor: cs.primaryContainer,
@@ -472,85 +487,443 @@ class _HomeScreenState extends State<HomeScreen>
         icon: Icon(Icons.close_rounded, color: cs.onPrimaryContainer),
         onPressed: () => setState(() => _selectedVideos.clear()),
       ),
-      title: Text(t.selectedCount(selectedCount, totalCount),
-          style: TextStyle(
-              color: cs.onPrimaryContainer,
-              fontSize: 18,
-              fontWeight: FontWeight.bold)),
+      title: Text(
+        t.selectedCount(selectedCount, availableVideos.length),
+        style: TextStyle(
+          color: cs.onPrimaryContainer,
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
       actions: [
         IconButton(
-          icon: Icon(Icons.play_arrow_rounded, color: cs.onPrimaryContainer),
-          onPressed: () {
-            if (_selectedVideos.isNotEmpty) {
-              _openPlayer(firstVideo);
-              setState(() => _selectedVideos.clear());
-            }
-          },
-        ),
-        if (selectedCount > 1)
-          IconButton(
-            icon: Icon(Icons.merge_type_rounded, color: cs.onPrimaryContainer),
-            tooltip: StreamStrings.of(context).batchMergeTitle,
-            onPressed: () {
-              final videos = _selectedVideos.toList();
-              setState(() => _selectedVideos.clear());
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => SubtitleBatchMergeScreen(videos: videos),
-                ),
-              );
-            },
+          tooltip: allSelected ? 'إلغاء تحديد الكل' : 'تحديد الكل',
+          icon: Icon(
+            allSelected
+                ? Symbols.deselect_rounded
+                : Symbols.select_all_rounded,
+            color: cs.onPrimaryContainer,
           ),
-        IconButton(
-          icon: Icon(Icons.share_rounded, color: cs.onPrimaryContainer),
-          onPressed: () {
-            Share.shareXFiles(
-                _selectedVideos.map((v) => XFile(v.path)).toList(),
-                subject: t.shareFiles);
-            setState(() => _selectedVideos.clear());
-          },
-        ),
-        IconButton(
-          icon: Icon(Icons.delete_rounded, color: cs.onPrimaryContainer),
-          onPressed: () {
-            final toDelete = _selectedVideos.toList();
-            setState(() => _selectedVideos.clear());
-            _confirmDeleteMultiple(toDelete);
-          },
-        ),
-        if (isSingle)
-          IconButton(
-            icon: Icon(Icons.info_rounded, color: cs.onPrimaryContainer),
-            onPressed: () {
-              Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => InfoScreen(video: firstVideo)));
-              setState(() => _selectedVideos.clear());
-            },
-          ),
-        PopupMenuButton<String>(
-          icon: Icon(Icons.more_vert_rounded, color: cs.onPrimaryContainer),
-          onSelected: (value) {
-            if (value == 'rename') {
-              if (isSingle) _renameFile(firstVideo);
-            } else if (value == 'hide') {
-              for (final v in _selectedVideos) {
-                context.read<LibraryProvider>().hideVideo(v.path);
-              }
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text(t.hideFilesToast(_selectedVideos.length))));
-            }
-            setState(() => _selectedVideos.clear());
-          },
-          itemBuilder: (context) => [
-            if (isSingle)
-              PopupMenuItem(value: 'rename', child: Text(t.renameFile)),
-            PopupMenuItem(value: 'hide', child: Text(t.hide)),
-          ],
+          onPressed: () => _toggleSelectAll(availableVideos),
         ),
       ],
+    );
+  }
+
+  Widget _buildSelectionBottomBar() {
+    final cs = Theme.of(context).colorScheme;
+    final lib = context.read<LibraryProvider>();
+    final selectedList = _selectedVideos.toList();
+    final allFav =
+        selectedList.isNotEmpty && selectedList.every((v) => lib.isFavorite(v.path));
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+        child: Material(
+          color: cs.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(28),
+          elevation: 3,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _selectionBarItem(
+                  cs: cs,
+                  icon: Symbols.playlist_add_rounded,
+                  label: 'Playlist',
+                  onTap: () {
+                    final targets = _selectedVideos.toList();
+                    setState(() => _selectedVideos.clear());
+                    _showAddManyToPlaylistSheet(targets);
+                  },
+                ),
+                _selectionBarItem(
+                  cs: cs,
+                  icon: allFav
+                      ? Symbols.favorite_rounded
+                      : Symbols.favorite_border_rounded,
+                  label: 'Favorites',
+                  active: allFav,
+                  onTap: () async {
+                    final targets = _selectedVideos.toList();
+                    setState(() => _selectedVideos.clear());
+                    final makeFav = !targets.every((v) => lib.isFavorite(v.path));
+                    for (final v in targets) {
+                      final currentlyFav = lib.isFavorite(v.path);
+                      if (makeFav != currentlyFav) {
+                        await lib.toggleFavorite(v.path);
+                      }
+                    }
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          makeFav
+                              ? 'تمت إضافة ${targets.length} إلى المفضلة'
+                              : 'تمت إزالة ${targets.length} من المفضلة',
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                _selectionBarItem(
+                  cs: cs,
+                  icon: Symbols.drive_file_rename_outline_rounded,
+                  label: 'Rename',
+                  onTap: () {
+                    final targets = _selectedVideos.toList();
+                    setState(() => _selectedVideos.clear());
+                    if (targets.length == 1) {
+                      _renameSingleWithSmartSheet(targets.first);
+                    } else if (targets.length >= 2) {
+                      _openBatchRenameScreen(targets);
+                    }
+                  },
+                ),
+                _selectionBarItem(
+                  cs: cs,
+                  icon: Symbols.more_horiz_rounded,
+                  label: 'More',
+                  onTap: () {
+                    final targets = _selectedVideos.toList();
+                    _showSelectionMoreSheet(targets);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _selectionBarItem({
+    required ColorScheme cs,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool active = false,
+  }) {
+    final fg = active ? cs.primary : cs.onSurface;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: fg, size: 22),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 11.5,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showSelectionMoreSheet(List<VideoItem> targets) {
+    if (targets.isEmpty) return;
+    final cs = Theme.of(context).colorScheme;
+    final isSingle = targets.length == 1;
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: cs.surfaceContainer,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Symbols.share_rounded),
+                title: const Text('Share'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  setState(() => _selectedVideos.clear());
+                  Share.shareXFiles(
+                    targets.map((v) => XFile(v.path)).toList(),
+                    subject: isSingle ? targets.first.name : null,
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Symbols.drive_file_move_rounded),
+                title: const Text('Move'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  setState(() => _selectedVideos.clear());
+                  _transferVideosDialog(targets, move: true);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Symbols.file_copy_rounded),
+                title: const Text('Copy'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  setState(() => _selectedVideos.clear());
+                  _transferVideosDialog(targets, move: false);
+                },
+              ),
+              ListTile(
+                leading: Icon(Symbols.delete_rounded, color: cs.error),
+                title: Text('Delete', style: TextStyle(color: cs.error)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  setState(() => _selectedVideos.clear());
+                  _confirmDeleteMultiple(targets);
+                },
+              ),
+              if (isSingle)
+                ListTile(
+                  leading: const Icon(Symbols.info_rounded),
+                  title: const Text('File Information'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    setState(() => _selectedVideos.clear());
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => InfoScreen(video: targets.first),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _transferVideosDialog(List<VideoItem> videos,
+      {required bool move}) async {
+    if (videos.isEmpty) return;
+    final lib = context.read<LibraryProvider>();
+    final folders = <String>{};
+    for (final v in lib.allVideos) {
+      final lastSlash = v.path.lastIndexOf('/');
+      if (lastSlash > 0) folders.add(v.path.substring(0, lastSlash));
+    }
+    final folderList = folders.toList()..sort();
+    final customCtrl = TextEditingController(
+      text: folderList.isNotEmpty ? folderList.first : '',
+    );
+
+    final targetDir = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(move ? 'نقل الملفات إلى مجلد' : 'نسخ الملفات إلى مجلد'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: customCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'مسار المجلد الهدف',
+                  isDense: true,
+                ),
+              ),
+              if (folderList.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 180),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: folderList.length,
+                    itemBuilder: (_, i) {
+                      final dirPath = folderList[i];
+                      return ListTile(
+                        dense: true,
+                        leading: const Icon(Symbols.folder_rounded, size: 18),
+                        title: Text(
+                          dirPath,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        onTap: () => Navigator.pop(ctx, dirPath),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, customCtrl.text.trim()),
+            child: Text(move ? 'نقل' : 'نسخ'),
+          ),
+        ],
+      ),
+    );
+    customCtrl.dispose();
+
+    if (targetDir == null || targetDir.isEmpty || !mounted) return;
+    final destDir = Directory(targetDir);
+    if (!await destDir.exists()) {
+      try {
+        await destDir.create(recursive: true);
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذّر إنشاء المجلد الهدف: $e')),
+        );
+        return;
+      }
+    }
+
+    var okCount = 0;
+    var failCount = 0;
+    for (final v in videos) {
+      final src = File(v.path);
+      if (!await src.exists()) {
+        failCount++;
+        continue;
+      }
+      final fileName = v.name.isNotEmpty ? v.name : v.path.split('/').last;
+      final destPath = '${destDir.path}/$fileName';
+      if (destPath == v.path) continue;
+      if (await File(destPath).exists()) {
+        failCount++;
+        continue;
+      }
+      try {
+        if (move) {
+          await src.rename(destPath);
+          await lib.migratePath(v.path, destPath);
+        } else {
+          await src.copy(destPath);
+        }
+        okCount++;
+      } catch (_) {
+        failCount++;
+      }
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          move
+              ? 'تم نقل $okCount ملف (فشل: $failCount)'
+              : 'تم نسخ $okCount ملف (فشل: $failCount)',
+        ),
+      ),
+    );
+  }
+
+  void _showAddManyToPlaylistSheet(List<VideoItem> videos) {
+    if (videos.isEmpty) return;
+    if (videos.length == 1) {
+      _showAddToPlaylistSheet(videos.first);
+      return;
+    }
+    final t = AppLocalizations.of(context)!;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Consumer<LibraryProvider>(
+          builder: (context, lib, _) {
+            final playlists = lib.playlists;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Text(
+                    '${t.addToPlaylistSheetTitle} (${videos.length})',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                if (playlists.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(t.noPlaylistsYetMessage),
+                  )
+                else
+                  ...playlists.map((pl) {
+                    return ListTile(
+                      leading: const Icon(Icons.playlist_play_rounded),
+                      title: Text(pl.name),
+                      subtitle: Text(t.fileCount(pl.videoPaths.length)),
+                      onTap: () async {
+                        for (final v in videos) {
+                          await lib.addToPlaylist(pl.id, v.path);
+                        }
+                        if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                                'تمت إضافة ${videos.length} ملف إلى "${pl.name}"'),
+                          ),
+                        );
+                      },
+                    );
+                  }),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _renameSingleWithSmartSheet(VideoItem video) async {
+    final updated = await showSmartRenameSheet(context, video: video);
+    if (!mounted || updated == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('تمت إعادة التسمية إلى: ${updated.name}')),
+    );
+  }
+
+  Future<void> _openBatchRenameScreen(List<VideoItem> videos) async {
+    if (videos.length < 2) {
+      if (videos.length == 1) _renameSingleWithSmartSheet(videos.first);
+      return;
+    }
+    final result = await Navigator.push<List<VideoItem>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BatchRenameScreen(videos: videos),
+      ),
+    );
+    if (!mounted || result == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم تحديث الأسماء والمكتبة بنجاح.')),
     );
   }
 
@@ -1303,6 +1676,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _onScrollUpdate(double delta) {
+    if (_selectedVideos.isNotEmpty) return;
     if (delta < -3) {
       if (_isFabVisible || !_compactSearch) {
         setState(() {
@@ -1339,7 +1713,7 @@ class _HomeScreenState extends State<HomeScreen>
       },
       child: Scaffold(
         extendBody: true,
-        appBar: isSelectionMode ? _buildSelectionAppBar() : null,
+        appBar: isSelectionMode ? _buildSelectionAppBar(lib.videos) : null,
         body: Column(children: [
           if (!isSelectionMode) _buildExpressiveHeader(cs, t, lib, settings),
           Expanded(
@@ -1354,26 +1728,22 @@ class _HomeScreenState extends State<HomeScreen>
                 }
                 return false;
               },
-              child: GestureDetector(
-                onTap: () {
-                  if (isSelectionMode) setState(() => _selectedVideos.clear());
-                },
-                child: IndexedStack(
-                  index: _currentIndex,
-                  children: [
-                    RefreshIndicator(
-                      onRefresh: _refreshLibrary,
-                      child: _buildSubFilterContent(lib, settings, t),
-                    ),
-                    _buildFoldersTab(lib, settings, t),
-                    _musicVisited ? const MusicTab() : const SizedBox.shrink(),
-                  ],
-                ),
+              child: IndexedStack(
+                index: _currentIndex,
+                children: [
+                  RefreshIndicator(
+                    onRefresh: _refreshLibrary,
+                    child: _buildSubFilterContent(lib, settings, t),
+                  ),
+                  _buildFoldersTab(lib, settings, t),
+                  _musicVisited ? const MusicTab() : const SizedBox.shrink(),
+                ],
               ),
             ),
           )),
         ]),
-        bottomNavigationBar: _buildFloatingNavBar(),
+        bottomNavigationBar:
+            isSelectionMode ? _buildSelectionBottomBar() : _buildFloatingNavBar(),
       ),
     );
   }
@@ -1489,7 +1859,7 @@ class _HomeScreenState extends State<HomeScreen>
                   iconColor: cs.onSurfaceVariant,
                   onTap: () {
                     Navigator.pop(context);
-                    _renameFile(video);
+                    _renameSingleWithSmartSheet(video);
                   }),
               const SizedBox(height: 6),
               _sheetTile(
@@ -1890,44 +2260,6 @@ class _HomeScreenState extends State<HomeScreen>
                     .addToPlaylist(playlist.id, addVideo.path);
               }
               if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: Text(t.okButton),
-          ),
-        ],
-      ),
-    ).whenComplete(controller.dispose);
-  }
-
-  void _renameFile(VideoItem video) {
-    final t = AppLocalizations.of(context)!;
-    final controller = TextEditingController(text: video.name);
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t.renameDialogTitle),
-        content: TextField(
-            controller: controller,
-            decoration: InputDecoration(hintText: t.newNameHint),
-            autofocus: true),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
-          TextButton(
-            onPressed: () {
-              final newName = controller.text.trim();
-              if (newName.isNotEmpty && newName != video.name) {
-                try {
-                  File(video.path).renameSync(
-                      '${File(video.path).parent.path}/$newName.${video.extension}');
-                  context.read<LibraryProvider>().scan();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(t.renameSuccess)));
-                } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(t.renameFailed(e.toString()))));
-                }
-              }
-              Navigator.pop(ctx);
             },
             child: Text(t.okButton),
           ),

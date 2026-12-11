@@ -11,12 +11,47 @@ import '../services/thumbnail_service.dart';
 
 enum LibraryError { none, permissionDenied, scanFailed }
 
+class RenameHistoryEntry {
+  final String oldPath;
+  final String newPath;
+  final String oldName;
+  final String newName;
+  final DateTime timestamp;
+
+  const RenameHistoryEntry({
+    required this.oldPath,
+    required this.newPath,
+    required this.oldName,
+    required this.newName,
+    required this.timestamp,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'oldPath': oldPath,
+        'newPath': newPath,
+        'oldName': oldName,
+        'newName': newName,
+        'timestamp': timestamp.millisecondsSinceEpoch,
+      };
+
+  factory RenameHistoryEntry.fromJson(Map<String, dynamic> json) =>
+      RenameHistoryEntry(
+        oldPath: json['oldPath'] as String,
+        newPath: json['newPath'] as String,
+        oldName: json['oldName'] as String,
+        newName: json['newName'] as String,
+        timestamp: DateTime.fromMillisecondsSinceEpoch(
+            (json['timestamp'] as int?) ?? 0),
+      );
+}
+
 class LibraryProvider extends ChangeNotifier {
   List<VideoItem> _videos = [];
   List<String> _recentPaths = [];
   Set<String> _hiddenPaths = {};
   Set<String> _favoritePaths = {};
   List<Playlist> _playlists = [];
+  List<RenameHistoryEntry> _renameHistory = [];
   bool _loading = false;
   String? _error;
   LibraryError _errorType = LibraryError.none;
@@ -36,6 +71,8 @@ class LibraryProvider extends ChangeNotifier {
   Set<String> get hiddenPaths => _hiddenPaths;
   Set<String> get favoritePaths => _favoritePaths;
   List<Playlist> get playlists => _playlists;
+  List<RenameHistoryEntry> get renameHistory =>
+      List.unmodifiable(_renameHistory);
   bool get loading => _loading;
   String? get error => _error;
   LibraryError get errorType => _errorType;
@@ -284,10 +321,8 @@ class LibraryProvider extends ChangeNotifier {
     await _savePlaylists();
   }
 
-  /// يستبدل ترتيب مسارات قائمة تشغيل بالكامل (يُستخدم لحفظ ترتيب التشغيل
-  /// العشوائي عند تفعيل خيار "حفظ ترتيب التشغيل"). يتجاهل أي مسار غير
-  /// موجود أصلاً فالقائمة حتى لا تُضاف عناصر جديدة بالخطأ.
-  Future<void> setPlaylistOrder(String playlistId, List<String> orderedPaths) async {
+  Future<void> setPlaylistOrder(
+      String playlistId, List<String> orderedPaths) async {
     final playlist = playlistById(playlistId);
     if (playlist == null) return;
     final existing = playlist.videoPaths.toSet();
@@ -302,6 +337,203 @@ class LibraryProvider extends ChangeNotifier {
     await _savePlaylists();
   }
 
+  Future<void> loadRenameHistory() async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString('rename_history_v1');
+    if (raw == null) return;
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      _renameHistory = list
+          .map((e) => RenameHistoryEntry.fromJson(e as Map<String, dynamic>))
+          .toList();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> _saveRenameHistory() async {
+    final p = await SharedPreferences.getInstance();
+    if (_renameHistory.length > 60) {
+      _renameHistory = _renameHistory.sublist(0, 60);
+    }
+    await p.setString(
+      'rename_history_v1',
+      jsonEncode(_renameHistory.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> recordRename({
+    required String oldPath,
+    required String newPath,
+    required String oldName,
+    required String newName,
+  }) async {
+    _renameHistory.insert(
+      0,
+      RenameHistoryEntry(
+        oldPath: oldPath,
+        newPath: newPath,
+        oldName: oldName,
+        newName: newName,
+        timestamp: DateTime.now(),
+      ),
+    );
+    await _saveRenameHistory();
+    notifyListeners();
+  }
+
+  /// يرحّل كل المراجع المرتبطة بالمسار القديم إلى المسار الجديد دون فقدان بيانات المستخدم.
+  Future<VideoItem?> migratePath(
+    String oldPath,
+    String newPath, {
+    VideoItem? updatedItem,
+    bool recordHistory = true,
+  }) async {
+    if (oldPath == newPath) return updatedItem;
+
+    final prefs = await SharedPreferences.getInstance();
+    final newFileName = newPath.split('/').last;
+    final parts = newPath.split('/');
+    final newFolder = parts.length > 1 ? parts[parts.length - 2] : '';
+
+    VideoItem? migratedVideo;
+    bool foundInVideos = false;
+
+    _videos = _videos.map((v) {
+      if (v.path != oldPath) return v;
+      foundInVideos = true;
+      final next = (updatedItem ?? v).copyWith(
+        id: v.id == oldPath ? newPath : v.id,
+        path: newPath,
+        name: newFileName,
+        folder: newFolder.isNotEmpty ? newFolder : v.folder,
+      );
+      migratedVideo = next;
+      return next;
+    }).toList();
+
+    if (!foundInVideos && updatedItem != null) {
+      migratedVideo = updatedItem.copyWith(
+        id: updatedItem.id == oldPath ? newPath : updatedItem.id,
+        path: newPath,
+        name: newFileName,
+        folder: newFolder.isNotEmpty ? newFolder : updatedItem.folder,
+      );
+      _videos.add(migratedVideo!);
+    }
+
+    // 1. سجل المشاهدة الأخيرة
+    bool recentChanged = false;
+    _recentPaths = _recentPaths.map((p) {
+      if (p == oldPath) {
+        recentChanged = true;
+        return newPath;
+      }
+      return p;
+    }).toList();
+    if (recentChanged) {
+      await prefs.setStringList('recent_paths', _recentPaths);
+    }
+
+    // 2. الملفات المخفية / الخاصة
+    if (_hiddenPaths.remove(oldPath)) {
+      _hiddenPaths.add(newPath);
+      await prefs.setStringList('hidden_paths', _hiddenPaths.toList());
+    }
+
+    // 3. المفضلة
+    if (_favoritePaths.remove(oldPath)) {
+      _favoritePaths.add(newPath);
+      await prefs.setStringList('favorite_paths', _favoritePaths.toList());
+    }
+
+    // 4. قوائم التشغيل
+    bool playlistsChanged = false;
+    for (final pl in _playlists) {
+      for (var i = 0; i < pl.videoPaths.length; i++) {
+        if (pl.videoPaths[i] == oldPath) {
+          pl.videoPaths[i] = newPath;
+          playlistsChanged = true;
+        }
+      }
+    }
+    if (playlistsChanged) {
+      await _savePlaylists();
+    }
+
+    // 5. موضع الاستئناف
+    final cachedPos = _positions.remove(oldPath);
+    final prefPos = prefs.getInt('pos_$oldPath');
+    final effectivePos = cachedPos ?? prefPos;
+    if (effectivePos != null && effectivePos > 0) {
+      _positions[newPath] = effectivePos;
+      await prefs.setInt('pos_$newPath', effectivePos);
+    }
+    if (prefPos != null) {
+      await prefs.remove('pos_$oldPath');
+    }
+
+    // 6. الإشارات المرجعية
+    final savedBookmarks = _bookmarks.remove(oldPath);
+    if (savedBookmarks != null && savedBookmarks.isNotEmpty) {
+      _bookmarks[newPath] = savedBookmarks;
+      await _saveBookmarks();
+    }
+
+    if (recordHistory) {
+      final oldName = oldPath.split('/').last;
+      await recordRename(
+        oldPath: oldPath,
+        newPath: newPath,
+        oldName: oldName,
+        newName: newFileName,
+      );
+    }
+
+    await _saveVideosToCache();
+    notifyListeners();
+    return migratedVideo;
+  }
+
+  /// يحاول التراجع عن عملية إعادة تسمية مسجلة بإرجاع الملف لمساره السابق وترحيل المراجع.
+  Future<({bool ok, String message, String? restoredPath})> undoRenameEntry(
+      RenameHistoryEntry entry) async {
+    final currentFile = File(entry.newPath);
+    if (!await currentFile.exists()) {
+      return (
+        ok: false,
+        message: 'الملف الحالي غير موجود على المسار المتوقع.',
+        restoredPath: null,
+      );
+    }
+    final targetFile = File(entry.oldPath);
+    if (await targetFile.exists()) {
+      return (
+        ok: false,
+        message: 'يوجد ملف بالفعل بالاسم الأصلي (${entry.oldName}).',
+        restoredPath: null,
+      );
+    }
+
+    try {
+      await currentFile.rename(entry.oldPath);
+      await migratePath(entry.newPath, entry.oldPath, recordHistory: false);
+      _renameHistory.remove(entry);
+      await _saveRenameHistory();
+      notifyListeners();
+      return (
+        ok: true,
+        message: 'تمت استعادة الاسم الأصلي: ${entry.oldName}',
+        restoredPath: entry.oldPath,
+      );
+    } catch (e) {
+      return (
+        ok: false,
+        message: 'تعذّر التراجع عن التسمية: $e',
+        restoredPath: null,
+      );
+    }
+  }
+
   Future<void> loadCachedVideos() async {
     try {
       await _loadAllSavedPositions();
@@ -310,6 +542,7 @@ class LibraryProvider extends ChangeNotifier {
       await loadPlaylist();
       await loadRecent();
       await loadBookmarks();
+      await loadRenameHistory();
       final dir = await getApplicationDocumentsDirectory();
       final file = File('${dir.path}/video_cache.json');
       if (await file.exists()) {
@@ -453,8 +686,6 @@ class LibraryProvider extends ChangeNotifier {
       _videos = uniqueResult;
       await _saveVideosToCache();
       await _loadAllSavedPositions();
-      // توليد الصور المصغّرة مسبقاً في الخلفية (بأولوية أدنى من الظاهر على
-      // الشاشة) فيصير التمرير فورياً.
       ThumbnailService().warmUp(uniqueResult);
     } catch (e) {
       _error = 'فشل المسح: $e';
