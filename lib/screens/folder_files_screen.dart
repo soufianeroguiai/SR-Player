@@ -8,6 +8,9 @@ import '../l10n/stream_strings.dart';
 import '../models/folder_file.dart';
 import '../models/video_item.dart';
 import '../providers/library_provider.dart';
+import '../providers/player_provider.dart';
+import '../widgets/clip_menu.dart';
+import '../widgets/video_card.dart';
 import '../services/batch_rename_service.dart';
 import '../services/folder_scan_service.dart';
 import '../services/trash_service.dart';
@@ -36,6 +39,26 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
   String _sortBy = 'name';
   bool _sortDesc = false;
 
+  /// فيديوهات المكتبة حسب المسار (لها مدة وصورة مصغّرة جاهزة)، وباقي الملفات
+  /// نبني لها VideoItem من المسار.
+  Map<String, VideoItem> _libMap = {};
+  final Map<String, VideoItem> _videoCache = {};
+  String? _playingPath;
+
+  VideoItem _videoFor(FolderFile f) => _videoCache.putIfAbsent(
+        f.path,
+        () =>
+            _libMap[f.path] ??
+            VideoItem.fromPath(
+                path: f.path, size: f.size, modified: f.modified),
+      );
+
+  Future<void> _play(VideoItem v) async {
+    await context.read<LibraryProvider>().addRecent(v.path);
+    if (!mounted) return;
+    context.read<PlayerProvider>().openVideo(v);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +76,10 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
         includeOtherFiles: false,
       );
       if (!mounted) return;
+      _libMap = {
+        for (final v in context.read<LibraryProvider>().allVideos) v.path: v
+      };
+      _videoCache.clear();
       setState(() {
         _files = _applySort(files);
         _loading = false;
@@ -374,16 +401,16 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
     );
     if (ok != true) return;
 
-    var movedCount = 0;
+    final toTrash = <VideoItem>[];
     for (final f in selected) {
       try {
         final stat = File(f.path).statSync();
-        final vi = VideoItem.fromPath(
-            path: f.path, size: stat.size, modified: stat.modified);
-        final item = await TrashService.instance.moveToTrash(vi);
-        if (item != null) movedCount++;
+        toTrash.add(VideoItem.fromPath(
+            path: f.path, size: stat.size, modified: stat.modified));
       } catch (_) {}
     }
+    final movedItems = await TrashService.instance.moveManyToTrash(toTrash);
+    final movedCount = movedItems.length;
 
     if (!mounted) return;
     await context.read<LibraryProvider>().scan();
@@ -402,6 +429,8 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
     final s = StreamStrings.of(context);
     final cs = Theme.of(context).colorScheme;
     final selectionMode = _selectedPaths.isNotEmpty;
+    _playingPath =
+        context.select<PlayerProvider, String?>((p) => p.currentVideo?.path);
 
     return Scaffold(
       appBar:
@@ -575,47 +604,71 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
 
   Widget _buildFileTile(FolderFile file, StreamStrings s, ColorScheme cs) {
     final selected = _selectedPaths.contains(file.path);
-    final isVideo = file.isVideo;
+    final selectionMode = _selectedPaths.isNotEmpty;
+
+    // ── فيديو: بطاقة الفيديو نفسها (صورة مصغّرة + مدة + تقدّم المشاهدة) ──
+    if (file.isVideo) {
+      final v = _videoFor(file);
+      return VideoCard(
+        video: v,
+        isSelected: selected,
+        isPlaying: v.path == _playingPath,
+        onTap: selectionMode ? () => _toggleSelect(file) : () => _play(v),
+        onLongPress: () => _toggleSelect(file),
+        onMoreTap: selectionMode ? null : () => showClipOptionsSheet(context, v),
+      );
+    }
+
+    // ── ترجمة أو ملف آخر: بطاقة بنفس الشكل ──
     final isSub = file.isSubtitle;
+    final icon =
+        isSub ? Icons.subtitles_rounded : Icons.insert_drive_file_rounded;
+    final iconBg = isSub ? cs.tertiaryContainer : cs.surfaceContainerHighest;
+    final iconFg = isSub ? cs.onTertiaryContainer : cs.onSurfaceVariant;
 
-    final icon = isVideo
-        ? Icons.movie_rounded
-        : isSub
-            ? Icons.subtitles_rounded
-            : Icons.insert_drive_file_rounded;
-    final iconBg = isVideo
-        ? cs.primaryContainer
-        : isSub
-            ? cs.tertiaryContainer
-            : cs.surfaceContainerHighest;
-    final iconFg = isVideo
-        ? cs.onPrimaryContainer
-        : isSub
-            ? cs.onTertiaryContainer
-            : cs.onSurfaceVariant;
-
-    return CheckboxListTile(
-      value: selected,
-      onChanged: (_) => _toggleSelect(file),
-      controlAffinity: ListTileControlAffinity.leading,
-      secondary: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: iconBg,
-          borderRadius: BorderRadius.circular(12),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      child: Material(
+        color: selected ? cs.primaryContainer : cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _toggleSelect(file),
+          onLongPress: () => _toggleSelect(file),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+            child: Row(children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(icon, color: iconFg, size: 26),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(file.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 4),
+                    Text('${file.ext.toUpperCase()} · ${file.formattedSize}',
+                        style: TextStyle(
+                            fontSize: 11, color: cs.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+              if (selected)
+                Icon(Icons.check_circle_rounded, color: cs.primary),
+            ]),
+          ),
         ),
-        child: Icon(icon, color: iconFg, size: 22),
-      ),
-      title: Text(
-        file.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-      ),
-      subtitle: Text(
-        '${file.ext.toUpperCase()} · ${file.formattedSize}',
-        style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
       ),
     );
   }
