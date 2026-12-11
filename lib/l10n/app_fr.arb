@@ -354,8 +354,8 @@
   "selectedCount": "{selected} / {total} sélectionné(s)",
   "@selectedCount": {
     "placeholders": {
-      "selected": {"type": "String"},
-      "total": {"type": "String"}
+      "selected": {"type": "int"},
+      "total": {"type": "int"}
     }
   },
   "shareFiles": "Partager les fichiers",
@@ -652,7 +652,7 @@
   "playbackSpeedWithValue": "Vitesse de lecture ({speed}x)",
   "@playbackSpeedWithValue": {
     "placeholders": {
-      "speed": {"type": "String"}
+      "speed": {"type": "num"}
     }
   },
   "rememberPosition": "Mémoriser la position de lecture",
@@ -779,7 +779,7 @@
   "channelsCount": "{count} canaux",
   "@channelsCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {"type": "String"}
     }
   },
   "privateFilesTitle": "Fichiers privés",
@@ -796,5 +796,59 @@
   "unlockButton": "Déverrouiller",
   "setPinButton": "Définir",
   "pinSetSuccess": "Code PIN défini avec succès",
-  "privateFilesNoFiles": "Aucun fichier privé"
+  "privateFilesNoFiles": "Aucun fichier privé",
+  "trashTitle": "Corbeille",
+  "trashOpenTrash": "Corbeille",
+  "trashEmptyShort": "Vide",
+  "trashItemCountShort": "{count} élément(s)",
+  "@trashItemCountShort": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "trashEmptyTitle": "La corbeille est vide",
+  "trashEmptyDesc": "Les vidéos supprimées apparaîtront ici. Les éléments sont conservés pendant 30 jours avant la suppression définitive.",
+  "trashItemCount": "{count} élément(s)  •  {size}",
+  "@trashItemCount": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "size": {"type": "String"}
+    }
+  },
+  "trashRestore": "Restaurer",
+  "trashRestored": "« {name} » restauré",
+  "@trashRestored": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "trashRestoreFailed": "Échec de la restauration : {error}",
+  "@trashRestoreFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "trashDeleteForever": "Supprimer définitivement",
+  "trashDeleteForeverConfirm": "Êtes-vous sûr ? Cette action est irréversible.",
+  "trashEmptyTrash": "Vider la corbeille",
+  "trashEmptyTrashConfirm": "Supprimer définitivement {count} élément(s) ?",
+  "@trashEmptyTrashConfirm": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "trashMovedSingle": "« {name} » déplacé vers la corbeille",
+  "@trashMovedSingle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "trashMovedMultiple": "{count} élément(s) déplacé(s) vers la corbeille",
+  "@trashMovedMultiple": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "trashMoveFailed": "Impossible de déplacer le fichier vers la corbeille",
+  "undo": "Annuler"
 }

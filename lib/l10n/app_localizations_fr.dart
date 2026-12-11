@@ -970,7 +970,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get noPreviousVideo => 'Aucune vidéo précédente';
 
   @override
-  String selectedCount(String selected, String total) {
+  String selectedCount(int selected, int total) {
     return '$selected / $total sélectionné(s)';
   }
 
@@ -1501,7 +1501,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get playerSettings => 'Paramètres du lecteur';
 
   @override
-  String playbackSpeedWithValue(String speed) {
+  String playbackSpeedWithValue(num speed) {
     return 'Vitesse de lecture (${speed}x)';
   }
 
@@ -1836,7 +1836,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get graphicEqualizerPanelTitle => 'Égaliseur graphique (10 bandes)';
 
   @override
-  String channelsCount(int count) {
+  String channelsCount(String count) {
     return '$count canaux';
   }
 
@@ -1886,4 +1886,75 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get privateFilesNoFiles => 'Aucun fichier privé';
+
+  @override
+  String get trashTitle => 'Corbeille';
+
+  @override
+  String get trashOpenTrash => 'Corbeille';
+
+  @override
+  String get trashEmptyShort => 'Vide';
+
+  @override
+  String trashItemCountShort(int count) {
+    return '$count élément(s)';
+  }
+
+  @override
+  String get trashEmptyTitle => 'La corbeille est vide';
+
+  @override
+  String get trashEmptyDesc =>
+      'Les vidéos supprimées apparaîtront ici. Les éléments sont conservés pendant 30 jours avant la suppression définitive.';
+
+  @override
+  String trashItemCount(int count, String size) {
+    return '$count élément(s)  •  $size';
+  }
+
+  @override
+  String get trashRestore => 'Restaurer';
+
+  @override
+  String trashRestored(String name) {
+    return '« $name » restauré';
+  }
+
+  @override
+  String trashRestoreFailed(String error) {
+    return 'Échec de la restauration : $error';
+  }
+
+  @override
+  String get trashDeleteForever => 'Supprimer définitivement';
+
+  @override
+  String get trashDeleteForeverConfirm =>
+      'Êtes-vous sûr ? Cette action est irréversible.';
+
+  @override
+  String get trashEmptyTrash => 'Vider la corbeille';
+
+  @override
+  String trashEmptyTrashConfirm(int count) {
+    return 'Supprimer définitivement $count élément(s) ?';
+  }
+
+  @override
+  String trashMovedSingle(String name) {
+    return '« $name » déplacé vers la corbeille';
+  }
+
+  @override
+  String trashMovedMultiple(int count) {
+    return '$count élément(s) déplacé(s) vers la corbeille';
+  }
+
+  @override
+  String get trashMoveFailed =>
+      'Impossible de déplacer le fichier vers la corbeille';
+
+  @override
+  String get undo => 'Annuler';
 }

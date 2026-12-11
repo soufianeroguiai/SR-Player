@@ -10,10 +10,12 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../providers/settings_provider.dart';
 import '../../models/subtitle_settings.dart';
 import '../../services/thumbnail_service.dart';
+import '../../services/trash_service.dart';
 import '../../l10n/app_localizations.dart';
 import 'settings_widgets.dart';
 import 'settings_dialogs.dart';
 import 'hidden_files_screen.dart';
+import 'trash_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -24,9 +26,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   int _openSection = -1;
   int? _cacheSizeBytes;
-  // يمنع تنفيذ pop أكثر من مرة أثناء سحب الإصبع فوق الشريط.
   bool _leaving = false;
-  // يتتبع التبويب المستهدف أثناء تمرير الإصبع قبل الإفلات.
   int? _dragTargetTab;
 
   @override
@@ -37,7 +37,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _loadCacheSize() async {
     final size = await ThumbnailService().getCacheSizeBytes();
-    if (mounted) setState(() => _cacheSizeBytes = size);
+    await TrashService.instance.ensureLoaded();
+    if (mounted) {
+      setState(() {
+        _cacheSizeBytes = size;
+      });
+    }
   }
 
   String _formatBytes(int bytes) {
@@ -45,6 +50,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final mb = bytes / (1024 * 1024);
     if (mb < 1) return '${(bytes / 1024).toStringAsFixed(0)} KB';
     return '${mb.toStringAsFixed(1)} MB';
+  }
+
+  String _trashCountText(AppLocalizations t) {
+    final count = TrashService.instance.count;
+    if (count == 0) return t.trashEmptyShort;
+    return t.trashItemCountShort(count);
   }
 
   ThemeMode _nextThemeMode(ThemeMode current) {
@@ -68,8 +79,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return Symbols.light_mode_rounded;
     }
   }
-
-  // ───────────── واجهة Material 3 Expressive: صفحة رئيسية + صفحات مجموعات ─────────────
 
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
@@ -104,7 +113,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     (group: 3, id: 3, title: (t) => t.subCompatibilitySection),
   ];
 
-  // ألوان أيقونات المجموعات (نفس ألوان التصوّر).
   ({Color bg, Color fg}) _groupColors(ColorScheme cs, int i) {
     switch (i % 4) {
       case 0:
@@ -455,9 +463,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// الشريط العائم في الإعدادات: نفس شكل شريط الشاشة الرئيسية، لكن عنصر
-  /// "الإعدادات" هو المحدَّد (الكبسولة الممتلئة). الضغط أو تمرير الإصبع على
-  /// أي تبويب يُغلق الإعدادات ويُرجع رقم التبويب إلى الشاشة الرئيسية لتنتقل إليه فعلاً.
   Widget _buildFloatingNavBar(BuildContext context, AppLocalizations t,
       {VoidCallback? onSettingsTap}) {
     final cs = Theme.of(context).colorScheme;
@@ -484,11 +489,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         inactive: Icons.settings_outlined
       ),
     ];
-    final selected = items.length - 1; // الإعدادات
+    final selected = items.length - 1;
 
     void goToTab(int index) {
       if (index == selected) {
-        // داخل مجموعة إعدادات: الضغط على الكبسولة يرجع للقائمة الرئيسية.
         onSettingsTap?.call();
         return;
       }
@@ -607,8 +611,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // الثيم يُطبَّق فوق كل شيء (بما فيه النوافذ السفلية والحوارات التي تُفتح
-    // من هذه الصفحة) لتوحيد الأشكال والخطوط والمسافات.
     return Theme(
       data: _expressiveTheme(Theme.of(context)),
       child: Builder(builder: _buildScaffold),
@@ -1665,7 +1667,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ];
   }
 
-  List<Widget> _groupBody5(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+  List<Widget> _groupBody5(BuildContext context, SettingsProvider s,
+      ColorScheme cs, AppLocalizations t) {
     return [
         _card(context, [
           ListTile(
@@ -1686,6 +1689,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onPressed: _confirmClearCache,
               child: Text(t.clearCacheButton),
             ),
+          ),
+          _divider(),
+          ListTile(
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12)),
+              child: Icon(Symbols.delete_rounded,
+                  color: cs.onSurfaceVariant, size: 22),
+            ),
+            title: Text(t.trashOpenTrash),
+            subtitle: Text(_trashCountText(t)),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (TrashService.instance.count > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: cs.errorContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${TrashService.instance.count}',
+                      style: TextStyle(
+                          color: cs.onErrorContainer,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                const SizedBox(width: 4),
+                Icon(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? Symbols.chevron_left_rounded
+                      : Symbols.chevron_right_rounded,
+                  color: cs.onSurfaceVariant,
+                  size: 22,
+                ),
+              ],
+            ),
+            onTap: () async {
+              await TrashService.instance.ensureLoaded();
+              if (!mounted) return;
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const TrashScreen()),
+              );
+              if (mounted) {
+                await TrashService.instance.ensureLoaded();
+                setState(() {});
+              }
+            },
           ),
         ]),
     ];
@@ -2473,8 +2531,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ]);
   }
 
-  /// ثيم موحّد لصفحة الإعدادات (Material 3 Expressive): مفاتيح بأيقونة،
-  /// عناصر قوائم بنفس الأبعاد، نوافذ سفلية وحوارات بزوايا 28.
   ThemeData _expressiveTheme(ThemeData base) {
     final cs = base.colorScheme;
     return base.copyWith(
@@ -2515,7 +2571,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// أيقونة العنصر: مربع دائري ناعم، ويتحوّل لدائرة وبلون المجموعة عند التفعيل.
   Widget _leading(BuildContext ctx, IconData icon, {bool active = false}) {
     final cs = Theme.of(ctx).colorScheme;
     final c = _groupColors(cs, _group < 0 ? 0 : _group);
@@ -2533,12 +2588,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// رأس قسم قابل للطي: أيقونة بلون المجموعة + عنوان + سهم يدور.
   Widget _sectionFoldHeader(BuildContext context, String title, IconData icon,
       bool isOpen, VoidCallback onTap) {
     final cs = Theme.of(context).colorScheme;
     final c = _groupColors(cs, _group < 0 ? 0 : _group);
-    // الخلفية خارج InkWell حتى يظهر تأثير اللمس فوقها.
     return AnimatedContainer(
       duration: const Duration(milliseconds: 240),
       color: isOpen ? c.bg.withValues(alpha: 0.38) : Colors.transparent,
@@ -2580,9 +2633,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// بطاقة قسم:
-  /// • إن احتوت على قسم قابل للطي (AnimatedSize) تُرسم كبطاقة واحدة متصلة.
-  /// • وإلا تُرسم كقائمة عناصر متصلة (زوايا خارجية كبيرة وداخلية صغيرة).
   Widget _card(BuildContext context, List<Widget> children) {
     final cs = Theme.of(context).colorScheme;
     final items = children.where((w) => w is! Divider).toList();
@@ -2615,7 +2665,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // الفاصل يبدأ بعد الأيقونة (16 + 40 + 16).
   Widget _divider() => const Divider(height: 1, indent: 72, endIndent: 16);
 
   Widget _switchTile(BuildContext ctx, IconData icon, String title,
@@ -2629,7 +2678,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// عنصر اختيار: العنوان يمين/يسار، والقيمة الحالية في كبسولة، ثم سهم.
   Widget _choiceTile(BuildContext ctx, IconData icon, String title,
       String subtitle, VoidCallback onTap) {
     final cs = Theme.of(ctx).colorScheme;

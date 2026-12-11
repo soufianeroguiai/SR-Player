@@ -8,10 +8,12 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../models/video_item.dart';
+import '../../models/trash_item.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../services/pin_hasher.dart';
+import '../../services/trash_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/stream_strings.dart';
 import '../../widgets/stream_url_dialog.dart';
@@ -232,7 +234,6 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
     final settings = context.read<SettingsProvider>();
-    final t = AppLocalizations.of(context)!;
 
     if (!settings.hasPrivateFilesPin) {
       await _showSetPinDialog();
@@ -495,8 +496,9 @@ class _HomeScreenState extends State<HomeScreen>
         IconButton(
           icon: Icon(Icons.delete_rounded, color: cs.onPrimaryContainer),
           onPressed: () {
-            _confirmDeleteMultiple(_selectedVideos.toList());
+            final toDelete = _selectedVideos.toList();
             setState(() => _selectedVideos.clear());
+            _confirmDeleteMultiple(toDelete);
           },
         ),
         if (isSingle)
@@ -536,8 +538,9 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _confirmDeleteMultiple(List<VideoItem> videos) {
+    if (videos.isEmpty) return;
     final t = AppLocalizations.of(context)!;
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t.deleteFilesTitle),
@@ -546,14 +549,32 @@ class _HomeScreenState extends State<HomeScreen>
           TextButton(
               onPressed: () => Navigator.pop(ctx), child: Text(t.cancel)),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
+              final moved = <TrashItem>[];
               for (final v in videos) {
-                if (File(v.path).existsSync()) File(v.path).deleteSync();
+                final item =
+                    await TrashService.instance.moveToTrash(v);
+                if (item != null) moved.add(item);
               }
-              context.read<LibraryProvider>().scan();
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text(t.filesDeletedToast(videos.length))));
+              if (!mounted) return;
+              await context.read<LibraryProvider>().scan();
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(t.trashMovedMultiple(moved.length)),
+                  action: SnackBarAction(
+                    label: t.undo,
+                    onPressed: () async {
+                      for (final item in moved) {
+                        await TrashService.instance.restoreItem(item);
+                      }
+                      if (!mounted) return;
+                      context.read<LibraryProvider>().scan();
+                    },
+                  ),
+                ),
+              );
             },
             child: Text(t.delete,
                 style: const TextStyle(color: Colors.red)),
@@ -1962,7 +1983,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _confirmDeleteFile(VideoItem video) {
     final t = AppLocalizations.of(context)!;
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t.deleteFileTitle),
@@ -1972,18 +1993,34 @@ class _HomeScreenState extends State<HomeScreen>
               onPressed: () => Navigator.pop(ctx),
               child: Text(t.cancel)),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
-              if (File(video.path).existsSync()) {
-                File(video.path).deleteSync();
-                context.read<LibraryProvider>().scan();
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content:
-                        Text(t.fileDeletedToast(video.name))));
+              final item =
+                  await TrashService.instance.moveToTrash(video);
+              if (!mounted) return;
+              if (item == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(t.trashMoveFailed)));
+                return;
               }
+              await context.read<LibraryProvider>().scan();
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(t.trashMovedSingle(video.name)),
+                  action: SnackBarAction(
+                    label: t.undo,
+                    onPressed: () async {
+                      await TrashService.instance.restoreItem(item);
+                      if (!mounted) return;
+                      context.read<LibraryProvider>().scan();
+                    },
+                  ),
+                ),
+              );
             },
-            child:
-                Text(t.delete, style: const TextStyle(color: Colors.red)),
+            child: Text(t.delete,
+                style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -1991,8 +2028,9 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _confirmDeleteFolder(List<VideoItem> videos) {
+    if (videos.isEmpty) return;
     final t = AppLocalizations.of(context)!;
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t.deleteFolderTitle),
@@ -2002,19 +2040,35 @@ class _HomeScreenState extends State<HomeScreen>
               onPressed: () => Navigator.pop(ctx),
               child: Text(t.cancel)),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
+              final moved = <TrashItem>[];
               for (final v in videos) {
-                if (File(v.path).existsSync()) {
-                  File(v.path).deleteSync();
-                }
+                final item =
+                    await TrashService.instance.moveToTrash(v);
+                if (item != null) moved.add(item);
               }
-              context.read<LibraryProvider>().scan();
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text(t.filesDeletedToast(videos.length))));
+              if (!mounted) return;
+              await context.read<LibraryProvider>().scan();
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(t.trashMovedMultiple(moved.length)),
+                  action: SnackBarAction(
+                    label: t.undo,
+                    onPressed: () async {
+                      for (final item in moved) {
+                        await TrashService.instance.restoreItem(item);
+                      }
+                      if (!mounted) return;
+                      context.read<LibraryProvider>().scan();
+                    },
+                  ),
+                ),
+              );
             },
-            child:
-                Text(t.delete, style: const TextStyle(color: Colors.red)),
+            child: Text(t.delete,
+                style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),

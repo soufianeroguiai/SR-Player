@@ -354,8 +354,8 @@
   "selectedCount": "{selected} / {total} محدد",
   "@selectedCount": {
     "placeholders": {
-      "selected": {"type": "String"},
-      "total": {"type": "String"}
+      "selected": {"type": "int"},
+      "total": {"type": "int"}
     }
   },
   "shareFiles": "مشاركة ملفات",
@@ -652,7 +652,7 @@
   "playbackSpeedWithValue": "سرعة التشغيل ({speed}x)",
   "@playbackSpeedWithValue": {
     "placeholders": {
-      "speed": {"type": "String"}
+      "speed": {"type": "num"}
     }
   },
   "rememberPosition": "تذكر موضع التشغيل",
@@ -779,7 +779,7 @@
   "channelsCount": "{count} قنوات",
   "@channelsCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {"type": "String"}
     }
   },
   "privateFilesTitle": "ملفات خاصة",
@@ -796,5 +796,59 @@
   "unlockButton": "فتح",
   "setPinButton": "تعيين",
   "pinSetSuccess": "تم تعيين الرقم السري",
-  "privateFilesNoFiles": "لا توجد ملفات خاصة"
+  "privateFilesNoFiles": "لا توجد ملفات خاصة",
+  "trashTitle": "سلة المهملات",
+  "trashOpenTrash": "سلة المهملات",
+  "trashEmptyShort": "فارغة",
+  "trashItemCountShort": "{count} عنصر",
+  "@trashItemCountShort": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "trashEmptyTitle": "سلة المهملات فارغة",
+  "trashEmptyDesc": "ستظهر هنا الفيديوهات المحذوفة. تحتفظ السلة بالعناصر لمدة 30 يوماً قبل حذفها نهائياً.",
+  "trashItemCount": "{count} عنصر  •  {size}",
+  "@trashItemCount": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "size": {"type": "String"}
+    }
+  },
+  "trashRestore": "استعادة",
+  "trashRestored": "تمت استعادة \"{name}\"",
+  "@trashRestored": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "trashRestoreFailed": "تعذرت الاستعادة: {error}",
+  "@trashRestoreFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "trashDeleteForever": "حذف نهائي",
+  "trashDeleteForeverConfirm": "هل أنت متأكد من الحذف النهائي؟ لا يمكن التراجع عن هذا الإجراء.",
+  "trashEmptyTrash": "تفريغ السلة",
+  "trashEmptyTrashConfirm": "هل تريد حذف {count} عنصر نهائياً؟",
+  "@trashEmptyTrashConfirm": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "trashMovedSingle": "نُقل \"{name}\" إلى سلة المهملات",
+  "@trashMovedSingle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "trashMovedMultiple": "نُقل {count} عنصر إلى سلة المهملات",
+  "@trashMovedMultiple": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "trashMoveFailed": "تعذر نقل الملف إلى سلة المهملات",
+  "undo": "تراجع"
 }

@@ -1970,7 +1970,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'{selected} / {total} محدد'**
-  String selectedCount(String selected, String total);
+  String selectedCount(int selected, int total);
 
   /// No description provided for @shareFiles.
   ///
@@ -2918,7 +2918,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'سرعة التشغيل ({speed}x)'**
-  String playbackSpeedWithValue(String speed);
+  String playbackSpeedWithValue(num speed);
 
   /// No description provided for @rememberPosition.
   ///
@@ -3554,7 +3554,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'{count} قنوات'**
-  String channelsCount(int count);
+  String channelsCount(String count);
 
   /// No description provided for @privateFilesTitle.
   ///
@@ -3645,6 +3645,114 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'لا توجد ملفات خاصة'**
   String get privateFilesNoFiles;
+
+  /// No description provided for @trashTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'سلة المهملات'**
+  String get trashTitle;
+
+  /// No description provided for @trashOpenTrash.
+  ///
+  /// In ar, this message translates to:
+  /// **'سلة المهملات'**
+  String get trashOpenTrash;
+
+  /// No description provided for @trashEmptyShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'فارغة'**
+  String get trashEmptyShort;
+
+  /// No description provided for @trashItemCountShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} عنصر'**
+  String trashItemCountShort(int count);
+
+  /// No description provided for @trashEmptyTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'سلة المهملات فارغة'**
+  String get trashEmptyTitle;
+
+  /// No description provided for @trashEmptyDesc.
+  ///
+  /// In ar, this message translates to:
+  /// **'ستظهر هنا الفيديوهات المحذوفة. تحتفظ السلة بالعناصر لمدة 30 يوماً قبل حذفها نهائياً.'**
+  String get trashEmptyDesc;
+
+  /// No description provided for @trashItemCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} عنصر  •  {size}'**
+  String trashItemCount(int count, String size);
+
+  /// No description provided for @trashRestore.
+  ///
+  /// In ar, this message translates to:
+  /// **'استعادة'**
+  String get trashRestore;
+
+  /// No description provided for @trashRestored.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت استعادة \"{name}\"'**
+  String trashRestored(String name);
+
+  /// No description provided for @trashRestoreFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذرت الاستعادة: {error}'**
+  String trashRestoreFailed(String error);
+
+  /// No description provided for @trashDeleteForever.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف نهائي'**
+  String get trashDeleteForever;
+
+  /// No description provided for @trashDeleteForeverConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'هل أنت متأكد من الحذف النهائي؟ لا يمكن التراجع عن هذا الإجراء.'**
+  String get trashDeleteForeverConfirm;
+
+  /// No description provided for @trashEmptyTrash.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفريغ السلة'**
+  String get trashEmptyTrash;
+
+  /// No description provided for @trashEmptyTrashConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'هل تريد حذف {count} عنصر نهائياً؟'**
+  String trashEmptyTrashConfirm(int count);
+
+  /// No description provided for @trashMovedSingle.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُقل \"{name}\" إلى سلة المهملات'**
+  String trashMovedSingle(String name);
+
+  /// No description provided for @trashMovedMultiple.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُقل {count} عنصر إلى سلة المهملات'**
+  String trashMovedMultiple(int count);
+
+  /// No description provided for @trashMoveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر نقل الملف إلى سلة المهملات'**
+  String get trashMoveFailed;
+
+  /// No description provided for @undo.
+  ///
+  /// In ar, this message translates to:
+  /// **'تراجع'**
+  String get undo;
 }
 
 class _AppLocalizationsDelegate

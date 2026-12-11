@@ -354,8 +354,8 @@
   "selectedCount": "{selected} / {total} selected",
   "@selectedCount": {
     "placeholders": {
-      "selected": {"type": "String"},
-      "total": {"type": "String"}
+      "selected": {"type": "int"},
+      "total": {"type": "int"}
     }
   },
   "shareFiles": "Share files",
@@ -652,7 +652,7 @@
   "playbackSpeedWithValue": "Playback Speed ({speed}x)",
   "@playbackSpeedWithValue": {
     "placeholders": {
-      "speed": {"type": "String"}
+      "speed": {"type": "num"}
     }
   },
   "rememberPosition": "Remember Playback Position",
@@ -779,7 +779,7 @@
   "channelsCount": "{count} channels",
   "@channelsCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {"type": "String"}
     }
   },
   "privateFilesTitle": "Private Files",
@@ -796,5 +796,59 @@
   "unlockButton": "Unlock",
   "setPinButton": "Set",
   "pinSetSuccess": "PIN set successfully",
-  "privateFilesNoFiles": "No private files"
+  "privateFilesNoFiles": "No private files",
+  "trashTitle": "Trash",
+  "trashOpenTrash": "Trash",
+  "trashEmptyShort": "Empty",
+  "trashItemCountShort": "{count} item(s)",
+  "@trashItemCountShort": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "trashEmptyTitle": "Trash is empty",
+  "trashEmptyDesc": "Deleted videos will appear here. Items are kept for 30 days before permanent deletion.",
+  "trashItemCount": "{count} item(s)  •  {size}",
+  "@trashItemCount": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "size": {"type": "String"}
+    }
+  },
+  "trashRestore": "Restore",
+  "trashRestored": "\"{name}\" restored",
+  "@trashRestored": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "trashRestoreFailed": "Restore failed: {error}",
+  "@trashRestoreFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "trashDeleteForever": "Delete forever",
+  "trashDeleteForeverConfirm": "Are you sure? This action cannot be undone.",
+  "trashEmptyTrash": "Empty trash",
+  "trashEmptyTrashConfirm": "Permanently delete {count} item(s)?",
+  "@trashEmptyTrashConfirm": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "trashMovedSingle": "\"{name}\" moved to trash",
+  "@trashMovedSingle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "trashMovedMultiple": "{count} item(s) moved to trash",
+  "@trashMovedMultiple": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "trashMoveFailed": "Failed to move file to trash",
+  "undo": "Undo"
 }

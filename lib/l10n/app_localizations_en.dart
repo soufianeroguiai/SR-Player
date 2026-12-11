@@ -966,7 +966,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noPreviousVideo => 'No previous video';
 
   @override
-  String selectedCount(String selected, String total) {
+  String selectedCount(int selected, int total) {
     return '$selected / $total selected';
   }
 
@@ -1496,7 +1496,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerSettings => 'Player Settings';
 
   @override
-  String playbackSpeedWithValue(String speed) {
+  String playbackSpeedWithValue(num speed) {
     return 'Playback Speed (${speed}x)';
   }
 
@@ -1827,7 +1827,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get graphicEqualizerPanelTitle => 'Graphic Equalizer (10 bands)';
 
   @override
-  String channelsCount(int count) {
+  String channelsCount(String count) {
     return '$count channels';
   }
 
@@ -1875,4 +1875,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privateFilesNoFiles => 'No private files';
+
+  @override
+  String get trashTitle => 'Trash';
+
+  @override
+  String get trashOpenTrash => 'Trash';
+
+  @override
+  String get trashEmptyShort => 'Empty';
+
+  @override
+  String trashItemCountShort(int count) {
+    return '$count item(s)';
+  }
+
+  @override
+  String get trashEmptyTitle => 'Trash is empty';
+
+  @override
+  String get trashEmptyDesc =>
+      'Deleted videos will appear here. Items are kept for 30 days before permanent deletion.';
+
+  @override
+  String trashItemCount(int count, String size) {
+    return '$count item(s)  •  $size';
+  }
+
+  @override
+  String get trashRestore => 'Restore';
+
+  @override
+  String trashRestored(String name) {
+    return '\"$name\" restored';
+  }
+
+  @override
+  String trashRestoreFailed(String error) {
+    return 'Restore failed: $error';
+  }
+
+  @override
+  String get trashDeleteForever => 'Delete forever';
+
+  @override
+  String get trashDeleteForeverConfirm =>
+      'Are you sure? This action cannot be undone.';
+
+  @override
+  String get trashEmptyTrash => 'Empty trash';
+
+  @override
+  String trashEmptyTrashConfirm(int count) {
+    return 'Permanently delete $count item(s)?';
+  }
+
+  @override
+  String trashMovedSingle(String name) {
+    return '\"$name\" moved to trash';
+  }
+
+  @override
+  String trashMovedMultiple(int count) {
+    return '$count item(s) moved to trash';
+  }
+
+  @override
+  String get trashMoveFailed => 'Failed to move file to trash';
+
+  @override
+  String get undo => 'Undo';
 }

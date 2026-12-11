@@ -965,7 +965,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noPreviousVideo => 'لا يوجد فيديو سابق';
 
   @override
-  String selectedCount(String selected, String total) {
+  String selectedCount(int selected, int total) {
     return '$selected / $total محدد';
   }
 
@@ -1494,7 +1494,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get playerSettings => 'إعدادات المشغل';
 
   @override
-  String playbackSpeedWithValue(String speed) {
+  String playbackSpeedWithValue(num speed) {
     return 'سرعة التشغيل (${speed}x)';
   }
 
@@ -1822,7 +1822,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get graphicEqualizerPanelTitle => 'المعادل الرسومي (10 نطاقات)';
 
   @override
-  String channelsCount(int count) {
+  String channelsCount(String count) {
     return '$count قنوات';
   }
 
@@ -1871,4 +1871,74 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get privateFilesNoFiles => 'لا توجد ملفات خاصة';
+
+  @override
+  String get trashTitle => 'سلة المهملات';
+
+  @override
+  String get trashOpenTrash => 'سلة المهملات';
+
+  @override
+  String get trashEmptyShort => 'فارغة';
+
+  @override
+  String trashItemCountShort(int count) {
+    return '$count عنصر';
+  }
+
+  @override
+  String get trashEmptyTitle => 'سلة المهملات فارغة';
+
+  @override
+  String get trashEmptyDesc =>
+      'ستظهر هنا الفيديوهات المحذوفة. تحتفظ السلة بالعناصر لمدة 30 يوماً قبل حذفها نهائياً.';
+
+  @override
+  String trashItemCount(int count, String size) {
+    return '$count عنصر  •  $size';
+  }
+
+  @override
+  String get trashRestore => 'استعادة';
+
+  @override
+  String trashRestored(String name) {
+    return 'تمت استعادة \"$name\"';
+  }
+
+  @override
+  String trashRestoreFailed(String error) {
+    return 'تعذرت الاستعادة: $error';
+  }
+
+  @override
+  String get trashDeleteForever => 'حذف نهائي';
+
+  @override
+  String get trashDeleteForeverConfirm =>
+      'هل أنت متأكد من الحذف النهائي؟ لا يمكن التراجع عن هذا الإجراء.';
+
+  @override
+  String get trashEmptyTrash => 'تفريغ السلة';
+
+  @override
+  String trashEmptyTrashConfirm(int count) {
+    return 'هل تريد حذف $count عنصر نهائياً؟';
+  }
+
+  @override
+  String trashMovedSingle(String name) {
+    return 'نُقل \"$name\" إلى سلة المهملات';
+  }
+
+  @override
+  String trashMovedMultiple(int count) {
+    return 'نُقل $count عنصر إلى سلة المهملات';
+  }
+
+  @override
+  String get trashMoveFailed => 'تعذر نقل الملف إلى سلة المهملات';
+
+  @override
+  String get undo => 'تراجع';
 }
