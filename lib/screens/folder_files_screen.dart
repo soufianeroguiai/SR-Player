@@ -57,6 +57,9 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
     await context.read<LibraryProvider>().addRecent(v.path);
     if (!mounted) return;
     context.read<PlayerProvider>().openVideo(v);
+    // المشغّل الكامل يُعرض في RootScreen أسفل هذه الشاشة، فنغلقها (كما تفعل
+    // المفضلة والأخيرة) وإلا يدور الاتجاه لأفقي والمشغّل مخفي خلفها.
+    Navigator.pop(context);
   }
 
   @override
