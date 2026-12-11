@@ -56,9 +56,12 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
   Future<void> _play(VideoItem v) async {
     await context.read<LibraryProvider>().addRecent(v.path);
     if (!mounted) return;
-    context.read<PlayerProvider>().openVideo(v);
-    // المشغّل الكامل يُعرض في RootScreen أسفل هذه الشاشة، فنغلقها (كما تفعل
-    // المفضلة والأخيرة) وإلا يدور الاتجاه لأفقي والمشغّل مخفي خلفها.
+    final nav = Navigator.of(context);
+    final provider = context.read<PlayerProvider>();
+    provider.openVideo(v);
+    // المشغّل الكامل يُعرض في RootScreen أسفل هذه الشاشة، فنغلقها وإلا يدور
+    // الاتجاه لأفقي والمشغّل مخفي خلفها. ونعيد فتحها عند إغلاق المشغّل.
+    _ReturnToFolder.arm(nav, provider, widget.folderPath, widget.folderName);
     Navigator.pop(context);
   }
 
@@ -837,6 +840,71 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
 }
 
 // ═══════════════════════ حوار إعادة التسمية بنمط ═══════════════════════
+
+/// يعيد فتح شاشة المجلد بعد إغلاق (أو تصغير) المشغّل الذي بدأ منها، ويزيلها
+/// إن عاد المشغّل كاملاً (حتى لا تغطّيه).
+class _ReturnToFolder {
+  static _ReturnToFolder? _active;
+
+  final NavigatorState nav;
+  final PlayerProvider player;
+  final String path;
+  final String name;
+  bool _sawFull = false;
+  MaterialPageRoute<void>? _route;
+  bool _scheduled = false;
+
+  _ReturnToFolder._(this.nav, this.player, this.path, this.name) {
+    player.addListener(_onChange);
+  }
+
+  static void arm(NavigatorState nav, PlayerProvider player, String path,
+      String name) {
+    _active?._dispose();
+    _active = _ReturnToFolder._(nav, player, path, name);
+  }
+
+  bool get _full =>
+      !player.isHidden && !player.isMini && player.currentVideo != null;
+  bool get _closed => player.isHidden || player.currentVideo == null;
+
+  void _onChange() {
+    if (_scheduled) return;
+    _scheduled = true;
+    // ننفّذ بعد انتهاء الإطار الحالي لتفادي تعديل المسارات أثناء البناء.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      _evaluate();
+    });
+  }
+
+  void _evaluate() {
+    if (!nav.mounted) {
+      _dispose();
+      return;
+    }
+    if (_full) {
+      _sawFull = true;
+      final r = _route;
+      if (r != null && r.isActive) nav.removeRoute(r);
+      _route = null;
+      return;
+    }
+    if (!_sawFull) return; // المشغّل لم يظهر بعد (أثناء التهيئة)
+    if (_route == null) {
+      _route = MaterialPageRoute<void>(
+        builder: (_) => FolderFilesScreen(folderPath: path, folderName: name),
+      );
+      nav.push(_route!);
+    }
+    if (_closed) _dispose(); // أُغلق نهائياً: انتهت المهمة
+  }
+
+  void _dispose() {
+    player.removeListener(_onChange);
+    if (identical(_active, this)) _active = null;
+  }
+}
 
 class RenameApplyResult {
   final List<RenamePreview> previews;
