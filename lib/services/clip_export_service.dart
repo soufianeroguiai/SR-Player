@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
 
-/// قص مقطع فيديو أو استخراج GIF بين نقطتين، ثم حفظه في المعرض.
 class ClipExportService {
   static String _sec(Duration d) =>
       (d.inMilliseconds / 1000).toStringAsFixed(3);
@@ -28,8 +27,18 @@ class ClipExportService {
         .timeout(const Duration(minutes: 10), onTimeout: () => false);
   }
 
-  /// نسخة عامة لتشغيل أمر ffmpeg والتحقق من الملف الناتج (تستعملها خدمات أخرى).
   static Future<bool> run(String cmd) => _run(cmd);
+
+  /// يلغي كل جلسات FFmpeg النشطة. تُستخدم من شاشة الدمج الدفعي.
+  /// ملاحظة: هذا يلغي أي عملية FFmpeg أخرى نشطة (thumbnail / music meta).
+  static Future<void> cancelAll() async {
+    try {
+      await FFmpegKit.cancel();
+    } catch (e) {
+      debugPrint('ClipExportService.cancelAll: $e');
+    }
+  }
+
   static Future<bool> fileOk(String path) => _fileOk(path);
 
   static Future<bool> _fileOk(String path) async {
@@ -37,7 +46,6 @@ class ClipExportService {
     return await f.exists() && await f.length() > 0;
   }
 
-  /// اسم آمن للحفظ: بلا امتداد ولا رموز خاصة.
   static String safeBase(String name) => name
       .replaceAll(RegExp(r'\.[^.]+$'), '')
       .replaceAll(RegExp(r'[^\w\-\u0600-\u06FF ]'), '_');
@@ -59,13 +67,10 @@ class ClipExportService {
       case 'flac':
         return 'audio/flac';
       default:
-        return 'audio/mp4'; // m4a
+        return 'audio/mp4';
     }
   }
 
-  /// يقص الصوت بين [start] و[start+length] إلى ملف مؤقت (على المتصل حذفه).
-  /// [preferCopy]: نسخ مباشر بلا إعادة ترميز إن كان الامتداد مدعوماً (للأغاني)،
-  /// وإلا (أو عند الفشل) AAC داخل m4a بمعدل [kbps]. يعمل أيضاً لاستخراج صوت فيديو.
   static Future<({String path, String ext})?> cutAudio({
     required String input,
     required Duration start,
@@ -108,8 +113,6 @@ class ClipExportService {
     }
   }
 
-  /// [accurate] = false: نسخ مباشر بلا إعادة ترميز (فوري لكن قد يبدأ من أقرب
-  /// إطار مفتاحي قبل النقطة). true: إعادة ترميز بقص دقيق (أبطأ).
   static Future<bool> export({
     required String input,
     required String name,

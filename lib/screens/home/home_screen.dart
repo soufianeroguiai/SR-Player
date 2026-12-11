@@ -19,6 +19,8 @@ import '../../l10n/stream_strings.dart';
 import '../../widgets/stream_url_dialog.dart';
 import '../clip_editor_screen.dart';
 import '../subtitle_merge_screen.dart';
+import '../subtitle_batch_merge_screen.dart';
+import '../folder_files_screen.dart';
 import '../settings/settings_screen.dart';
 import '../info_screen.dart';
 import '../playlist_screen.dart';
@@ -47,7 +49,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen>
     with TickerProviderStateMixin {
   int _currentIndex = 0;
-  String? _browsingFolder;
   _LibrarySubFilter _subFilter = _LibrarySubFilter.videos;
   bool _musicVisited = false;
   bool _compactSearch = false;
@@ -293,6 +294,8 @@ class _HomeScreenState extends State<HomeScreen>
     });
   }
 
+  // ── Search & Sort ──
+
   Future<void> _openSearch(LibraryProvider lib, AppLocalizations t) async {
     await _searchController.forward();
     await _searchController.reverse();
@@ -349,23 +352,28 @@ class _HomeScreenState extends State<HomeScreen>
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Material(
-                color: selected ? cs.primaryContainer : cs.surfaceContainerHigh,
+                color: selected
+                    ? cs.primaryContainer
+                    : cs.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(18),
                 clipBehavior: Clip.antiAlias,
                 child: ListTile(
                   leading: Icon(
                     icon,
-                    color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                    color:
+                        selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
                   ),
                   title: Text(
                     title,
                     style: TextStyle(
                       color: selected ? cs.onPrimaryContainer : cs.onSurface,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight:
+                          selected ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                   trailing: selected
-                      ? Icon(Icons.check_rounded, color: cs.onPrimaryContainer)
+                      ? Icon(Icons.check_rounded,
+                          color: cs.onPrimaryContainer)
                       : null,
                   onTap: () {
                     onTap();
@@ -479,6 +487,21 @@ class _HomeScreenState extends State<HomeScreen>
             }
           },
         ),
+        if (selectedCount > 1)
+          IconButton(
+            icon: Icon(Icons.merge_type_rounded, color: cs.onPrimaryContainer),
+            tooltip: StreamStrings.of(context).batchMergeTitle,
+            onPressed: () {
+              final videos = _selectedVideos.toList();
+              setState(() => _selectedVideos.clear());
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SubtitleBatchMergeScreen(videos: videos),
+                ),
+              );
+            },
+          ),
         IconButton(
           icon: Icon(Icons.share_rounded, color: cs.onPrimaryContainer),
           onPressed: () {
@@ -608,7 +631,8 @@ class _HomeScreenState extends State<HomeScreen>
                           child: LayoutBuilder(
                             builder: (context, constraints) {
                               final total = constraints.maxWidth;
-                              final selectedWidth = math.max(total * 0.34, 92.0);
+                              final selectedWidth =
+                                  math.max(total * 0.34, 92.0);
                               final otherWidth =
                                   (total - selectedWidth) / (tabs.length - 1);
                               double widthOf(int i) =>
@@ -633,7 +657,6 @@ class _HomeScreenState extends State<HomeScreen>
                                   if (i != _currentIndex) {
                                     setState(() {
                                       _currentIndex = i;
-                                      if (i == 0) _browsingFolder = null;
                                       _privateFilesUnlocked = false;
                                     });
                                   }
@@ -647,12 +670,11 @@ class _HomeScreenState extends State<HomeScreen>
                                       behavior: HitTestBehavior.opaque,
                                       onTap: () => setState(() {
                                         _currentIndex = index;
-                                        if (index == 0) _browsingFolder = null;
                                         _privateFilesUnlocked = false;
                                       }),
                                       child: AnimatedContainer(
-                                        duration:
-                                            const Duration(milliseconds: 260),
+                                        duration: const Duration(
+                                            milliseconds: 260),
                                         curve: Curves.easeOutCubic,
                                         width: widthOf(index),
                                         height: 48,
@@ -709,7 +731,6 @@ class _HomeScreenState extends State<HomeScreen>
                             if (tab != null && mounted) {
                               setState(() {
                                 _currentIndex = tab;
-                                if (tab == 0) _browsingFolder = null;
                                 _privateFilesUnlocked = false;
                               });
                             }
@@ -783,8 +804,9 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _gridTogglePill(ColorScheme cs, SettingsProvider settings) {
-    final isGrid =
-        _currentIndex == 0 ? settings.libraryGridView : settings.foldersGridView;
+    final isGrid = _currentIndex == 0
+        ? settings.libraryGridView
+        : settings.foldersGridView;
     void toggleGrid() {
       if (_currentIndex == 0) {
         settings.setLibraryGridView(!isGrid);
@@ -879,7 +901,7 @@ class _HomeScreenState extends State<HomeScreen>
     final titles = [t.libraryTab, t.myFilesTab, t.musicTab];
     final title =
         _currentIndex < titles.length ? titles[_currentIndex] : t.appTitle;
-    final showChips = _currentIndex == 0 && _browsingFolder == null;
+    final showChips = _currentIndex == 0;
     final inPrivateMode = _subFilter == _LibrarySubFilter.privateFile &&
         _privateFilesUnlocked;
 
@@ -1312,14 +1334,11 @@ class _HomeScreenState extends State<HomeScreen>
 
     if (_currentIndex == 2) _musicVisited = true;
     return PopScope(
-      canPop:
-          !isSelectionMode && !(_currentIndex == 0 && _browsingFolder != null),
+      canPop: !isSelectionMode,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (isSelectionMode) {
           setState(() => _selectedVideos.clear());
-        } else if (_browsingFolder != null) {
-          setState(() => _browsingFolder = null);
         }
       },
       child: Scaffold(
@@ -1365,64 +1384,29 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _buildFoldersTab(
       LibraryProvider lib, SettingsProvider settings, AppLocalizations t) {
-    final cs = Theme.of(context).colorScheme;
-    if (_browsingFolder != null) {
-      final folderVideos = _sorted(
-          lib.videos.where((v) => v.folder == _browsingFolder).toList());
-      return Column(children: [
-        Container(
-          color: cs.surface,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: Row(children: [
-            IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () => setState(() => _browsingFolder = null),
-                tooltip: t.backToFolders),
-            const SizedBox(width: 4),
-            Expanded(
-              child: Text(_browsingFolder!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurface)),
-            ),
-            Text(t.videosCount(folderVideos.length),
-                style:
-                    TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
-            const SizedBox(width: 8),
-            _gridTogglePill(cs, settings),
-            const SizedBox(width: 6),
-            _sortActionPill(cs),
-          ]),
-        ),
-        const SizedBox(height: 6),
-        Expanded(
-            child: LibraryTab(
-          videos: folderVideos,
-          gridView: settings.foldersGridView,
-          onOpen: _openPlayer,
-          onMore: _buildVideoOptionsSheet,
-          onDismiss: _handleDismissVideo,
-          onFavoriteSwipe: _handleFavoriteSwipe,
-          loading: false,
-          selectedVideos: _selectedVideos,
-          onSelectionToggle: _toggleSelection,
-          t: t,
-          seriesView: _subFilter == _LibrarySubFilter.series,
-          onSeriesViewChanged: (value) => setState(() => _subFilter = value
-              ? _LibrarySubFilter.series
-              : _LibrarySubFilter.videos),
-        )),
-      ]);
-    }
     return RefreshIndicator(
         onRefresh: _refreshLibrary,
         child: FoldersTab(
             byFolder: lib.byFolder,
             gridView: settings.foldersGridView,
-            onTap: (folder) => setState(() => _browsingFolder = folder),
+            onTap: (folder) {
+              final sample = lib.videos
+                  .where((v) => v.folder == folder)
+                  .firstOrNull;
+              if (sample == null) return;
+              final folderPath =
+                  sample.path.substring(0, sample.path.lastIndexOf('/'));
+
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => FolderFilesScreen(
+                    folderPath: folderPath,
+                    folderName: folder,
+                  ),
+                ),
+              );
+            },
             onMore: _buildFolderOptionsSheet,
             t: t));
   }
@@ -1607,9 +1591,12 @@ class _HomeScreenState extends State<HomeScreen>
                       ? Icons.visibility_rounded
                       : Icons.visibility_off_rounded,
                   title: isHidden ? t.unhide : t.hide,
-                  iconBg: isHidden ? cs.secondaryContainer : cs.errorContainer,
-                  iconColor:
-                      isHidden ? cs.onSecondaryContainer : cs.onErrorContainer,
+                  iconBg: isHidden
+                      ? cs.secondaryContainer
+                      : cs.errorContainer,
+                  iconColor: isHidden
+                      ? cs.onSecondaryContainer
+                      : cs.onErrorContainer,
                   onTap: () {
                     Navigator.pop(context);
                     isHidden
@@ -1685,6 +1672,26 @@ class _HomeScreenState extends State<HomeScreen>
                     if (folderVideos.isNotEmpty) {
                       _openPlayer(folderVideos.first);
                     }
+                  }),
+              _sheetTile(
+                  icon: Icons.folder_open_rounded,
+                  title: StreamStrings.of(context).batchMergeTitle,
+                  iconBg: cs.secondaryContainer,
+                  iconColor: cs.onSecondaryContainer,
+                  onTap: () {
+                    Navigator.pop(context);
+                    final sample = folderVideos.first;
+                    final folderPath = sample.path
+                        .substring(0, sample.path.lastIndexOf('/'));
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => FolderFilesScreen(
+                          folderPath: folderPath,
+                          folderName: folderName,
+                        ),
+                      ),
+                    );
                   }),
               _sheetTile(
                   icon: Icons.shuffle_rounded,
