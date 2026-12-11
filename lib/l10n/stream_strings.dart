@@ -309,6 +309,46 @@ class StreamStrings {
   String get retryButton => _t('إعادة المحاولة', 'Retry', 'Réessayer');
   String get renameBatchTitle => _t('إعادة تسمية جماعية', 'Batch rename', 'Renommer en lot');
 
+  // ── إجراءات الفيديو (قائمة ⋮ وشريط التحديد) ──
+  String get actPlay => _t('تشغيل', 'Play', 'Lire');
+  String get actInfo => _t('الخصائص', 'Properties', 'Propriétés');
+  String get actFavorite => _t('إضافة إلى المفضلة', 'Add to favorites', 'Ajouter aux favoris');
+  String get actUnfavorite => _t('إزالة من المفضلة', 'Remove from favorites', 'Retirer des favoris');
+  String get actAddToPlaylist => _t('إضافة إلى قائمة تشغيل', 'Add to playlist', 'Ajouter à une liste');
+  String get actRename => _t('إعادة تسمية', 'Rename', 'Renommer');
+  String get actShare => _t('مشاركة', 'Share', 'Partager');
+  String get actCopyPath => _t('نسخ المسار', 'Copy path', 'Copier le chemin');
+  String get actOpenFolder => _t('فتح في مدير الملفات', 'Open in file manager', 'Ouvrir dans le gestionnaire');
+  String get actHide => _t('إخفاء', 'Hide', 'Masquer');
+  String get actUnhide => _t('إظهار', 'Unhide', 'Afficher');
+  String get actDelete => _t('حذف', 'Delete', 'Supprimer');
+  String get actCopiedPath => _t('تم نسخ المسار', 'Path copied', 'Chemin copié');
+  String get actFolderOpenFailed => _t('تعذّر فتح مدير الملفات', 'Could not open file manager', "Impossible d'ouvrir le gestionnaire");
+  String get actNewPlaylist => _t('قائمة تشغيل جديدة', 'New playlist', 'Nouvelle liste');
+  String get actPlaylistNameHint => _t('اسم القائمة', 'Playlist name', 'Nom de la liste');
+  String get actCreate => _t('إنشاء', 'Create', 'Créer');
+  String get actNoPlaylists => _t('لا توجد قوائم بعد', 'No playlists yet', 'Aucune liste');
+  String actAddedToPlaylist(int n, String name) => _t('أُضيف $n إلى «$name»', 'Added $n to "$name"', '$n ajouté(s) à « $name »');
+  String get actDeleteConfirmTitle => _t('نقل إلى سلة المحذوفات؟', 'Move to trash?', 'Déplacer vers la corbeille ?');
+  String actDeleteConfirmBody(int n) => _t('سيُنقل $n ملفات إلى السلة ويمكن استعادتها', '$n files will be moved to trash and can be restored', '$n fichiers iront à la corbeille (restaurables)');
+  String actMovedToTrash(int n) => _t('نُقل $n إلى السلة', '$n moved to trash', '$n déplacé(s) vers la corbeille');
+  String get actUndo => _t('تراجع', 'Undo', 'Annuler');
+  String actHiddenDone(int n) => _t('تم إخفاء $n', '$n hidden', '$n masqué(s)');
+  String actFavDone(int n, bool added) => added
+      ? _t('أُضيف $n إلى المفضلة', '$n added to favorites', '$n ajouté(s) aux favoris')
+      : _t('أُزيل $n من المفضلة', '$n removed from favorites', '$n retiré(s) des favoris');
+  String get actMore => _t('المزيد', 'More', 'Plus');
+  String get actPlaySelected => _t('تشغيل', 'Play', 'Lire');
+  String get actGrid => _t('عرض شبكي', 'Grid view', 'Vue grille');
+  String get actList => _t('عرض قائمة', 'List view', 'Vue liste');
+  String get actSort => _t('الفرز', 'Sort', 'Trier');
+  String get actAutoPairTitle => _t('ربط الترجمات تلقائياً', 'Auto-pair subtitles', 'Associer les sous-titres');
+  String get actAutoPairHint => _t(
+      'يعيد تسمية ملفات الترجمة لتطابق أسماء الفيديوهات، فيحمّلها المشغّل تلقائياً',
+      'Renames subtitle files to match video names so the player loads them automatically',
+      'Renomme les sous-titres comme les vidéos pour un chargement automatique');
+  String get actSelectAll => _t('تحديد الكل', 'Select all', 'Tout sélectionner');
+
   // ── وضع الصوت فقط ──
   String get audioOnlyTitle =>
       _t('وضع الصوت فقط', 'Audio only', 'Audio uniquement');

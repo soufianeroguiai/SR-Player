@@ -41,6 +41,11 @@ class PlayerControlService {
   Timer? _sleepTimer;
   Timer? _rewindTimer;
   List<VideoItem>? _preShuffleQueue;
+
+  /// قائمة تشغيل مخصّصة (مثل الفيديوهات المحددة في شاشة المجلد). تُضبط قبل
+  /// openVideo وتُلتقط عند أول بناء للطابور.
+  static List<VideoItem>? pendingQueue;
+  List<VideoItem>? _customQueue;
   final List<StreamSubscription> _playerSubscriptions = [];
 
   void Function(VideoItem newVideo)? onVideoChanged;
@@ -525,7 +530,13 @@ class PlayerControlService {
   }
 
   void buildPlaybackQueue() {
-    final candidates = libraryProvider.playlistsContaining(video.path);
+    _customQueue ??= PlayerControlService.pendingQueue;
+    PlayerControlService.pendingQueue = null;
+    final custom = _customQueue;
+    final useCustom = custom != null && custom.any((v) => v.path == video.path);
+    final candidates = useCustom
+        ? const <Playlist>[]
+        : libraryProvider.playlistsContaining(video.path);
     Playlist? containingPlaylist;
     if (candidates.isNotEmpty) {
       Playlist? remembered;
@@ -542,7 +553,9 @@ class PlayerControlService {
     }
 
     List<VideoItem> queue;
-    if (containingPlaylist != null) {
+    if (useCustom) {
+      queue = List<VideoItem>.of(custom);
+    } else if (containingPlaylist != null) {
       queue = containingPlaylist.videoPaths
           .map((path) =>
               libraryProvider.allVideos.where((v) => v.path == path).firstOrNull)
