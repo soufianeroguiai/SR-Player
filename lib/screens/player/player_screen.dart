@@ -1202,38 +1202,36 @@ class _PlayerScreenState extends State<PlayerScreen>
           onSetFitMode: _setFitMode,
           onEnterPip: () async => PipService.enter(),
           onShowInfo: () {
-  _state.currentMenu = ActiveMenu.none;
-  _state.notifyListeners();
+            _state.currentMenu = ActiveMenu.none;
+            _state.notifyListeners();
 
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => InfoScreen(video: _currentVideo),
-    ),
-  );
-},
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => InfoScreen(video: _currentVideo),
+              ),
+            );
+          },
+          onRenameVideo: () async {
+            _state.currentMenu = ActiveMenu.none;
+            _state.notifyListeners();
 
-onRenameVideo: () async {
-  _state.currentMenu = ActiveMenu.none;
-  _state.notifyListeners();
+            final updated = await showSmartRenameSheet(
+              context,
+              video: _currentVideo,
+            );
 
-  final updated = await showSmartRenameSheet(
-    context,
-    video: _currentVideo,
-  );
+            if (!mounted || updated == null) return;
 
-  if (!mounted || updated == null) return;
+            setState(() {
+              _currentVideo = updated;
+            });
 
-  setState(() {
-    _currentVideo = updated;
-  });
-
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text('تمت إعادة التسمية إلى: ${updated.name}'),
-    ),
-  );
-},
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('تمت إعادة التسمية إلى: ${updated.name}'),
+              ),
+            );
           },
           onSleepTimer: _showTimerPicker,
           onShowSpeedPicker: () {
@@ -1464,8 +1462,7 @@ onRenameVideo: () async {
     );
   }
 
-  // ────── الجزء الثاني في الرسالة التالية ──────
-    @override
+  @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
