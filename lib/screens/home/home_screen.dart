@@ -568,11 +568,7 @@ class _HomeScreenState extends State<HomeScreen>
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              final moved = <TrashItem>[];
-              for (final v in videos) {
-                final item = await TrashService.instance.moveToTrash(v);
-                if (item != null) moved.add(item);
-              }
+              final moved = await TrashService.instance.moveManyToTrash(videos);
               if (!mounted) return;
               await context.read<LibraryProvider>().scan();
               if (!mounted) return;
@@ -1998,11 +1994,7 @@ class _HomeScreenState extends State<HomeScreen>
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              final moved = <TrashItem>[];
-              for (final v in videos) {
-                final item = await TrashService.instance.moveToTrash(v);
-                if (item != null) moved.add(item);
-              }
+              final moved = await TrashService.instance.moveManyToTrash(videos);
               if (!mounted) return;
               await context.read<LibraryProvider>().scan();
               if (!mounted) return;

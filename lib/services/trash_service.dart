@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:photo_manager/photo_manager.dart';
 import '../models/trash_item.dart';
 import '../models/video_item.dart';
+import 'media_delete.dart';
 
 class TrashService {
   TrashService._();
@@ -96,46 +98,89 @@ class TrashService {
   }
 
   Future<TrashItem?> moveToTrash(VideoItem video) async {
+    final r = await moveManyToTrash([video]);
+    return r.isEmpty ? null : r.first;
+  }
+
+  /// ينقل عدة ملفات إلى سلة التطبيق. على أندرويد 11+ لا يستطيع التطبيق حذف
+  /// ملفات تطبيقات أخرى مباشرة، فنحفظ نسخة في السلة ثم نطلب من النظام حذف
+  /// الأصول كلها بنافذة تأكيد واحدة. الملفات التي لم يُحذف أصلها تُزال نسختها.
+  Future<List<TrashItem>> moveManyToTrash(List<VideoItem> videos) async {
     await ensureLoaded();
-    try {
-      final src = File(video.path);
-      if (!await src.exists()) return null;
+    final done = <TrashItem>[];
+    final pending = <TrashItem>[];
+    final dir = await _getTrashDir();
 
-      final dir = await _getTrashDir();
-      final id = DateTime.now().microsecondsSinceEpoch.toString();
-      final safeName = _sanitizeName(video.name);
-      final dotIdx = safeName.lastIndexOf('.');
-      final baseName = dotIdx > 0 ? safeName.substring(0, dotIdx) : safeName;
-      final ext = dotIdx > 0 ? safeName.substring(dotIdx) : '';
-      final trashName = '${id}_$baseName$ext';
-      final dst = File('${dir.path}/$trashName');
-
+    for (final video in videos) {
+      File? dst;
       try {
-        await src.rename(dst.path);
-      } on FileSystemException {
-        await src.copy(dst.path);
-        await src.delete();
+        final src = File(video.path);
+        if (!await src.exists()) continue;
+
+        final id =
+            '${DateTime.now().microsecondsSinceEpoch}_${done.length + pending.length}';
+        final safeName = _sanitizeName(video.name);
+        final dotIdx = safeName.lastIndexOf('.');
+        final baseName = dotIdx > 0 ? safeName.substring(0, dotIdx) : safeName;
+        final ext = dotIdx > 0 ? safeName.substring(dotIdx) : '';
+        dst = File('${dir.path}/${id}_$baseName$ext');
+
+        var renamed = false;
+        try {
+          await src.rename(dst.path);
+          renamed = true;
+        } on FileSystemException {
+          await src.copy(dst.path);
+        }
+        if (!await dst.exists()) continue;
+
+        var originalGone = renamed;
+        if (!renamed) {
+          try {
+            await src.delete();
+          } on FileSystemException {
+            // لا صلاحية لحذف الملف مباشرة: سنطلبه من النظام لاحقاً
+          }
+          originalGone = !await src.exists();
+        }
+
+        final item = TrashItem(
+          id: id,
+          originalPath: video.path,
+          trashPath: dst.path,
+          name: video.name,
+          size: await dst.length(),
+          deletedAt: DateTime.now(),
+          folder: video.folder,
+        );
+        (originalGone ? done : pending).add(item);
+      } catch (e) {
+        debugPrint('TrashService.moveManyToTrash: $e');
+        try {
+          if (dst != null && await dst.exists()) await dst.delete();
+        } catch (_) {}
       }
-
-      if (!await dst.exists()) return null;
-
-      final item = TrashItem(
-        id: id,
-        originalPath: video.path,
-        trashPath: dst.path,
-        name: video.name,
-        size: await dst.length(),
-        deletedAt: DateTime.now(),
-        folder: video.folder,
-      );
-
-      _items.insert(0, item);
-      await _saveIndex();
-      return item;
-    } catch (e) {
-      debugPrint('TrashService.moveToTrash: $e');
-      return null;
     }
+
+    if (pending.isNotEmpty) {
+      await MediaDelete.request(pending.map((i) => i.originalPath).toList());
+      for (final item in pending) {
+        if (!await File(item.originalPath).exists()) {
+          done.add(item);
+        } else {
+          // رفض المستخدم أو فشل الحذف: لا نترك نسخة يتيمة في السلة
+          try {
+            await File(item.trashPath).delete();
+          } catch (_) {}
+        }
+      }
+    }
+
+    if (done.isNotEmpty) {
+      _items.insertAll(0, done);
+      await _saveIndex();
+    }
+    return done;
   }
 
   Future<bool> restoreItem(TrashItem item) async {
@@ -165,8 +210,18 @@ class TrashService {
       try {
         await src.rename(targetPath);
       } on FileSystemException {
-        await src.copy(targetPath);
-        await src.delete();
+        try {
+          await src.copy(targetPath);
+          await src.delete();
+        } on FileSystemException {
+          // المجلد الأصلي غير قابل للكتابة (أندرويد 11+): نحفظه في المعرض
+          final asset = await PhotoManager.editor
+              .saveVideo(src, title: item.name);
+          if (asset == null) return false;
+          try {
+            await src.delete();
+          } catch (_) {}
+        }
       }
 
       _items.removeWhere((e) => e.id == item.id);

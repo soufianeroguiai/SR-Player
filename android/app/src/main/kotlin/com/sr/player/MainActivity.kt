@@ -1,6 +1,8 @@
 package com.sr.player
 
+import android.app.Activity
 import android.app.PictureInPictureParams
+import android.content.ContentUris
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.Matrix
@@ -142,6 +144,51 @@ class MainActivity : FlutterActivity() {
                     val kind = call.argument<String>("kind") ?: "ringtone"
                     result.success(if (uri == null) false else setDefaultRingtone(uri, kind))
                 }
+                "requestDeleteFiles" -> {
+                    val paths = call.argument<List<String>>("paths") ?: emptyList()
+                    if (Build.VERSION.SDK_INT < 30 || paths.isEmpty()) {
+                        // أندرويد 10 فأقل: الحذف المباشر متاح، ولا نافذة نظام
+                        result.success(false)
+                    } else {
+                        try {
+                            val uris = ArrayList<Uri>()
+                            val collections = listOf(
+                                MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL),
+                                MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL),
+                                MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
+                            )
+                            for (p in paths) {
+                                for (coll in collections) {
+                                    var found = false
+                                    contentResolver.query(
+                                        coll,
+                                        arrayOf(MediaStore.MediaColumns._ID),
+                                        MediaStore.MediaColumns.DATA + "=?",
+                                        arrayOf(p),
+                                        null
+                                    )?.use { c ->
+                                        if (c.moveToFirst()) {
+                                            uris.add(ContentUris.withAppendedId(coll, c.getLong(0)))
+                                            found = true
+                                        }
+                                    }
+                                    if (found) break
+                                }
+                            }
+                            if (uris.isEmpty()) {
+                                result.success(false)
+                            } else {
+                                val pi = MediaStore.createDeleteRequest(contentResolver, uris)
+                                pendingDelete?.success(false)
+                                pendingDelete = result
+                                startIntentSenderForResult(pi.intentSender, REQ_DELETE, null, 0, 0, 0)
+                            }
+                        } catch (e: Exception) {
+                            pendingDelete = null
+                            result.success(false)
+                        }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -223,6 +270,18 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             null
         }
+    }
+
+    private var pendingDelete: MethodChannel.Result? = null
+    private val REQ_DELETE = 4711
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQ_DELETE) {
+            pendingDelete?.success(resultCode == Activity.RESULT_OK)
+            pendingDelete = null
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     // ───────────────────────── الصوتيات: حفظ في المكتبة وتعيين النغمة ─────────────────────────
