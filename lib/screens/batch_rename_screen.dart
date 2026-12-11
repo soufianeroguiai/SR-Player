@@ -35,6 +35,8 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
   void initState() {
     super.initState();
     _orderedVideos = List<VideoItem>.from(widget.videos);
+    // Keep one dedicated TV-series naming rule as the primary naming pattern.
+    _rules.add(_createSeriesRule());
     _applySort();
     _loadPresets();
   }
@@ -78,6 +80,22 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     });
   }
 
+  RenameOperationRule _createSeriesRule() => RenameOperationRule(
+        id: 'series_pattern_${DateTime.now().microsecondsSinceEpoch}',
+        type: RenameOperationType.tvSeries,
+      )..enabled = false;
+
+  RenameOperationRule get _seriesRule {
+    return _rules.firstWhere(
+      (rule) => rule.type == RenameOperationType.tvSeries,
+      orElse: () {
+        final rule = _createSeriesRule();
+        _rules.insert(0, rule);
+        return rule;
+      },
+    );
+  }
+
   void _applyPreset(RenamePreset preset) {
     setState(() {
       _selectedPresetId = preset.id;
@@ -90,13 +108,17 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             ),
           ),
         );
+      if (!_rules.any((r) => r.type == RenameOperationType.tvSeries)) {
+        _rules.insert(0, _createSeriesRule());
+      }
     });
   }
 
   Future<void> _saveCurrentAsPresetDialog() async {
-    if (_rules.isEmpty) {
+    if (_rules.where((r) => r.type != RenameOperationType.tvSeries).isEmpty &&
+        _seriesRule.seriesName.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('أضف عملية واحدة على الأقل لحفظ القالب.')),
+        const SnackBar(content: Text('أدخل اسماً أو أضف عملية قبل حفظ القالب.')),
       );
       return;
     }
@@ -139,6 +161,10 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
   }
 
   void _addOperation(RenameOperationType type) {
+    if (type == RenameOperationType.tvSeries &&
+        _rules.any((r) => r.type == RenameOperationType.tvSeries)) {
+      return;
+    }
     final idx = _rules.length;
     final id = 'op_${type.name}_${DateTime.now().microsecondsSinceEpoch}_$idx';
     setState(() {
@@ -170,7 +196,10 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
                     ),
               ),
               const SizedBox(height: 12),
-              for (final type in RenameOperationType.values)
+              for (final type in RenameOperationType.values.where(
+                (type) => type != RenameOperationType.tvSeries ||
+                    !_rules.any((r) => r.type == RenameOperationType.tvSeries),
+              ))
                 ListTile(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -346,6 +375,9 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
               ],
             ),
           ),
+
+          // Primary naming pattern: the series name is entered here, not as a Prefix operation.
+          _buildNamingPatternCard(cs),
 
           // التبديل بين تبويب المعاينة/الملفات وتبويب العمليات
           Padding(
@@ -626,8 +658,137 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     );
   }
 
+  Widget _buildNamingPatternCard(ColorScheme cs) {
+    final rule = _seriesRule;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Symbols.text_fields_rounded, color: cs.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Naming Pattern',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          )),
+                ),
+                Text('الاسم الأساسي',
+                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              key: ValueKey('series_name_${rule.id}'),
+              initialValue: rule.seriesName,
+              enabled: !_executing,
+              decoration: const InputDecoration(
+                labelText: 'اسم الفيلم أو المسلسل',
+                hintText: 'مثال: Breaking Bad',
+                prefixIcon: Icon(Symbols.edit_rounded),
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (value) => setState(() {
+                rule.seriesName = value;
+                rule.enabled = value.trim().isNotEmpty;
+              }),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    key: ValueKey('season_${rule.id}'),
+                    initialValue: rule.seasonNumber.toString().padLeft(2, '0'),
+                    enabled: !_executing,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'الموسم',
+                      prefixText: 'S',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onChanged: (value) => setState(() =>
+                        rule.seasonNumber = int.tryParse(value) ?? 1),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    key: ValueKey('episode_${rule.id}'),
+                    initialValue: rule.startEpisode.toString().padLeft(2, '0'),
+                    enabled: !_executing,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'بداية الحلقة',
+                      prefixText: 'E',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onChanged: (value) => setState(() =>
+                        rule.startEpisode = int.tryParse(value) ?? 1),
+                  ),
+                ),
+              ],
+            ),
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: const Text('استخراج أرقام الحلقات من الأسماء الأصلية إن أمكن',
+                  style: TextStyle(fontSize: 12)),
+              value: rule.extractExistingEpisode,
+              onChanged: _executing
+                  ? null
+                  : (value) => setState(() =>
+                      rule.extractExistingEpisode = value ?? false),
+            ),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Icon(Symbols.visibility_rounded, color: cs.primary, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${rule.seriesName.trim().isEmpty ? 'اسم العمل' : rule.seriesName.trim()} - S${rule.seasonNumber.toString().padLeft(2, '0')}E${rule.startEpisode.toString().padLeft(2, '0')}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: cs.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text('.ext', style: TextStyle(color: cs.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'يُحافظ التطبيق على امتداد كل ملف الأصلي تلقائياً. لا تضف Prefix بالاسم نفسه مرة أخرى.',
+              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildOperationsEditor(ColorScheme cs) {
-    if (_rules.isEmpty) {
+    final editableRules = _rules
+        .where((rule) => rule.type != RenameOperationType.tvSeries)
+        .toList();
+    if (editableRules.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -659,17 +820,19 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
 
     return ReorderableListView.builder(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 92),
-      itemCount: _rules.length,
+      itemCount: editableRules.length,
       onReorder: (oldIndex, newIndex) {
         setState(() {
           var target = newIndex;
           if (target > oldIndex) target -= 1;
-          final moved = _rules.removeAt(oldIndex);
-          _rules.insert(target, moved);
+          final moved = editableRules.removeAt(oldIndex);
+          editableRules.insert(target, moved);
+          final series = _rules.where((r) => r.type == RenameOperationType.tvSeries).toList();
+          _rules..clear()..addAll(series)..addAll(editableRules);
         });
       },
       itemBuilder: (context, index) {
-        final rule = _rules[index];
+        final rule = editableRules[index];
         return Card(
           key: ValueKey(rule.id),
           margin: const EdgeInsets.only(bottom: 10),
@@ -701,7 +864,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
                     IconButton(
                       icon: Icon(Symbols.delete_outline_rounded,
                           color: cs.error, size: 20),
-                      onPressed: () => setState(() => _rules.removeAt(index)),
+                      onPressed: () => setState(() => _rules.remove(rule)),
                     ),
                   ],
                 ),
