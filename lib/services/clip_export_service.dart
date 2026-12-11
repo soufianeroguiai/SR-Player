@@ -12,7 +12,8 @@ class ClipExportService {
   static Future<bool> _run(String cmd) async {
     final done = Completer<bool>();
     try {
-      await FFmpegKit.executeAsync(cmd, onComplete: (session) async {
+      final started = await FFmpegKit.executeAsync(cmd, onComplete: (session) async {
+        _active.remove(session);
         try {
           final rc = await session.getReturnCode();
           if (!done.isCompleted) done.complete(ReturnCode.isSuccess(rc));
@@ -20,6 +21,7 @@ class ClipExportService {
           if (!done.isCompleted) done.complete(false);
         }
       });
+      if (!done.isCompleted) _active.add(started);
     } catch (_) {
       return false;
     }
@@ -27,13 +29,19 @@ class ClipExportService {
         .timeout(const Duration(minutes: 10), onTimeout: () => false);
   }
 
+  /// الجلسات النشطة التي بدأتها هذه الخدمة (لإلغائها لاحقاً).
+  static final Set<FFmpegSession> _active = {};
+
   static Future<bool> run(String cmd) => _run(cmd);
 
   /// يلغي كل جلسات FFmpeg النشطة. تُستخدم من شاشة الدمج الدفعي.
   /// ملاحظة: هذا يلغي أي عملية FFmpeg أخرى نشطة (thumbnail / music meta).
   static Future<void> cancelAll() async {
     try {
-      await FFmpegKit.cancel();
+      for (final s in _active.toList()) {
+        s.cancel();
+      }
+      _active.clear();
     } catch (e) {
       debugPrint('ClipExportService.cancelAll: $e');
     }

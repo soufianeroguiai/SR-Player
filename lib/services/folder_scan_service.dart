@@ -99,7 +99,7 @@ class FolderScanService {
         (s) =>
             s.baseName.toLowerCase() == v.baseName.toLowerCase() &&
             !usedSubs.contains(s.path),
-        orElse: () => const FolderFile(
+        orElse: () => FolderFile(
           path: '', name: '', baseName: '', ext: '',
           kind: FolderFileKind.subtitle, size: 0,
           modified: DateTime.fromMillisecondsSinceEpoch(0),
@@ -117,7 +117,7 @@ class FolderScanService {
       final nv = normalize(v.baseName);
       final match = subs.firstWhere(
         (s) => normalize(s.baseName) == nv && !usedSubs.contains(s.path),
-        orElse: () => const FolderFile(
+        orElse: () => FolderFile(
           path: '', name: '', baseName: '', ext: '',
           kind: FolderFileKind.subtitle, size: 0,
           modified: DateTime.fromMillisecondsSinceEpoch(0),

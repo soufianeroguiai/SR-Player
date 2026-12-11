@@ -304,6 +304,11 @@ class StreamStrings {
       '$n file(s) moved to trash',
       '$n fichier(s) déplacé(s) vers la corbeille');
 
+  // ── نصوص عامة تستعملها شاشة المجلدات ──
+  String get delete => _t('حذف', 'Delete', 'Supprimer');
+  String get retryButton => _t('إعادة المحاولة', 'Retry', 'Réessayer');
+  String get renameBatchTitle => _t('إعادة تسمية جماعية', 'Batch rename', 'Renommer en lot');
+
   // ── وضع الصوت فقط ──
   String get audioOnlyTitle =>
       _t('وضع الصوت فقط', 'Audio only', 'Audio uniquement');
