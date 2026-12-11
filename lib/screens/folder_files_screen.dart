@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
-import '../l10n/app_localizations.dart';
 import '../l10n/stream_strings.dart';
 import '../models/folder_file.dart';
 import '../models/video_item.dart';
@@ -14,6 +13,7 @@ import '../widgets/video_card.dart';
 import '../services/batch_rename_service.dart';
 import '../services/folder_scan_service.dart';
 import '../services/trash_service.dart';
+import 'batch_rename_screen.dart';
 import 'subtitle_batch_merge_screen.dart';
 
 class FolderFilesScreen extends StatefulWidget {
@@ -39,8 +39,6 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
   String _sortBy = 'name';
   bool _sortDesc = false;
 
-  /// فيديوهات المكتبة حسب المسار (لها مدة وصورة مصغّرة جاهزة)، وباقي الملفات
-  /// نبني لها VideoItem من المسار.
   Map<String, VideoItem> _libMap = {};
   final Map<String, VideoItem> _videoCache = {};
   String? _playingPath;
@@ -59,8 +57,6 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
     final nav = Navigator.of(context);
     final provider = context.read<PlayerProvider>();
     provider.openVideo(v);
-    // المشغّل الكامل يُعرض في RootScreen أسفل هذه الشاشة، فنغلقها وإلا يدور
-    // الاتجاه لأفقي والمشغّل مخفي خلفها. ونعيد فتحها عند إغلاق المشغّل.
     _ReturnToFolder.arm(nav, provider, widget.folderPath, widget.folderName);
     Navigator.pop(context);
   }
@@ -89,8 +85,8 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
       setState(() {
         _files = _applySort(files);
         _loading = false;
-        _selectedPaths.removeWhere(
-            (p) => !_files.any((f) => f.path == p));
+        _selectedPaths
+            .removeWhere((p) => !_files.any((f) => f.path == p));
       });
     } catch (e) {
       if (!mounted) return;
@@ -136,8 +132,6 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
     });
   }
 
-  // ─────────────────────────── تحديد ───────────────────────────
-
   void _toggleSelect(FolderFile file) {
     setState(() {
       if (_selectedPaths.contains(file.path)) {
@@ -166,72 +160,37 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
   int get _selectedVideosCount =>
       _selectedFiles.where((f) => f.isVideo).length;
 
-  // ─────────────────────── إعادة تسمية بنمط ───────────────────────
+  // ═══════════════════ إعادة تسمية جماعية (تفتح الشاشة الجديدة) ═══════════════════
 
   Future<void> _openRenameDialog() async {
     final selected = _selectedFiles;
     if (selected.isEmpty) return;
 
     final s = StreamStrings.of(context);
-    final result = await showDialog<RenameApplyResult>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _RenamePatternDialog(
-        files: selected,
-        s: s,
+    final videos = selected.map(_videoFor).toList();
+
+    final result = await Navigator.push<List<VideoItem>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BatchRenameScreen(videos: videos),
       ),
     );
-    if (result == null || !mounted) return;
 
-    setState(() => _loading = true);
-    final renameResult =
-        await BatchRenameService.renameBatch(result.previews);
     if (!mounted) return;
-
+    setState(() => _selectedPaths.clear());
     await _load();
     if (!mounted) return;
-
-    final msg = renameResult.allOk
-        ? s.renameBatchDone(renameResult.success)
-        : s.renameBatchPartial(
-            renameResult.success, renameResult.failed);
-
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
-    if (renameResult.errors.isNotEmpty) {
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(s.renameBatchErrorsTitle),
-          content: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final err in renameResult.errors)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Text(err,
-                        style: const TextStyle(fontSize: 12)),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(s.batchMergeOk)),
-          ],
-        ),
+    if (result != null && result.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.renameBatchDone(result.length))),
       );
     }
   }
 
-  // ─────────────────────── ربط تلقائي ───────────────────────
+  // ═══════════════════ ربط تلقائي (لم يتغير) ═══════════════════
 
   Future<void> _autoPair() async {
     final s = StreamStrings.of(context);
-
     final pairs = FolderScanService.pairVideosAndSubtitles(_files);
     if (pairs.isEmpty) {
       ScaffoldMessenger.of(context)
@@ -242,7 +201,6 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
     final previews = BatchRenameService.autoPairPreviews(
       pairs.map((p) => (video: p.video, subtitle: p.subtitle)).toList(),
     );
-
     if (previews.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(s.autoPairAllMatched)));
@@ -277,9 +235,7 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
                                 size: 16,
                                 color: p.conflict
                                     ? Theme.of(ctx).colorScheme.error
-                                    : Theme.of(ctx)
-                                        .colorScheme
-                                        .primary,
+                                    : Theme.of(ctx).colorScheme.primary,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -329,28 +285,22 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
     );
 
     if (ok != true || !mounted) return;
-
     setState(() => _loading = true);
     final result = await BatchRenameService.renameBatch(previews);
     if (!mounted) return;
-
     await _load();
     if (!mounted) return;
-
     final msg = result.allOk
         ? s.autoPairDone(result.success)
         : s.renameBatchPartial(result.success, result.failed);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  // ─────────────────────── دمج ───────────────────────
+  // ═══════════════════ دمج (لم يتغير) ═══════════════════
 
   Future<void> _mergeSelected() async {
     final selected = _selectedFiles;
-    final selectedVideos =
-        selected.where((f) => f.isVideo).toList();
-
+    final selectedVideos = selected.where((f) => f.isVideo).toList();
     if (selectedVideos.isEmpty) {
       final s = StreamStrings.of(context);
       ScaffoldMessenger.of(context)
@@ -381,7 +331,7 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
     await _load();
   }
 
-  // ─────────────────────── حذف ───────────────────────
+  // ═══════════════════ حذف (لم يتغير) ═══════════════════
 
   Future<void> _deleteSelected() async {
     final selected = _selectedFiles;
@@ -415,20 +365,18 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
             path: f.path, size: stat.size, modified: stat.modified));
       } catch (_) {}
     }
-    final movedItems = await TrashService.instance.moveManyToTrash(toTrash);
-    final movedCount = movedItems.length;
-
+    final moved = await TrashService.instance.moveManyToTrash(toTrash);
     if (!mounted) return;
     await context.read<LibraryProvider>().scan();
     if (!mounted) return;
-
+    setState(() => _selectedPaths.clear());
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(s.deleteSelectedDone(movedCount))),
+      SnackBar(content: Text(s.deleteSelectedDone(moved.length))),
     );
     await _load();
   }
 
-  // ─────────────────────── الواجهة ───────────────────────
+  // ═══════════════════ البناء ═══════════════════
 
   @override
   Widget build(BuildContext context) {
@@ -454,7 +402,7 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
                           _buildStatsRow(s, cs),
                           Expanded(
                             child: ListView.builder(
-                              padding: const EdgeInsets.only(bottom: 24),
+                              padding: const EdgeInsets.only(bottom: 100),
                               itemCount: _files.length,
                               itemBuilder: (_, i) =>
                                   _buildFileTile(_files[i], s, cs),
@@ -548,10 +496,14 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
     );
   }
 
+  // ✅ أسلوب المكتبة: زوايا سفلية مستديرة.
   AppBar _buildSelectionAppBar(StreamStrings s, ColorScheme cs) {
     return AppBar(
       backgroundColor: cs.primaryContainer,
       foregroundColor: cs.onPrimaryContainer,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
       title: Text(
         s.batchSelectedCount(_selectedFiles.length, _files.length),
         style: const TextStyle(fontWeight: FontWeight.w600),
@@ -612,20 +564,20 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
     final selected = _selectedPaths.contains(file.path);
     final selectionMode = _selectedPaths.isNotEmpty;
 
-    // ── فيديو: بطاقة الفيديو نفسها (صورة مصغّرة + مدة + تقدّم المشاهدة) ──
     if (file.isVideo) {
       final v = _videoFor(file);
       return VideoCard(
         video: v,
         isSelected: selected,
+        selectionMode: selectionMode,
         isPlaying: v.path == _playingPath,
         onTap: selectionMode ? () => _toggleSelect(file) : () => _play(v),
         onLongPress: () => _toggleSelect(file),
-        onMoreTap: selectionMode ? null : () => showClipOptionsSheet(context, v),
+        onMoreTap:
+            selectionMode ? null : () => showClipOptionsSheet(context, v),
       );
     }
 
-    // ── ترجمة أو ملف آخر: بطاقة بنفس الشكل ──
     final isSub = file.isSubtitle;
     final icon =
         isSub ? Icons.subtitles_rounded : Icons.insert_drive_file_rounded;
@@ -679,100 +631,80 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
     );
   }
 
+  // ✅ أسلوب المكتبة: Material مرفوع بزوايا مستديرة + 3 عناصر بصرية.
   Widget _buildBottomActions(StreamStrings s, ColorScheme cs) {
     final videoCount = _selectedVideosCount;
     return SafeArea(
       top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        decoration: BoxDecoration(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+        child: Material(
           color: cs.surfaceContainerHigh,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 8,
-              offset: const Offset(0, -2),
+          borderRadius: BorderRadius.circular(28),
+          elevation: 3,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Row(
+              children: [
+                _selectionActionItem(
+                  cs: cs,
+                  icon: Symbols.drive_file_rename_outline_rounded,
+                  label: s.batchRenameAction,
+                  onTap: _openRenameDialog,
+                ),
+                _selectionActionItem(
+                  cs: cs,
+                  icon: Symbols.merge_type_rounded,
+                  label: s.batchMergeAction(videoCount),
+                  onTap: videoCount > 0 ? _mergeSelected : null,
+                ),
+                _selectionActionItem(
+                  cs: cs,
+                  icon: Symbols.delete_rounded,
+                  label: s.delete,
+                  onTap: _deleteSelected,
+                  color: cs.error,
+                ),
+              ],
             ),
-          ],
-        ),
-        child: Row(
-          children: [
-            _actionButton(
-              icon: Icons.drive_file_rename_outline_rounded,
-              label: s.batchRenameAction,
-              onTap: _openRenameDialog,
-              cs: cs,
-            ),
-            const SizedBox(width: 8),
-            _actionButton(
-              icon: Icons.merge_type_rounded,
-              label: s.batchMergeAction(videoCount),
-              onTap: videoCount > 0 ? _mergeSelected : null,
-              cs: cs,
-              primary: true,
-            ),
-            const SizedBox(width: 8),
-            _actionButton(
-              icon: Icons.delete_rounded,
-              label: s.delete,
-              onTap: _deleteSelected,
-              cs: cs,
-              danger: true,
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _actionButton({
+  Widget _selectionActionItem({
+    required ColorScheme cs,
     required IconData icon,
     required String label,
     required VoidCallback? onTap,
-    required ColorScheme cs,
-    bool primary = false,
-    bool danger = false,
+    Color? color,
   }) {
-    final bg = primary
-        ? cs.primary
-        : danger
-            ? cs.errorContainer
-            : cs.surfaceContainerHighest;
-    final fg = primary
-        ? cs.onPrimary
-        : danger
-            ? cs.onErrorContainer
-            : cs.onSurfaceVariant;
+    final fg = color ?? cs.onSurface;
     return Expanded(
-      child: Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Opacity(
-            opacity: onTap == null ? 0.4 : 1.0,
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              alignment: Alignment.center,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, color: fg, size: 20),
-                  const SizedBox(height: 2),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: fg,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Opacity(
+          opacity: onTap == null ? 0.4 : 1.0,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: fg, size: 22),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -839,10 +771,8 @@ class _FolderFilesScreenState extends State<FolderFilesScreen> {
   }
 }
 
-// ═══════════════════════ حوار إعادة التسمية بنمط ═══════════════════════
+// ═══════════════════ إعادة فتح الشاشة بعد إغلاق المشغّل (لم يتغير) ═══════════════════
 
-/// يعيد فتح شاشة المجلد بعد إغلاق (أو تصغير) المشغّل الذي بدأ منها، ويزيلها
-/// إن عاد المشغّل كاملاً (حتى لا تغطّيه).
 class _ReturnToFolder {
   static _ReturnToFolder? _active;
 
@@ -871,7 +801,6 @@ class _ReturnToFolder {
   void _onChange() {
     if (_scheduled) return;
     _scheduled = true;
-    // ننفّذ بعد انتهاء الإطار الحالي لتفادي تعديل المسارات أثناء البناء.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduled = false;
       _evaluate();
@@ -890,219 +819,19 @@ class _ReturnToFolder {
       _route = null;
       return;
     }
-    if (!_sawFull) return; // المشغّل لم يظهر بعد (أثناء التهيئة)
+    if (!_sawFull) return;
     if (_route == null) {
       _route = MaterialPageRoute<void>(
-        builder: (_) => FolderFilesScreen(folderPath: path, folderName: name),
+        builder: (_) => FolderFilesScreen(
+            folderPath: path, folderName: name),
       );
       nav.push(_route!);
     }
-    if (_closed) _dispose(); // أُغلق نهائياً: انتهت المهمة
+    if (_closed) _dispose();
   }
 
   void _dispose() {
     player.removeListener(_onChange);
     if (identical(_active, this)) _active = null;
-  }
-}
-
-class RenameApplyResult {
-  final List<RenamePreview> previews;
-  const RenameApplyResult(this.previews);
-}
-
-class _RenamePatternDialog extends StatefulWidget {
-  final List<FolderFile> files;
-  final StreamStrings s;
-  const _RenamePatternDialog({required this.files, required this.s});
-
-  @override
-  State<_RenamePatternDialog> createState() => _RenamePatternDialogState();
-}
-
-class _RenamePatternDialogState extends State<_RenamePatternDialog> {
-  late final TextEditingController _ctrl;
-  String _pattern = '{name}';
-  List<RenamePreview> _previews = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = TextEditingController(text: _pattern);
-    _rebuild();
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  void _rebuild() {
-    final previews = BatchRenameService.preview(
-      files: widget.files,
-      nameBuilder: (file, index) => BatchRenameService.formatName(
-        pattern: _ctrl.text,
-        originalBase: file.baseName,
-        index: index,
-        ext: file.ext,
-      ),
-    );
-    setState(() => _previews = previews);
-  }
-
-  void _applyPreset(String preset) {
-    _ctrl.text = preset;
-    _pattern = preset;
-    _rebuild();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.s;
-    final cs = Theme.of(context).colorScheme;
-    final conflicting = _previews.where((p) => p.conflict).length;
-    final canApply = _previews.any((p) => p.canRename) && conflicting == 0;
-
-    return AlertDialog(
-      title: Text(s.renameBatchTitle),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                _presetChip('{name}', s.presetKeepName),
-                _presetChip('{n:02d} - {name}', s.presetNumberedName),
-                _presetChip('{season}{episode}', s.presetSeasonEpisode),
-                _presetChip('{name} - {n:02d}', s.presetNameNumbered),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _ctrl,
-              onChanged: (_) => _rebuild(),
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-              decoration: InputDecoration(
-                labelText: s.renamePatternLabel,
-                helperText: s.renamePatternHelp,
-                helperMaxLines: 3,
-                helperStyle:
-                    TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
-                isDense: true,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              height: 220,
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: _previews.length,
-                itemBuilder: (_, i) {
-                  final p = _previews[i];
-                  final willChange = p.canRename;
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Row(
-                      children: [
-                        Icon(
-                          p.conflict
-                              ? Icons.warning_rounded
-                              : willChange
-                                  ? Icons.arrow_forward_rounded
-                                  : Icons.check_rounded,
-                          size: 16,
-                          color: p.conflict
-                              ? cs.error
-                              : willChange
-                                  ? cs.primary
-                                  : cs.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            p.file.name,
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: cs.onSurfaceVariant),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (willChange || p.conflict) ...[
-                          const SizedBox(width: 4),
-                          Icon(Icons.chevron_right_rounded,
-                              size: 14, color: cs.onSurfaceVariant),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              p.newName,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color:
-                                    p.conflict ? cs.error : cs.primary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-            if (conflicting > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  s.renameBatchConflictWarning(conflicting),
-                  style: TextStyle(color: cs.error, fontSize: 12),
-                ),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(s.cancel)),
-        FilledButton(
-          onPressed: canApply
-              ? () => Navigator.pop(
-                  context, RenameApplyResult(_previews))
-              : null,
-          child: Text(s.renameBatchApply),
-        ),
-      ],
-    );
-  }
-
-  Widget _presetChip(String pattern, String label) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: () => _applyPreset(pattern),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: _pattern == pattern
-              ? Theme.of(context).colorScheme.primaryContainer
-              : Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(label, style: const TextStyle(fontSize: 11)),
-      ),
-    );
   }
 }

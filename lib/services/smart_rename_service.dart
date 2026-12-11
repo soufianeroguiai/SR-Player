@@ -18,37 +18,16 @@ enum RenameOperationType {
   tvSeries,
 }
 
-enum CaseStyle {
-  upper,
-  lower,
-  title,
-  sentence,
-}
-
-enum NumberPosition {
-  suffix,
-  prefix,
-}
-
-enum DateSourceMode {
-  fileModified,
-  currentDate,
-  currentDateTime,
-}
-
-enum BatchSortField {
-  name,
-  size,
-  date,
-  duration,
-}
+enum CaseStyle { upper, lower, title, sentence }
+enum NumberPosition { suffix, prefix }
+enum DateSourceMode { fileModified, currentDate, currentDateTime }
+enum BatchSortField { name, size, date, duration }
 
 class RenameOperationRule {
   final String id;
   final RenameOperationType type;
   bool enabled;
 
-  // Add Prefix / Add Suffix / Insert / Remove / Replace / Regex
   String text;
   String replacement;
   int insertIndex;
@@ -56,28 +35,24 @@ class RenameOperationRule {
   bool caseSensitive;
   bool useRegex;
 
-  // Numbering
   int startNumber;
   int digits;
   String separator;
   NumberPosition numberPosition;
 
-  // Change Case
   CaseStyle caseStyle;
 
-  // Trim Spaces
   bool collapseMultipleSpaces;
   bool replaceDotsAndUnderscores;
 
-  // Metadata Tokens & Date/Time
   String pattern;
   DateSourceMode dateMode;
 
-  // TV Series (e.g. Breaking Bad - S01E01)
   String seriesName;
   int seasonNumber;
   int startEpisode;
   bool extractExistingEpisode;
+  String seriesFormat;
 
   RenameOperationRule({
     required this.id,
@@ -102,6 +77,7 @@ class RenameOperationRule {
     this.seasonNumber = 1,
     this.startEpisode = 1,
     this.extractExistingEpisode = true,
+    this.seriesFormat = 'S01E01',
   });
 
   RenameOperationRule copyWith({
@@ -127,6 +103,7 @@ class RenameOperationRule {
     int? seasonNumber,
     int? startEpisode,
     bool? extractExistingEpisode,
+    String? seriesFormat,
   }) {
     return RenameOperationRule(
       id: id ?? this.id,
@@ -154,6 +131,7 @@ class RenameOperationRule {
       startEpisode: startEpisode ?? this.startEpisode,
       extractExistingEpisode:
           extractExistingEpisode ?? this.extractExistingEpisode,
+      seriesFormat: seriesFormat ?? this.seriesFormat,
     );
   }
 
@@ -180,6 +158,7 @@ class RenameOperationRule {
         'seasonNumber': seasonNumber,
         'startEpisode': startEpisode,
         'extractExistingEpisode': extractExistingEpisode,
+        'seriesFormat': seriesFormat,
       };
 
   factory RenameOperationRule.fromJson(Map<String, dynamic> json) {
@@ -224,6 +203,7 @@ class RenameOperationRule {
       seasonNumber: (json['seasonNumber'] as int?) ?? 1,
       startEpisode: (json['startEpisode'] as int?) ?? 1,
       extractExistingEpisode: (json['extractExistingEpisode'] as bool?) ?? true,
+      seriesFormat: (json['seriesFormat'] as String?) ?? 'S01E01',
     );
   }
 }
@@ -306,66 +286,9 @@ class VideoRenameExecutionResult {
 class SmartRenameService {
   static final RegExp _invalidCharsRegex = RegExp(r'[\\/:*?"<>|\x00-\x1F]');
 
-  static List<RenamePreset> get defaultPresets => [
-        RenamePreset(
-          id: 'preset_anime',
-          name: 'Anime',
-          builtIn: true,
-          rules: [
-            RenameOperationRule(
-              id: 'anime_clean',
-              type: RenameOperationType.trimSpaces,
-              collapseMultipleSpaces: true,
-              replaceDotsAndUnderscores: true,
-            ),
-            RenameOperationRule(
-              id: 'anime_series',
-              type: RenameOperationType.tvSeries,
-              seasonNumber: 1,
-              startEpisode: 1,
-              extractExistingEpisode: true,
-            ),
-          ],
-        ),
-        RenamePreset(
-          id: 'preset_tv',
-          name: 'TV Series',
-          builtIn: true,
-          rules: [
-            RenameOperationRule(
-              id: 'tv_clean',
-              type: RenameOperationType.trimSpaces,
-              collapseMultipleSpaces: true,
-              replaceDotsAndUnderscores: true,
-            ),
-            RenameOperationRule(
-              id: 'tv_series',
-              type: RenameOperationType.tvSeries,
-              seasonNumber: 1,
-              startEpisode: 1,
-              extractExistingEpisode: true,
-            ),
-          ],
-        ),
-        RenamePreset(
-          id: 'preset_movies',
-          name: 'Movies',
-          builtIn: true,
-          rules: [
-            RenameOperationRule(
-              id: 'movie_clean',
-              type: RenameOperationType.trimSpaces,
-              collapseMultipleSpaces: true,
-              replaceDotsAndUnderscores: true,
-            ),
-            RenameOperationRule(
-              id: 'movie_case',
-              type: RenameOperationType.changeCase,
-              caseStyle: CaseStyle.title,
-            ),
-          ],
-        ),
-      ];
+  /// القوالب المبنية حُذفت — الأنماط تُبنى من شاشة إعادة التسمية مباشرة.
+  /// القوالب المحفوظة من المستخدم لا تزال مدعومة عبر saveCustomPreset.
+  static List<RenamePreset> get defaultPresets => const [];
 
   static Future<List<RenamePreset>> loadPresets() async {
     final prefs = await SharedPreferences.getInstance();
@@ -415,7 +338,6 @@ class SmartRenameService {
     );
   }
 
-  /// يتحقق من صلاحية اسم الملف (بدون امتداد) ويعيد رسالة خطأ واضحة إن وُجدت.
   static String? validateBaseName(String baseName) {
     final trimmed = baseName.trim();
     if (trimmed.isEmpty) {
@@ -433,13 +355,17 @@ class SmartRenameService {
     return null;
   }
 
-  /// يستخرج رقم الحلقة الموجود فعلاً في اسم الملف دون اختلاق قيم.
+  /// يكشف رقم الحلقة من الاسم. يشمل الأنماط الشائعة:
+  /// S01E02 · S1E2 · 01x02 · EP01 · E01 · 第01 · - 01 - · [01]
   static int? extractEpisodeNumber(String source) {
     final patterns = [
       RegExp(r'[Ss]\d{1,3}[\s._\-]*[Ee](\d{1,3})'),
       RegExp(r'\d{1,2}[xX](\d{1,3})'),
-      RegExp(r'(?:^|[\s._\-\[\(])(?:ep|episode|e)[.\s_-]*(\d{1,3})(?:$|[\s._\-\]\)\[])',
+      RegExp(
+          r'(?:^|[\s._\-\[\(])(?:ep|episode|e)[.\s_-]*(\d{1,3})(?:$|[\s._\-\]\)\[])',
           caseSensitive: false),
+      RegExp(r'第\s*(\d{1,3})\s*[集话話]'),
+      RegExp(r'(?:^|[\s._\-\[\(])(\d{1,3})(?:$|[\s._\-\]\)\[])'),
     ];
     for (final rx in patterns) {
       final match = rx.firstMatch(source);
@@ -451,12 +377,59 @@ class SmartRenameService {
     return null;
   }
 
-  /// يولّد اقتراحات ذكية لملف واحد بالاعتماد فقط على بيانات الملف الحالية.
+  /// يحوّل صيغة حرّة (مثل `S01E01`، `E01`، `[S01E01]`، `S01.E01`، `01`) إلى
+  /// نص فعلي بالحلقة والموسم المطلوبين. القواعد:
+  /// - `S01` أو `S1` أو `S` → الموسم (بعدد الأرقام المكتوبة)
+  /// - `E01` أو `E1` أو `E` → الحلقة (بعدد الأرقام المكتوبة)
+  /// - `01x01` → الموسم × الحلقة
+  /// - `01` (رقم فقط) → الحلقة
+  /// - أي نص آخر → يبقى كما هو
+  static String applySeriesFormat(String format, int season, int episode) {
+    if (format.trim().isEmpty) {
+      return 'S${season.toString().padLeft(2, '0')}'
+          'E${episode.toString().padLeft(2, '0')}';
+    }
+
+    var result = format;
+
+    // S\d+ → الموسم
+    if (RegExp(r'[Ss]\d+').hasMatch(result)) {
+      result = result.replaceAllMapped(
+        RegExp(r'([Ss])(\d+)'),
+        (m) =>
+            '${m.group(1)}${season.toString().padLeft(m.group(2)!.length, '0')}',
+      );
+    }
+
+    // E\d+ → الحلقة
+    if (RegExp(r'[Ee]\d+').hasMatch(result)) {
+      result = result.replaceAllMapped(
+        RegExp(r'([Ee])(\d+)'),
+        (m) =>
+            '${m.group(1)}${episode.toString().padLeft(m.group(2)!.length, '0')}',
+      );
+    }
+
+    // إذا لم يوجد S/E في الصيغة الأصلية → جرّب NxN أو رقم فقط
+    if (!RegExp(r'[Ss]\d+|[Ee]\d+').hasMatch(format)) {
+      final nxMatch = RegExp(r'^(\d+)[xX](\d+)$').firstMatch(result);
+      if (nxMatch != null) {
+        final sLen = nxMatch.group(1)!.length;
+        final eLen = nxMatch.group(2)!.length;
+        result = '${season.toString().padLeft(sLen, '0')}'
+            'x${episode.toString().padLeft(eLen, '0')}';
+      } else if (RegExp(r'^\d+$').hasMatch(result)) {
+        result = episode.toString().padLeft(result.length, '0');
+      }
+    }
+
+    return result;
+  }
+
   static List<String> buildSmartSuggestions(VideoItem video) {
     final suggestions = <String>{};
     final originalBase = _extractBaseName(video);
 
-    // 1. تنظيف الفواصل المتكررة والمسافات
     final cleaned = originalBase
         .replaceAll(RegExp(r'[._]+'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
@@ -465,7 +438,6 @@ class SmartRenameService {
       suggestions.add(cleaned);
     }
 
-    // 2. إزالة الوسوم التقنية الشائعة بين الأقواس أو بعدها فقط إن بقيت نصاً واضحاً
     final strippedTags = cleaned
         .replaceAll(RegExp(r'\[[^\]]*\]|\([^\)]*\)'), ' ')
         .replaceAll(
@@ -483,7 +455,6 @@ class SmartRenameService {
       suggestions.add(strippedTags);
     }
 
-    // 3. تنسيق نمط الحلقة إذا وُجدت SxxExx أو الحلقة بوضوح
     final seMatch =
         RegExp(r'^(.*?)[\s._\-]*[Ss](\d{1,2})[\s._\-]*[Ee](\d{1,3})')
             .firstMatch(cleaned);
@@ -562,7 +533,7 @@ class SmartRenameService {
     required RenameOperationRule rule,
     required VideoItem video,
     required int index,
-    String? errorCollectorSink(String msg)?,
+    void Function(String msg)? errorCollectorSink,
   }) {
     if (!rule.enabled) return currentBase;
 
@@ -598,7 +569,8 @@ class SmartRenameService {
       case RenameOperationType.insert:
         if (rule.text.isEmpty) return currentBase;
         final pos = rule.fromEnd
-            ? (currentBase.length - rule.insertIndex).clamp(0, currentBase.length)
+            ? (currentBase.length - rule.insertIndex)
+                .clamp(0, currentBase.length)
             : rule.insertIndex.clamp(0, currentBase.length);
         return '${currentBase.substring(0, pos)}${rule.text}${currentBase.substring(pos)}';
 
@@ -673,23 +645,23 @@ class SmartRenameService {
                 .replaceAll(RegExp(r'[._]+'), ' ')
                 .replaceAll(RegExp(r'\s+'), ' ')
                 .trim();
-        final seasonStr =
-            rule.seasonNumber.clamp(1, 999).toString().padLeft(2, '0');
-        final extractedEp =
-            rule.extractExistingEpisode ? extractEpisodeNumber(currentBase) : null;
+        final extractedEp = rule.extractExistingEpisode
+            ? extractEpisodeNumber(currentBase)
+            : null;
         final epNum = extractedEp ?? (rule.startEpisode + index);
-        final epStr = epNum.toString().padLeft(2, '0');
-        return '$showTitle - S${seasonStr}E$epStr';
+        final formatted = applySeriesFormat(
+            rule.seriesFormat, rule.seasonNumber, epNum);
+        return '$showTitle - $formatted';
     }
   }
 
-  /// يبني معاينة كاملة لجميع الفيديوهات المحددة دون لمس نظام الملفات.
   static List<VideoRenamePreviewItem> buildBatchPreview({
     required List<VideoItem> videos,
     required List<RenameOperationRule> rules,
   }) {
     final existingLowerPaths = <String>{};
-    final selectedOriginalPaths = videos.map((v) => v.path.toLowerCase()).toSet();
+    final selectedOriginalPaths =
+        videos.map((v) => v.path.toLowerCase()).toSet();
 
     for (final v in videos) {
       final parentPath = _parentPathOf(v.path);
@@ -767,7 +739,6 @@ class SmartRenameService {
     return items;
   }
 
-  /// ينفذ إعادة التسمية بشكل آمن على مرحلتين لتجنب تعارض الأسماء المتبادلة.
   static Future<VideoRenameExecutionResult> executeBatch(
     List<VideoRenamePreviewItem> previews,
   ) async {
@@ -779,7 +750,6 @@ class SmartRenameService {
     final errors = <String>[];
     final staged = <({VideoRenamePreviewItem item, String tempPath})>[];
 
-    // المرحلة 1: نقل إلى أسماء مؤقتة داخل نفس المجلد لتفادي الحلقات أو التعارضات
     for (var i = 0; i < executable.length; i++) {
       final item = executable[i];
       final oldFile = File(item.video.path);
@@ -799,7 +769,6 @@ class SmartRenameService {
       }
     }
 
-    // المرحلة 2: نقل من الاسم المؤقت إلى الاسم النهائي
     final renamedItems = <({VideoItem oldVideo, VideoItem newVideo})>[];
     for (final entry in staged) {
       final item = entry.item;
@@ -807,7 +776,8 @@ class SmartRenameService {
       try {
         await tempFile.rename(item.newPath);
         final parts = item.newPath.split('/');
-        final newFolder = parts.length > 1 ? parts[parts.length - 2] : item.video.folder;
+        final newFolder =
+            parts.length > 1 ? parts[parts.length - 2] : item.video.folder;
         final updatedVideo = item.video.copyWith(
           id: item.video.id == item.video.path ? item.newPath : item.video.id,
           path: item.newPath,
@@ -831,7 +801,6 @@ class SmartRenameService {
     );
   }
 
-  /// ينفذ إعادة تسمية ملف واحد بأمان مع الحفاظ على الامتداد الأصلي افتراضياً.
   static Future<({bool ok, String message, VideoItem? newVideo})>
       renameSingleVideo({
     required VideoItem video,
@@ -851,7 +820,11 @@ class SmartRenameService {
         : '${_extractBaseName(video)}.$ext';
 
     if (newFileName == oldFileName) {
-      return (ok: false, message: 'الاسم الجديد مطابق للاسم الحالي.', newVideo: null);
+      return (
+        ok: false,
+        message: 'الاسم الجديد مطابق للاسم الحالي.',
+        newVideo: null,
+      );
     }
 
     final parent = _parentPathOf(video.path);

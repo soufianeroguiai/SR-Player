@@ -1,180 +1,767 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
+import '../l10n/batch_rename_strings.dart';
 import '../models/video_item.dart';
 import '../providers/library_provider.dart';
 import '../services/smart_rename_service.dart';
 
-/// شاشة مستقلة لإعادة التسمية الجماعية (تُستخدم عند تحديد ملفين أو أكثر).
-/// تعيد قائمة [VideoItem] المحدّثة بعد التنفيذ، أو null عند الإلغاء.
 class BatchRenameScreen extends StatefulWidget {
   final List<VideoItem> videos;
 
-  const BatchRenameScreen({
-    super.key,
-    required this.videos,
-  });
+  const BatchRenameScreen({super.key, required this.videos});
 
   @override
   State<BatchRenameScreen> createState() => _BatchRenameScreenState();
 }
 
+enum _RenamePattern { tvSeries, numbered, keepName, custom }
+enum _SortMode { auto, name, date, size }
+
 class _BatchRenameScreenState extends State<BatchRenameScreen> {
-  late List<VideoItem> _orderedVideos;
-  BatchSortField _sortField = BatchSortField.name;
+  _RenamePattern _pattern = _RenamePattern.tvSeries;
+  _SortMode _sortMode = _SortMode.auto;
   bool _sortAscending = true;
 
-  final List<RenameOperationRule> _rules = [];
-  List<RenamePreset> _presets = [];
-  String? _selectedPresetId;
+  final TextEditingController _showNameCtrl = TextEditingController();
+  int _seasonNumber = 1;
+  int _startEpisode = 1;
+  bool _extractExistingEpisode = true;
 
+  // صيغة الحلقة: chip محدد أو صيغة مخصصة.
+  String _seriesFormat = 'S01E01';
+  String? _seriesFormatCustom;
+  final TextEditingController _customFormatCtrl = TextEditingController();
+
+  int _startNumber = 1;
+  int _digits = 2;
+  String _separator = ' - ';
+
+  late List<RenameOperationRule> _customRules;
   bool _executing = false;
-  int _activeTab = 0; // 0: المعاينة والملفات، 1: العمليات والقوالب
+
+  static const _formatPresets = [
+    'S01E01',
+    'S1E1',
+    '01x01',
+    'E01',
+    'E1',
+    '01',
+  ];
+
+  String get _effectiveSeriesFormat =>
+      _seriesFormatCustom ?? _seriesFormat;
 
   @override
   void initState() {
     super.initState();
-    _orderedVideos = List<VideoItem>.from(widget.videos);
-    // Keep one dedicated TV-series naming rule as the primary naming pattern.
-    _rules.add(_createSeriesRule());
-    _applySort();
-    _loadPresets();
+    _customRules = [
+      RenameOperationRule(
+        id: 'trim_default',
+        type: RenameOperationType.trimSpaces,
+        collapseMultipleSpaces: true,
+        replaceDotsAndUnderscores: true,
+      ),
+    ];
   }
 
-  Future<void> _loadPresets() async {
-    final loaded = await SmartRenameService.loadPresets();
-    if (!mounted) return;
-    setState(() {
-      _presets = loaded;
-    });
+  @override
+  void dispose() {
+    _showNameCtrl.dispose();
+    _customFormatCtrl.dispose();
+    super.dispose();
   }
 
-  void _applySort() {
-    final list = List<VideoItem>.from(_orderedVideos);
-    list.sort((a, b) {
-      int cmp;
-      switch (_sortField) {
-        case BatchSortField.name:
-          cmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
-        case BatchSortField.size:
-          cmp = a.size.compareTo(b.size);
-        case BatchSortField.date:
-          cmp = a.modified.compareTo(b.modified);
-        case BatchSortField.duration:
-          cmp = a.duration.compareTo(b.duration);
-      }
-      return _sortAscending ? cmp : -cmp;
-    });
-    _orderedVideos = list;
+  List<VideoItem> _sortedVideos() {
+    final list = List<VideoItem>.from(widget.videos);
+    switch (_sortMode) {
+      case _SortMode.auto:
+        final indexed = <({int ep, int idx, VideoItem v})>[];
+        for (var i = 0; i < list.length; i++) {
+          final ep =
+              SmartRenameService.extractEpisodeNumber(list[i].name) ?? 999999;
+          indexed.add((ep: ep, idx: i, v: list[i]));
+        }
+        indexed.sort((a, b) {
+          final c = a.ep.compareTo(b.ep);
+          return c != 0 ? c : a.idx.compareTo(b.idx);
+        });
+        list
+          ..clear()
+          ..addAll(indexed.map((e) => e.v));
+        break;
+      case _SortMode.name:
+        list.sort((a, b) =>
+            a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        break;
+      case _SortMode.date:
+        list.sort((a, b) => a.modified.compareTo(b.modified));
+        break;
+      case _SortMode.size:
+        list.sort((a, b) => a.size.compareTo(b.size));
+        break;
+    }
+    return _sortAscending ? list : list.reversed.toList();
   }
 
-  void _setSort(BatchSortField field) {
-    setState(() {
-      if (_sortField == field) {
-        _sortAscending = !_sortAscending;
+  List<RenameOperationRule> _buildRules() {
+    switch (_pattern) {
+      case _RenamePattern.tvSeries:
+        return [
+          RenameOperationRule(
+            id: 'trim',
+            type: RenameOperationType.trimSpaces,
+            collapseMultipleSpaces: true,
+            replaceDotsAndUnderscores: true,
+          ),
+          RenameOperationRule(
+            id: 'tv',
+            type: RenameOperationType.tvSeries,
+            seriesName: _showNameCtrl.text.trim(),
+            seasonNumber: _seasonNumber,
+            startEpisode: _startEpisode,
+            extractExistingEpisode: _extractExistingEpisode,
+            seriesFormat: _effectiveSeriesFormat,
+          ),
+        ];
+      case _RenamePattern.numbered:
+        return [
+          RenameOperationRule(
+            id: 'trim',
+            type: RenameOperationType.trimSpaces,
+            collapseMultipleSpaces: true,
+            replaceDotsAndUnderscores: true,
+          ),
+          RenameOperationRule(
+            id: 'num',
+            type: RenameOperationType.numbering,
+            startNumber: _startNumber,
+            digits: _digits,
+            separator: _separator,
+            numberPosition: NumberPosition.prefix,
+          ),
+        ];
+      case _RenamePattern.keepName:
+        return [
+          RenameOperationRule(
+            id: 'trim',
+            type: RenameOperationType.trimSpaces,
+            collapseMultipleSpaces: true,
+            replaceDotsAndUnderscores: true,
+          ),
+        ];
+      case _RenamePattern.custom:
+        return List<RenameOperationRule>.from(_customRules);
+    }
+  }
+
+  Future<void> _confirmAndExecute(
+      BatchRenameStrings s, List<VideoRenamePreviewItem> previews) async {
+    if (_executing) return;
+    final executable = previews.where((p) => p.canExecute).toList();
+    if (executable.isEmpty) return;
+    final skip = previews.length - executable.length;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.confirmTitle),
+        content: Text(s.confirmBody(executable.length, skip)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(s.cancel)),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(s.confirm)),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    setState(() => _executing = true);
+    final lib = context.read<LibraryProvider>();
+    final execResult = await SmartRenameService.executeBatch(previews);
+
+    final renamedMap = <String, VideoItem>{
+      for (final pair in execResult.renamedItems)
+        pair.oldVideo.path: pair.newVideo,
+    };
+    for (final pair in execResult.renamedItems) {
+      await lib.migratePath(
+        pair.oldVideo.path,
+        pair.newVideo.path,
+        updatedItem: pair.newVideo,
+      );
+    }
+
+    final finalVideos = <VideoItem>[];
+    for (final v in _sortedVideos()) {
+      final updated = renamedMap[v.path];
+      if (updated != null) {
+        final migrated = lib.allVideos
+                .where((item) => item.path == updated.path)
+                .firstOrNull ??
+            updated;
+        finalVideos.add(migrated);
       } else {
-        _sortField = field;
-        _sortAscending = true;
+        finalVideos.add(v);
       }
-      _applySort();
-    });
+    }
+
+    if (!mounted) return;
+    setState(() => _executing = false);
+
+    if (execResult.errors.isNotEmpty && mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(s.errorsTitle),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final err in execResult.errors)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text(err, style: const TextStyle(fontSize: 12)),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: Text(s.ok)),
+          ],
+        ),
+      );
+    }
+
+    if (!mounted) return;
+    Navigator.pop(context, finalVideos);
   }
 
-  RenameOperationRule _createSeriesRule() => RenameOperationRule(
-        id: 'series_pattern_${DateTime.now().microsecondsSinceEpoch}',
-        type: RenameOperationType.tvSeries,
-      )..enabled = false;
+  @override
+  Widget build(BuildContext context) {
+    final s = BatchRenameStrings.of(context);
+    final cs = Theme.of(context).colorScheme;
 
-  RenameOperationRule get _seriesRule {
-    return _rules.firstWhere(
-      (rule) => rule.type == RenameOperationType.tvSeries,
-      orElse: () {
-        final rule = _createSeriesRule();
-        _rules.insert(0, rule);
-        return rule;
-      },
+    final sorted = _sortedVideos();
+    final previews = SmartRenameService.buildBatchPreview(
+      videos: sorted,
+      rules: _buildRules(),
+    );
+    final readyCount = previews.where((p) => p.canExecute).length;
+
+    return PopScope(
+      canPop: !_executing,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(s.screenTitle,
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w700)),
+              Text(s.fileCount(widget.videos.length),
+                  style: TextStyle(
+                      fontSize: 12, color: cs.onSurfaceVariant)),
+            ],
+          ),
+        ),
+        body: Column(
+          children: [
+            _buildPatternRow(s, cs),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: _buildOptionsFor(s, cs),
+            ),
+            _buildSortBar(s, cs),
+            Expanded(child: _buildPreviewList(s, cs, previews)),
+          ],
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed:
+                        _executing ? null : () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(s.cancel),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton.icon(
+                    onPressed: (_executing || readyCount == 0)
+                        ? null
+                        : () => _confirmAndExecute(s, previews),
+                    icon: _executing
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: cs.onPrimary),
+                          )
+                        : const Icon(Symbols.check_rounded),
+                    label: Text(s.renameAll(readyCount)),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      shape: const StadiumBorder(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
-  void _applyPreset(RenamePreset preset) {
-    setState(() {
-      _selectedPresetId = preset.id;
-      _rules
-        ..clear()
-        ..addAll(
-          preset.rules.map(
-            (r) => r.copyWith(
-              id: '${r.id}_${DateTime.now().microsecondsSinceEpoch}_${_rules.length}',
+  Widget _buildPatternRow(BatchRenameStrings s, ColorScheme cs) {
+    final items = <(_RenamePattern, IconData, String, String)>[
+      (_RenamePattern.tvSeries, Symbols.live_tv_rounded,
+          s.patternTvSeries, s.patternTvSeriesDesc),
+      (_RenamePattern.numbered, Symbols.format_list_numbered_rounded,
+          s.patternNumbered, s.patternNumberedDesc),
+      (_RenamePattern.keepName, Symbols.cleaning_services_rounded,
+          s.patternKeepName, s.patternKeepNameDesc),
+      (_RenamePattern.custom, Symbols.tune_rounded,
+          s.patternCustom, s.patternCustomDesc),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: Row(
+        children: [
+          for (final item in items) ...[
+            _PatternCard(
+              icon: item.$2,
+              title: item.$3,
+              subtitle: item.$4,
+              selected: _pattern == item.$1,
+              onTap: () => setState(() => _pattern = item.$1),
             ),
-          ),
-        );
-      if (!_rules.any((r) => r.type == RenameOperationType.tvSeries)) {
-        _rules.insert(0, _createSeriesRule());
-      }
-    });
+            const SizedBox(width: 8),
+          ],
+        ],
+      ),
+    );
   }
 
-  Future<void> _saveCurrentAsPresetDialog() async {
-    if (_rules.where((r) => r.type != RenameOperationType.tvSeries).isEmpty &&
-        _seriesRule.seriesName.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('أدخل اسماً أو أضف عملية قبل حفظ القالب.')),
-      );
-      return;
+  Widget _buildOptionsFor(BatchRenameStrings s, ColorScheme cs) {
+    switch (_pattern) {
+      case _RenamePattern.tvSeries:
+        return _buildTvOptions(s, cs);
+      case _RenamePattern.numbered:
+        return _buildNumberedOptions(s, cs);
+      case _RenamePattern.keepName:
+        return const SizedBox(width: double.infinity, height: 0);
+      case _RenamePattern.custom:
+        return _buildCustomOptions(s, cs);
     }
+  }
 
-    final ctrl = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('حفظ قالب جديد'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'اسم القالب',
-            hintText: 'مثال: Anime S01',
+  Widget _buildTvOptions(BatchRenameStrings s, ColorScheme cs) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _showNameCtrl,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: s.showNameLabel,
+              hintText: s.showNameHint,
+              helperText: s.showNameHelp,
+              helperMaxLines: 2,
+              isDense: true,
+            ),
           ),
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _NumberField(
+                  fieldKey: 'tv_season',
+                  label: s.seasonLabel,
+                  value: _seasonNumber,
+                  onChanged: (v) => setState(() => _seasonNumber = v),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _NumberField(
+                  fieldKey: 'tv_episode',
+                  label: s.startEpisodeLabel,
+                  value: _startEpisode,
+                  onChanged: (v) => setState(() => _startEpisode = v),
+                ),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('حفظ'),
+          const SizedBox(height: 14),
+          _buildFormatSelector(s, cs),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(s.extractEpisodeLabel,
+                style: const TextStyle(fontSize: 13)),
+            subtitle: Text(s.extractEpisodeHelp,
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
+            value: _extractExistingEpisode,
+            onChanged: (v) =>
+                setState(() => _extractExistingEpisode = v ?? true),
           ),
         ],
       ),
     );
-    ctrl.dispose();
+  }
 
-    if (name == null || name.isEmpty || !mounted) return;
-    await SmartRenameService.saveCustomPreset(name, _rules);
-    await _loadPresets();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('تم حفظ القالب "$name".')),
+  Widget _buildFormatSelector(BatchRenameStrings s, ColorScheme cs) {
+    final usingCustom = _seriesFormatCustom != null;
+    final showName = _showNameCtrl.text.trim().isEmpty
+        ? s.showNameHint
+        : _showNameCtrl.text.trim();
+    final previewEp = SmartRenameService.applySeriesFormat(
+        _effectiveSeriesFormat, _seasonNumber, _startEpisode);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(s.formatPresetsLabel,
+            style: TextStyle(
+                color: cs.onSurfaceVariant,
+                fontSize: 12,
+                fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final p in _formatPresets)
+              ChoiceChip(
+                label: Text(p, style: const TextStyle(fontSize: 12.5)),
+                selected: !usingCustom && _seriesFormat == p,
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) {
+                  setState(() {
+                    _seriesFormat = p;
+                    _seriesFormatCustom = null;
+                    _customFormatCtrl.clear();
+                  });
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _customFormatCtrl,
+          onChanged: (v) {
+            setState(() {
+              final trimmed = v.trim();
+              _seriesFormatCustom = trimmed.isEmpty ? null : trimmed;
+            });
+          },
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+          decoration: InputDecoration(
+            labelText: s.customFormatLabel,
+            hintText: s.customFormatHint,
+            helperText: s.customFormatHelp,
+            helperMaxLines: 2,
+            helperStyle:
+                TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
+            isDense: true,
+            filled: true,
+            fillColor: usingCustom
+                ? cs.primaryContainer.withValues(alpha: 0.25)
+                : cs.surfaceContainerHighest.withValues(alpha: 0.5),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(
+                color: usingCustom ? cs.primary : Colors.transparent,
+              ),
+            ),
+            suffixIcon: usingCustom
+                ? IconButton(
+                    icon: const Icon(Symbols.close_rounded, size: 18),
+                    onPressed: () {
+                      _customFormatCtrl.clear();
+                      setState(() {
+                        _seriesFormatCustom = null;
+                      });
+                    },
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Icon(Symbols.visibility_rounded, size: 16, color: cs.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.formatPreviewLabel,
+                        style: TextStyle(
+                            color: cs.primary,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$showName - $previewEp',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
-  void _addOperation(RenameOperationType type) {
-    if (type == RenameOperationType.tvSeries &&
-        _rules.any((r) => r.type == RenameOperationType.tvSeries)) {
-      return;
-    }
-    final idx = _rules.length;
-    final id = 'op_${type.name}_${DateTime.now().microsecondsSinceEpoch}_$idx';
-    setState(() {
-      _selectedPresetId = null;
-      _rules.add(RenameOperationRule(id: id, type: type));
-    });
+  Widget _buildNumberedOptions(BatchRenameStrings s, ColorScheme cs) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _NumberField(
+                  fieldKey: 'num_start',
+                  label: s.startNumberLabel,
+                  value: _startNumber,
+                  onChanged: (v) => setState(() => _startNumber = v),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _NumberField(
+                  fieldKey: 'num_digits',
+                  label: s.digitsLabel,
+                  value: _digits,
+                  min: 1,
+                  max: 6,
+                  onChanged: (v) => setState(() => _digits = v),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _SeparatorField(
+            initial: _separator,
+            label: s.separatorLabel,
+            onChanged: (v) => setState(() => _separator = v),
+          ),
+        ],
+      ),
+    );
   }
 
-  Future<void> _showAddOperationSheet() async {
+  Widget _buildCustomOptions(BatchRenameStrings s, ColorScheme cs) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_customRules.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(s.operationsEmpty,
+                  style: TextStyle(
+                      color: cs.onSurfaceVariant, fontSize: 12.5)),
+            )
+          else
+            ...List.generate(_customRules.length, (i) {
+              final rule = _customRules[i];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: _CustomRuleTile(
+                  key: ValueKey(rule.id),
+                  rule: rule,
+                  s: s,
+                  onChanged: () => setState(() {}),
+                  onDelete: () => setState(() => _customRules.removeAt(i)),
+                ),
+              );
+            }),
+          const SizedBox(height: 4),
+          FilledButton.tonalIcon(
+            onPressed: _executing ? null : () => _showAddOperationSheet(s),
+            icon: const Icon(Symbols.add_rounded),
+            label: Text(s.addOperation),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(44),
+              shape: const StadiumBorder(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSortBar(BatchRenameStrings s, ColorScheme cs) {
+    Widget chip(_SortMode mode, String label) {
+      final selected = _sortMode == mode;
+      return FilterChip(
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 12)),
+            if (selected) ...[
+              const SizedBox(width: 4),
+              Icon(
+                _sortAscending
+                    ? Symbols.arrow_upward_rounded
+                    : Symbols.arrow_downward_rounded,
+                size: 14,
+              ),
+            ],
+          ],
+        ),
+        selected: selected,
+        onSelected: _executing
+            ? null
+            : (_) {
+                if (_sortMode == mode) {
+                  setState(() => _sortAscending = !_sortAscending);
+                } else {
+                  setState(() {
+                    _sortMode = mode;
+                    _sortAscending = true;
+                  });
+                }
+              },
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            Icon(Symbols.sort_rounded,
+                size: 16, color: cs.onSurfaceVariant),
+            const SizedBox(width: 6),
+            Text(s.sortLabel,
+                style: TextStyle(
+                    color: cs.onSurfaceVariant, fontSize: 12)),
+            const SizedBox(width: 10),
+            chip(_SortMode.auto, s.sortAuto),
+            const SizedBox(width: 6),
+            chip(_SortMode.name, s.sortName),
+            const SizedBox(width: 6),
+            chip(_SortMode.date, s.sortDate),
+            const SizedBox(width: 6),
+            chip(_SortMode.size, s.sortSize),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPreviewList(BatchRenameStrings s, ColorScheme cs,
+      List<VideoRenamePreviewItem> previews) {
+    if (previews.isEmpty) {
+      return Center(
+        child: Text(s.previewEmpty,
+            style: TextStyle(color: cs.onSurfaceVariant)),
+      );
+    }
+
+    final missingEp = _pattern == _RenamePattern.tvSeries &&
+            _extractExistingEpisode
+        ? previews
+            .where((p) =>
+                SmartRenameService.extractEpisodeNumber(p.video.name) == null)
+            .length
+        : 0;
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(0, 4, 0, 16),
+      itemCount: previews.length + (missingEp > 0 ? 1 : 0),
+      itemBuilder: (_, i) {
+        if (missingEp > 0 && i == 0) {
+          return Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: cs.tertiaryContainer.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Icon(Symbols.info_rounded,
+                    size: 16, color: cs.onTertiaryContainer),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    s.missingEpisodesWarning(missingEp),
+                    style: TextStyle(
+                        color: cs.onTertiaryContainer, fontSize: 11.5),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        final item = previews[missingEp > 0 ? i - 1 : i];
+        return _PreviewTile(item: item, s: s, cs: cs);
+      },
+    );
+  }
+
+  Future<void> _showAddOperationSheet(BatchRenameStrings s) async {
     final cs = Theme.of(context).colorScheme;
+    final types = <(RenameOperationType, IconData, String, String)>[
+      (RenameOperationType.addPrefix, Symbols.text_fields_rounded,
+          s.opPrefix, s.opPrefixDesc),
+      (RenameOperationType.addSuffix, Symbols.text_fields_rounded,
+          s.opSuffix, s.opSuffixDesc),
+      (RenameOperationType.replace, Symbols.find_replace_rounded,
+          s.opReplace, s.opReplaceDesc),
+      (RenameOperationType.numbering, Symbols.format_list_numbered_rounded,
+          s.opNumbering, s.opNumberingDesc),
+      (RenameOperationType.tvSeries, Symbols.live_tv_rounded,
+          s.opTvSeries, s.opTvSeriesDesc),
+      (RenameOperationType.trimSpaces, Symbols.cleaning_services_rounded,
+          s.opTrimSpaces, s.opTrimSpacesDesc),
+    ];
+
     final chosen = await showModalBottomSheet<RenameOperationType>(
       context: context,
       showDragHandle: true,
@@ -189,30 +776,25 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'إضافة عملية إعادة تسمية',
-                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                child: Text(s.addOperation,
+                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        )),
               ),
-              const SizedBox(height: 12),
-              for (final type in RenameOperationType.values.where(
-                (type) => type != RenameOperationType.tvSeries ||
-                    !_rules.any((r) => r.type == RenameOperationType.tvSeries),
-              ))
+              for (final t in types)
                 ListTile(
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  leading: Icon(_iconForType(type), color: cs.primary),
-                  title: Text(_labelForType(type)),
-                  subtitle: Text(
-                    _descForType(type),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                  ),
-                  onTap: () => Navigator.pop(ctx, type),
+                      borderRadius: BorderRadius.circular(16)),
+                  leading: Icon(t.$2, color: cs.primary),
+                  title: Text(t.$3),
+                  subtitle: Text(t.$4,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12, color: cs.onSurfaceVariant)),
+                  onTap: () => Navigator.pop(ctx, t.$1),
                 ),
             ],
           ),
@@ -220,1047 +802,430 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
       ),
     );
     if (chosen != null) {
-      _addOperation(chosen);
+      setState(() {
+        _customRules.add(RenameOperationRule(
+          id: 'op_${chosen.name}_${DateTime.now().microsecondsSinceEpoch}',
+          type: chosen,
+          enabled: true,
+        ));
+      });
     }
   }
+}
 
-  Future<void> _confirmAndExecute(List<VideoRenamePreviewItem> previews) async {
-    if (_executing) return;
-    final executable = previews.where((p) => p.canExecute).toList();
-    final conflicts = previews.where((p) => p.hasConflict).toList();
+// ════════════════════ ودجات مساعدة ════════════════════
 
-    if (executable.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('لا توجد ملفات جاهزة للتسمية أو توجد تعارضات يجب حلها.'),
-        ),
-      );
-      return;
-    }
+class _PatternCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
 
-    final proceed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('تأكيد إعادة التسمية الجماعية'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('سيتم تحديث ${executable.length} ملف/ملفات.'),
-            if (conflicts.isNotEmpty) ...[
+  const _PatternCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: selected ? cs.primaryContainer : cs.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          width: 148,
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon,
+                  color: selected
+                      ? cs.onPrimaryContainer
+                      : cs.onSurfaceVariant,
+                  size: 24),
               const SizedBox(height: 8),
-              Text(
-                'تنبيه: يوجد ${conflicts.length} ملف/ملفات بها تعارض أو خطأ وسيتم تخطيها حتى يتم إصلاحها.',
-                style: TextStyle(
-                  color: Theme.of(ctx).colorScheme.error,
-                  fontSize: 12.5,
-                ),
-              ),
+              Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected ? cs.onPrimaryContainer : cs.onSurface,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  )),
+              const SizedBox(height: 2),
+              Text(subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected
+                        ? cs.onPrimaryContainer.withValues(alpha: 0.7)
+                        : cs.onSurfaceVariant,
+                    fontSize: 11,
+                  )),
             ],
-          ],
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('تأكيد التنفيذ'),
-          ),
-        ],
       ),
     );
+  }
+}
 
-    if (proceed != true || !mounted) return;
-    setState(() => _executing = true);
+class _NumberField extends StatelessWidget {
+  final String fieldKey;
+  final String label;
+  final int value;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
 
-    final lib = context.read<LibraryProvider>();
-    final execResult = await SmartRenameService.executeBatch(previews);
+  const _NumberField({
+    required this.fieldKey,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.min = 1,
+    this.max = 999,
+  });
 
-    final finalVideos = <VideoItem>[];
-    final renamedMap = <String, VideoItem>{
-      for (final pair in execResult.renamedItems)
-        pair.oldVideo.path: pair.newVideo,
-    };
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      key: ValueKey('numfield_$fieldKey'),
+      initialValue: value.toString(),
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(labelText: label, isDense: true),
+      onChanged: (v) {
+        final n = int.tryParse(v);
+        if (n != null) onChanged(n.clamp(min, max));
+      },
+    );
+  }
+}
 
-    for (final pair in execResult.renamedItems) {
-      await lib.migratePath(
-        pair.oldVideo.path,
-        pair.newVideo.path,
-        updatedItem: pair.newVideo,
-      );
+class _SeparatorField extends StatelessWidget {
+  final String initial;
+  final String label;
+  final ValueChanged<String> onChanged;
+
+  const _SeparatorField({
+    required this.initial,
+    required this.label,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      key: const ValueKey('numfield_separator'),
+      initialValue: initial,
+      decoration: InputDecoration(labelText: label, isDense: true),
+      onChanged: onChanged,
+    );
+  }
+}
+
+class _CustomRuleTile extends StatelessWidget {
+  final RenameOperationRule rule;
+  final BatchRenameStrings s;
+  final VoidCallback onChanged;
+  final VoidCallback onDelete;
+
+  const _CustomRuleTile({
+    super.key,
+    required this.rule,
+    required this.s,
+    required this.onChanged,
+    required this.onDelete,
+  });
+
+  String _title() {
+    switch (rule.type) {
+      case RenameOperationType.addPrefix:
+        return s.opPrefix;
+      case RenameOperationType.addSuffix:
+        return s.opSuffix;
+      case RenameOperationType.replace:
+        return s.opReplace;
+      case RenameOperationType.numbering:
+        return s.opNumbering;
+      case RenameOperationType.tvSeries:
+        return s.opTvSeries;
+      case RenameOperationType.trimSpaces:
+        return s.opTrimSpaces;
+      default:
+        return rule.type.name;
     }
-
-    for (final v in _orderedVideos) {
-      final updated = renamedMap[v.path];
-      if (updated != null) {
-        final migrated = lib.allVideos
-                .where((item) => item.path == updated.path)
-                .firstOrNull ??
-            updated;
-        finalVideos.add(migrated);
-      } else {
-        finalVideos.add(v);
-      }
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _orderedVideos = finalVideos;
-      _executing = false;
-    });
-
-    if (execResult.errors.isNotEmpty && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'تمت تسمية ${execResult.successCount} وفشل ${execResult.failedCount}: ${execResult.errors.first}',
-          ),
-        ),
-      );
-    }
-
-    Navigator.pop(context, finalVideos);
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final previews = SmartRenameService.buildBatchPreview(
-      videos: _orderedVideos,
-      rules: _rules,
-    );
-    final readyCount = previews.where((p) => p.canExecute).length;
-    final conflictCount = previews.where((p) => p.hasConflict).length;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Batch Rename',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            Text(
-              '${_orderedVideos.length} ملفات محددة',
-              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'حفظ كقالب',
-            icon: const Icon(Symbols.bookmark_add_rounded),
-            onPressed: _executing ? null : _saveCurrentAsPresetDialog,
-          ),
-        ],
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(14),
       ),
-      body: Column(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // شريط القوالب الجاهزة والمحفوظة (Presets)
-          SizedBox(
-            height: 46,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: [
-                for (final preset in _presets) ...[
-                  ChoiceChip(
-                    label: Text(preset.name),
-                    selected: _selectedPresetId == preset.id,
-                    onSelected: _executing ? null : (_) => _applyPreset(preset),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ],
-            ),
-          ),
-
-          // Primary naming pattern: the series name is entered here, not as a Prefix operation.
-          _buildNamingPatternCard(cs),
-
-          // التبديل بين تبويب المعاينة/الملفات وتبويب العمليات
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-            child: SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(
-                  value: 0,
-                  label: Text('Live Preview'),
-                  icon: Icon(Symbols.preview_rounded, size: 18),
-                ),
-                ButtonSegment(
-                  value: 1,
-                  label: Text('Operations'),
-                  icon: Icon(Symbols.tune_rounded, size: 18),
-                ),
-              ],
-              selected: {_activeTab},
-              onSelectionChanged: (s) => setState(() => _activeTab = s.first),
-            ),
-          ),
-
-          // شريط الترتيب
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  Icon(Symbols.sort_rounded,
-                      size: 16, color: cs.onSurfaceVariant),
-                  const SizedBox(width: 6),
-                  _sortChip('الاسم', BatchSortField.name),
-                  const SizedBox(width: 6),
-                  _sortChip('الحجم', BatchSortField.size),
-                  const SizedBox(width: 6),
-                  _sortChip('التاريخ', BatchSortField.date),
-                  const SizedBox(width: 6),
-                  _sortChip('المدة', BatchSortField.duration),
-                ],
-              ),
-            ),
-          ),
-
-          if (conflictCount > 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: cs.errorContainer.withOpacity(0.75),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Symbols.warning_rounded,
-                        color: cs.onErrorContainer, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'يوجد $conflictCount تعارض/خطأ في الأسماء الجديدة.',
-                        style: TextStyle(
-                          color: cs.onErrorContainer,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-          Expanded(
-            child: _activeTab == 0
-                ? _buildPreviewList(cs, previews)
-                : _buildOperationsEditor(cs),
-          ),
-        ],
-      ),
-      floatingActionButton: _activeTab == 1
-          ? FloatingActionButton.extended(
-              onPressed: _executing ? null : _showAddOperationSheet,
-              icon: const Icon(Symbols.add_rounded),
-              label: const Text('إضافة عملية'),
-            )
-          : null,
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Row(
+          Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  onPressed:
-                      _executing ? null : () => Navigator.pop(context),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    shape: const StadiumBorder(),
-                  ),
-                  child: const Text('Cancel'),
-                ),
+                child: Text(_title(),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 13)),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: FilledButton.icon(
-                  onPressed: _executing || readyCount == 0
-                      ? null
-                      : () => _confirmAndExecute(previews),
-                  icon: _executing
-                      ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: cs.onPrimary,
-                          ),
-                        )
-                      : const Icon(Symbols.check_rounded),
-                  label: Text('تطبيق ($readyCount)'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    shape: const StadiumBorder(),
-                  ),
-                ),
+              IconButton(
+                icon: Icon(Symbols.delete_outline_rounded,
+                    color: cs.error, size: 20),
+                onPressed: onDelete,
+                visualDensity: VisualDensity.compact,
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _sortChip(String label, BatchSortField field) {
-    final selected = _sortField == field;
-    return FilterChip(
-      label: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 12)),
-          if (selected) ...[
-            const SizedBox(width: 4),
-            Icon(
-              _sortAscending
-                  ? Symbols.arrow_upward_rounded
-                  : Symbols.arrow_downward_rounded,
-              size: 14,
-            ),
-          ],
+          const SizedBox(height: 4),
+          _fieldsFor(cs),
         ],
       ),
-      selected: selected,
-      onSelected: _executing ? null : (_) => _setSort(field),
     );
   }
 
-  Widget _buildPreviewList(
-      ColorScheme cs, List<VideoRenamePreviewItem> previews) {
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
-      itemCount: previews.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final item = previews[index];
-        final isError = item.hasConflict;
-        final isChanged = item.isChanged;
-
-        Color borderColor = Colors.transparent;
-        Color cardBg = cs.surfaceContainerHigh;
-        if (isError) {
-          borderColor = cs.error;
-          cardBg = cs.errorContainer.withOpacity(0.25);
-        } else if (isChanged) {
-          borderColor = cs.primary.withOpacity(0.45);
-        }
-
-        String? statusMessage;
-        if (item.validationError != null) {
-          statusMessage = item.validationError;
-        } else if (item.hasDuplicateInBatch) {
-          statusMessage = 'اسم مكرر ضمن الدفعة المحددة.';
-        } else if (item.existsOnDisk) {
-          statusMessage = 'يوجد ملف آخر بنفس الاسم على الجهاز.';
-        }
-
-        return Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 26,
-                    height: 26,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: cs.secondaryContainer,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '${index + 1}',
-                      style: TextStyle(
-                        color: cs.onSecondaryContainer,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      item.oldFileName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: cs.onSurfaceVariant,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Icon(
-                    isError
-                        ? Symbols.error_rounded
-                        : isChanged
-                            ? Symbols.arrow_forward_rounded
-                            : Symbols.remove_rounded,
-                    size: 16,
-                    color: isError
-                        ? cs.error
-                        : isChanged
-                            ? cs.primary
-                            : cs.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      item.newFileName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: isError ? cs.error : cs.onSurface,
-                        fontSize: 13.5,
-                        fontWeight:
-                            isChanged ? FontWeight.w700 : FontWeight.w400,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (statusMessage != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  statusMessage,
-                  style: TextStyle(
-                    color: cs.error,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildNamingPatternCard(ColorScheme cs) {
-    final rule = _seriesRule;
-    return Card(
-      margin: const EdgeInsets.fromLTRB(12, 6, 12, 4),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Symbols.text_fields_rounded, color: cs.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text('Naming Pattern',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          )),
-                ),
-                Text('الاسم الأساسي',
-                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              key: ValueKey('series_name_${rule.id}'),
-              initialValue: rule.seriesName,
-              enabled: !_executing,
-              decoration: const InputDecoration(
-                labelText: 'اسم الفيلم أو المسلسل',
-                hintText: 'مثال: Breaking Bad',
-                prefixIcon: Icon(Symbols.edit_rounded),
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-              onChanged: (value) => setState(() {
-                rule.seriesName = value;
-                rule.enabled = value.trim().isNotEmpty;
-              }),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    key: ValueKey('season_${rule.id}'),
-                    initialValue: rule.seasonNumber.toString().padLeft(2, '0'),
-                    enabled: !_executing,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'الموسم',
-                      prefixText: 'S',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    onChanged: (value) => setState(() =>
-                        rule.seasonNumber = int.tryParse(value) ?? 1),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    key: ValueKey('episode_${rule.id}'),
-                    initialValue: rule.startEpisode.toString().padLeft(2, '0'),
-                    enabled: !_executing,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'بداية الحلقة',
-                      prefixText: 'E',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    onChanged: (value) => setState(() =>
-                        rule.startEpisode = int.tryParse(value) ?? 1),
-                  ),
-                ),
-              ],
-            ),
-            CheckboxListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: const Text('استخراج أرقام الحلقات من الأسماء الأصلية إن أمكن',
-                  style: TextStyle(fontSize: 12)),
-              value: rule.extractExistingEpisode,
-              onChanged: _executing
-                  ? null
-                  : (value) => setState(() =>
-                      rule.extractExistingEpisode = value ?? false),
-            ),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Icon(Symbols.visibility_rounded, color: cs.primary, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '${rule.seriesName.trim().isEmpty ? 'اسم العمل' : rule.seriesName.trim()} - S${rule.seasonNumber.toString().padLeft(2, '0')}E${rule.startEpisode.toString().padLeft(2, '0')}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: cs.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  Text('.ext', style: TextStyle(color: cs.onSurfaceVariant)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'يُحافظ التطبيق على امتداد كل ملف الأصلي تلقائياً. لا تضف Prefix بالاسم نفسه مرة أخرى.',
-              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOperationsEditor(ColorScheme cs) {
-    final editableRules = _rules
-        .where((rule) => rule.type != RenameOperationType.tvSeries)
-        .toList();
-    if (editableRules.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Symbols.auto_fix_normal_rounded,
-                  size: 48, color: cs.onSurfaceVariant),
-              const SizedBox(height: 12),
-              Text(
-                'لم يتم إضافة أي عملية بعد',
-                style: TextStyle(
-                  color: cs.onSurface,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 15,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'اختر قالباً من الأعلى أو اضغط "إضافة عملية" لبناء سلسلة التعديلات.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return ReorderableListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 92),
-      itemCount: editableRules.length,
-      onReorder: (oldIndex, newIndex) {
-        setState(() {
-          var target = newIndex;
-          if (target > oldIndex) target -= 1;
-          final moved = editableRules.removeAt(oldIndex);
-          editableRules.insert(target, moved);
-          final series = _rules.where((r) => r.type == RenameOperationType.tvSeries).toList();
-          _rules..clear()..addAll(series)..addAll(editableRules);
-        });
-      },
-      itemBuilder: (context, index) {
-        final rule = editableRules[index];
-        return Card(
-          key: ValueKey(rule.id),
-          margin: const EdgeInsets.only(bottom: 10),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Symbols.drag_handle_rounded, size: 20),
-                    const SizedBox(width: 8),
-                    Icon(_iconForType(rule.type),
-                        size: 20, color: cs.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _labelForType(rule.type),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    Switch(
-                      value: rule.enabled,
-                      onChanged: (v) => setState(() => rule.enabled = v),
-                    ),
-                    IconButton(
-                      icon: Icon(Symbols.delete_outline_rounded,
-                          color: cs.error, size: 20),
-                      onPressed: () => setState(() => _rules.remove(rule)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                _buildRuleFields(cs, rule),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildRuleFields(ColorScheme cs, RenameOperationRule rule) {
+  Widget _fieldsFor(ColorScheme cs) {
     switch (rule.type) {
       case RenameOperationType.addPrefix:
       case RenameOperationType.addSuffix:
         return TextFormField(
+          key: ValueKey('${rule.id}_text'),
           initialValue: rule.text,
-          decoration: InputDecoration(
-            labelText: rule.type == RenameOperationType.addPrefix
-                ? 'البادئة'
-                : 'اللاحقة',
-            isDense: true,
-          ),
-          onChanged: (v) => setState(() => rule.text = v),
-        );
-
-      case RenameOperationType.remove:
-        return Column(
-          children: [
-            TextFormField(
-              initialValue: rule.text,
-              decoration: const InputDecoration(
-                labelText: 'النص المراد حذفه',
-                isDense: true,
-              ),
-              onChanged: (v) => setState(() => rule.text = v),
-            ),
-            CheckboxListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: const Text('مطابقة حالة الأحرف', style: TextStyle(fontSize: 12.5)),
-              value: rule.caseSensitive,
-              onChanged: (v) =>
-                  setState(() => rule.caseSensitive = v ?? false),
-            ),
-          ],
+          onChanged: (v) {
+            rule.text = v;
+            onChanged();
+          },
+          decoration: InputDecoration(labelText: s.textLabel, isDense: true),
         );
 
       case RenameOperationType.replace:
-      case RenameOperationType.regex:
         return Column(
           children: [
             TextFormField(
+              key: ValueKey('${rule.id}_find'),
               initialValue: rule.text,
-              decoration: InputDecoration(
-                labelText: rule.type == RenameOperationType.regex
-                    ? 'نمط Regex'
-                    : 'البحث عن',
-                isDense: true,
-              ),
-              onChanged: (v) => setState(() => rule.text = v),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              initialValue: rule.replacement,
-              decoration: const InputDecoration(
-                labelText: 'الاستبدال بـ',
-                isDense: true,
-              ),
-              onChanged: (v) => setState(() => rule.replacement = v),
-            ),
-            CheckboxListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: const Text('مطابقة حالة الأحرف', style: TextStyle(fontSize: 12.5)),
-              value: rule.caseSensitive,
-              onChanged: (v) =>
-                  setState(() => rule.caseSensitive = v ?? false),
-            ),
-          ],
-        );
-
-      case RenameOperationType.insert:
-        return Column(
-          children: [
-            TextFormField(
-              initialValue: rule.text,
-              decoration: const InputDecoration(
-                labelText: 'النص المراد إدراجه',
-                isDense: true,
-              ),
-              onChanged: (v) => setState(() => rule.text = v),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              initialValue: rule.insertIndex.toString(),
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'الموضع (رقم الحرف)',
-                isDense: true,
-              ),
-              onChanged: (v) => setState(
-                  () => rule.insertIndex = int.tryParse(v) ?? 0),
-            ),
-            CheckboxListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: const Text('العد من النهاية', style: TextStyle(fontSize: 12.5)),
-              value: rule.fromEnd,
-              onChanged: (v) => setState(() => rule.fromEnd = v ?? false),
-            ),
-          ],
-        );
-
-      case RenameOperationType.numbering:
-        return Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    initialValue: rule.startNumber.toString(),
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'رقم البداية',
-                      isDense: true,
-                    ),
-                    onChanged: (v) => setState(
-                        () => rule.startNumber = int.tryParse(v) ?? 1),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextFormField(
-                    initialValue: rule.digits.toString(),
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'عدد الخانات (1-6)',
-                      isDense: true,
-                    ),
-                    onChanged: (v) => setState(
-                        () => rule.digits = (int.tryParse(v) ?? 2).clamp(1, 6)),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              initialValue: rule.separator,
-              decoration: const InputDecoration(
-                labelText: 'الفاصل',
-                isDense: true,
-              ),
-              onChanged: (v) => setState(() => rule.separator = v),
-            ),
-            const SizedBox(height: 8),
-            SegmentedButton<NumberPosition>(
-              segments: const [
-                ButtonSegment(
-                    value: NumberPosition.suffix, label: Text('في النهاية')),
-                ButtonSegment(
-                    value: NumberPosition.prefix, label: Text('في البداية')),
-              ],
-              selected: {rule.numberPosition},
-              onSelectionChanged: (s) =>
-                  setState(() => rule.numberPosition = s.first),
-            ),
-          ],
-        );
-
-      case RenameOperationType.changeCase:
-        return DropdownButtonFormField<CaseStyle>(
-          value: rule.caseStyle,
-          decoration: const InputDecoration(
-            labelText: 'نمط الحالة',
-            isDense: true,
-          ),
-          items: const [
-            DropdownMenuItem(value: CaseStyle.title, child: Text('Title Case')),
-            DropdownMenuItem(value: CaseStyle.upper, child: Text('UPPERCASE')),
-            DropdownMenuItem(value: CaseStyle.lower, child: Text('lowercase')),
-            DropdownMenuItem(
-                value: CaseStyle.sentence, child: Text('Sentence case')),
-          ],
-          onChanged: (v) {
-            if (v != null) setState(() => rule.caseStyle = v);
-          },
-        );
-
-      case RenameOperationType.trimSpaces:
-        return Column(
-          children: [
-            CheckboxListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: const Text('دمج المسافات المتكررة وإزالة الزوائد',
-                  style: TextStyle(fontSize: 12.5)),
-              value: rule.collapseMultipleSpaces,
-              onChanged: (v) =>
-                  setState(() => rule.collapseMultipleSpaces = v ?? true),
-            ),
-            CheckboxListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: const Text('تحويل النقاط والشرطات السفلية (._) إلى مسافة',
-                  style: TextStyle(fontSize: 12.5)),
-              value: rule.replaceDotsAndUnderscores,
-              onChanged: (v) =>
-                  setState(() => rule.replaceDotsAndUnderscores = v ?? false),
-            ),
-          ],
-        );
-
-      case RenameOperationType.metadataTokens:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextFormField(
-              initialValue: rule.pattern,
-              decoration: const InputDecoration(
-                labelText: 'النمط بالرموز',
-                isDense: true,
-              ),
-              onChanged: (v) => setState(() => rule.pattern = v),
+              onChanged: (v) {
+                rule.text = v;
+                onChanged();
+              },
+              decoration:
+                  InputDecoration(labelText: s.searchLabel, isDense: true),
             ),
             const SizedBox(height: 6),
-            Text(
-              'الرموز المتاحة: {name} {folder} {date} {size} {duration} {season} {episode}',
-              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            TextFormField(
+              key: ValueKey('${rule.id}_repl'),
+              initialValue: rule.replacement,
+              onChanged: (v) {
+                rule.replacement = v;
+                onChanged();
+              },
+              decoration: InputDecoration(
+                  labelText: s.replaceWithLabel, isDense: true),
             ),
           ],
         );
 
-      case RenameOperationType.dateAndTime:
-        return DropdownButtonFormField<DateSourceMode>(
-          value: rule.dateMode,
-          decoration: const InputDecoration(
-            labelText: 'مصدر التاريخ/الوقت',
-            isDense: true,
-          ),
-          items: const [
-            DropdownMenuItem(
-                value: DateSourceMode.fileModified,
-                child: Text('تاريخ تعديل الملف')),
-            DropdownMenuItem(
-                value: DateSourceMode.currentDate,
-                child: Text('التاريخ الحالي (YYYY-MM-DD)')),
-            DropdownMenuItem(
-                value: DateSourceMode.currentDateTime,
-                child: Text('التاريخ والوقت الحالي')),
+      case RenameOperationType.numbering:
+        return Row(
+          children: [
+            Expanded(
+              child: _NumberField(
+                fieldKey: '${rule.id}_start',
+                label: s.numberStartLabel,
+                value: rule.startNumber,
+                onChanged: (v) {
+                  rule.startNumber = v;
+                  onChanged();
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _NumberField(
+                fieldKey: '${rule.id}_digits',
+                label: s.digitsLabel,
+                value: rule.digits,
+                min: 1,
+                max: 6,
+                onChanged: (v) {
+                  rule.digits = v;
+                  onChanged();
+                },
+              ),
+            ),
           ],
-          onChanged: (v) {
-            if (v != null) setState(() => rule.dateMode = v);
-          },
         );
 
       case RenameOperationType.tvSeries:
         return Column(
           children: [
             TextFormField(
+              key: ValueKey('${rule.id}_series'),
               initialValue: rule.seriesName,
-              decoration: const InputDecoration(
-                labelText: 'اسم المسلسل (مثال: Breaking Bad)',
-                isDense: true,
-              ),
-              onChanged: (v) => setState(() => rule.seriesName = v),
+              onChanged: (v) {
+                rule.seriesName = v;
+                onChanged();
+              },
+              decoration:
+                  InputDecoration(labelText: s.showNameLabel, isDense: true),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Row(
               children: [
                 Expanded(
-                  child: TextFormField(
-                    initialValue: rule.seasonNumber.toString(),
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'رقم الموسم',
-                      isDense: true,
-                    ),
-                    onChanged: (v) => setState(
-                        () => rule.seasonNumber = int.tryParse(v) ?? 1),
+                  child: _NumberField(
+                    fieldKey: '${rule.id}_season',
+                    label: s.seasonLabel,
+                    value: rule.seasonNumber,
+                    onChanged: (v) {
+                      rule.seasonNumber = v;
+                      onChanged();
+                    },
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: TextFormField(
-                    initialValue: rule.startEpisode.toString(),
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'رقم البداية',
-                      isDense: true,
-                    ),
-                    onChanged: (v) => setState(
-                        () => rule.startEpisode = int.tryParse(v) ?? 1),
+                  child: _NumberField(
+                    fieldKey: '${rule.id}_episode',
+                    label: s.startEpisodeLabel,
+                    value: rule.startEpisode,
+                    onChanged: (v) {
+                      rule.startEpisode = v;
+                      onChanged();
+                    },
                   ),
                 ),
               ],
             ),
-            CheckboxListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: const Text('استخراج أرقام الحلقات الموجودة إن وُجدت',
-                  style: TextStyle(fontSize: 12.5)),
-              value: rule.extractExistingEpisode,
-              onChanged: (v) =>
-                  setState(() => rule.extractExistingEpisode = v ?? true),
-            ),
           ],
         );
+
+      case RenameOperationType.trimSpaces:
+        return Text(
+          rule.collapseMultipleSpaces && rule.replaceDotsAndUnderscores
+              ? s.opTrimSpacesDesc
+              : '...',
+          style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11.5),
+        );
+
+      default:
+        return const SizedBox.shrink();
     }
   }
+}
 
-  IconData _iconForType(RenameOperationType type) {
-    switch (type) {
-      case RenameOperationType.addPrefix:
-      case RenameOperationType.addSuffix:
-        return Symbols.text_fields_rounded;
-      case RenameOperationType.replace:
-        return Symbols.find_replace_rounded;
-      case RenameOperationType.remove:
-        return Symbols.backspace_rounded;
-      case RenameOperationType.insert:
-        return Symbols.add_box_rounded;
-      case RenameOperationType.numbering:
-        return Symbols.format_list_numbered_rounded;
-      case RenameOperationType.changeCase:
-        return Symbols.match_case_rounded;
-      case RenameOperationType.trimSpaces:
-        return Symbols.cleaning_services_rounded;
-      case RenameOperationType.regex:
-        return Symbols.code_rounded;
-      case RenameOperationType.metadataTokens:
-        return Symbols.data_object_rounded;
-      case RenameOperationType.dateAndTime:
-        return Symbols.schedule_rounded;
-      case RenameOperationType.tvSeries:
-        return Symbols.live_tv_rounded;
-    }
-  }
+class _PreviewTile extends StatelessWidget {
+  final VideoRenamePreviewItem item;
+  final BatchRenameStrings s;
+  final ColorScheme cs;
 
-  String _labelForType(RenameOperationType type) {
-    switch (type) {
-      case RenameOperationType.addPrefix:
-        return 'Add Prefix';
-      case RenameOperationType.addSuffix:
-        return 'Add Suffix';
-      case RenameOperationType.replace:
-        return 'Replace';
-      case RenameOperationType.remove:
-        return 'Remove';
-      case RenameOperationType.insert:
-        return 'Insert';
-      case RenameOperationType.numbering:
-        return 'Numbering';
-      case RenameOperationType.changeCase:
-        return 'Change Case';
-      case RenameOperationType.trimSpaces:
-        return 'Trim Spaces';
-      case RenameOperationType.regex:
-        return 'Regex';
-      case RenameOperationType.metadataTokens:
-        return 'Metadata Tokens';
-      case RenameOperationType.dateAndTime:
-        return 'Date and Time';
-      case RenameOperationType.tvSeries:
-        return 'TV Series (S01E01)';
-    }
-  }
+  const _PreviewTile({
+    required this.item,
+    required this.s,
+    required this.cs,
+  });
 
-  String _descForType(RenameOperationType type) {
-    switch (type) {
-      case RenameOperationType.addPrefix:
-        return 'إضافة نص في بداية اسم الملف';
-      case RenameOperationType.addSuffix:
-        return 'إضافة نص في نهاية اسم الملف';
-      case RenameOperationType.replace:
-        return 'استبدال نص محدد بنص آخر';
-      case RenameOperationType.remove:
-        return 'حذف نص أو مقطع من الاسم';
-      case RenameOperationType.insert:
-        return 'إدراج نص عند موضع محدد';
-      case RenameOperationType.numbering:
-        return 'ترقيم تلقائي مع البداية وعدد الخانات';
-      case RenameOperationType.changeCase:
-        return 'تحويل حالة الأحرف';
-      case RenameOperationType.trimSpaces:
-        return 'تنظيف المسافات والفواصل الزائدة';
-      case RenameOperationType.regex:
-        return 'بحث واستبدال باستخدام التعبيرات النمطية';
-      case RenameOperationType.metadataTokens:
-        return 'استخدام رموز البيانات الوصفية والملف';
-      case RenameOperationType.dateAndTime:
-        return 'إلحاق التاريخ أو الوقت';
-      case RenameOperationType.tvSeries:
-        return 'تنسيق الحلقات بنمط Series - S01E01';
+  @override
+  Widget build(BuildContext context) {
+    final isError = item.hasConflict;
+    final isChanged = item.isChanged;
+
+    String? status;
+    if (item.validationError != null) {
+      status = item.validationError;
+    } else if (item.hasDuplicateInBatch) {
+      status = s.duplicateLabel;
+    } else if (item.existsOnDisk) {
+      status = s.fileExistsLabel;
     }
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isError
+            ? cs.errorContainer.withValues(alpha: 0.2)
+            : cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isError
+              ? cs.error
+              : (isChanged
+                  ? cs.primary.withValues(alpha: 0.3)
+                  : Colors.transparent),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                isError
+                    ? Symbols.error_rounded
+                    : (isChanged
+                        ? Symbols.arrow_forward_rounded
+                        : Symbols.remove_rounded),
+                size: 16,
+                color: isError
+                    ? cs.error
+                    : (isChanged ? cs.primary : cs.onSurfaceVariant),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  item.oldFileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: cs.onSurfaceVariant, fontSize: 11.5),
+                ),
+              ),
+            ],
+          ),
+          if (isChanged) ...[
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 24),
+              child: Text(
+                item.newFileName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: isError ? cs.error : cs.onSurface,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+          if (status != null) ...[
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 24),
+              child: Text(
+                status,
+                style: TextStyle(color: cs.error, fontSize: 11),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
