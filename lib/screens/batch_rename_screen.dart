@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
@@ -16,12 +17,14 @@ class BatchRenameScreen extends StatefulWidget {
 }
 
 enum _RenamePattern { tvSeries, numbered, keepName, custom }
+
 enum _SortMode { auto, name, date, size }
 
 class _BatchRenameScreenState extends State<BatchRenameScreen> {
   _RenamePattern _pattern = _RenamePattern.tvSeries;
   _SortMode _sortMode = _SortMode.auto;
   bool _sortAscending = true;
+  bool _optionsExpanded = true;
 
   final TextEditingController _showNameCtrl = TextEditingController();
   int _seasonNumber = 1;
@@ -37,6 +40,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
   int _digits = 2;
   String _separator = ' - ';
 
+  final Set<String> _excludedPaths = <String>{};
   late List<RenameOperationRule> _customRules;
   bool _executing = false;
 
@@ -49,8 +53,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     '01',
   ];
 
-  String get _effectiveSeriesFormat =>
-      _seriesFormatCustom ?? _seriesFormat;
+  String get _effectiveSeriesFormat => _seriesFormatCustom ?? _seriesFormat;
 
   @override
   void initState() {
@@ -91,8 +94,8 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
           ..addAll(indexed.map((e) => e.v));
         break;
       case _SortMode.name:
-        list.sort((a, b) =>
-            a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        list.sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
         break;
       case _SortMode.date:
         list.sort((a, b) => a.modified.compareTo(b.modified));
@@ -155,12 +158,33 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     }
   }
 
+  Future<void> _undoRenamedItems(
+    LibraryProvider lib,
+    List<({VideoItem oldVideo, VideoItem newVideo})> renamedItems,
+  ) async {
+    for (final pair in renamedItems.reversed) {
+      try {
+        final currentFile = File(pair.newVideo.path);
+        if (await currentFile.exists()) {
+          await currentFile.rename(pair.oldVideo.path);
+        }
+        await lib.migratePath(
+          pair.newVideo.path,
+          pair.oldVideo.path,
+          updatedItem: pair.oldVideo,
+        );
+      } catch (_) {}
+    }
+  }
+
   Future<void> _confirmAndExecute(
-      BatchRenameStrings s, List<VideoRenamePreviewItem> previews) async {
+    BatchRenameStrings s,
+    List<VideoRenamePreviewItem> activePreviews,
+  ) async {
     if (_executing) return;
-    final executable = previews.where((p) => p.canExecute).toList();
+    final executable = activePreviews.where((p) => p.canExecute).toList();
     if (executable.isEmpty) return;
-    final skip = previews.length - executable.length;
+    final skip = activePreviews.length - executable.length;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -181,7 +205,8 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
 
     setState(() => _executing = true);
     final lib = context.read<LibraryProvider>();
-    final execResult = await SmartRenameService.executeBatch(previews);
+    final messenger = ScaffoldMessenger.of(context);
+    final execResult = await SmartRenameService.executeBatch(executable);
 
     final renamedMap = <String, VideoItem>{
       for (final pair in execResult.renamedItems)
@@ -238,8 +263,40 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
       );
     }
 
+    if (execResult.renamedItems.isNotEmpty) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(s.renameAll(execResult.renamedItems.length)),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => _undoRenamedItems(lib, execResult.renamedItems),
+          ),
+        ),
+      );
+    }
+
     if (!mounted) return;
     Navigator.pop(context, finalVideos);
+  }
+
+  String _patternSummary(BatchRenameStrings s) {
+    switch (_pattern) {
+      case _RenamePattern.tvSeries:
+        final name = _showNameCtrl.text.trim().isEmpty
+            ? s.showNameHint
+            : _showNameCtrl.text.trim();
+        final ep = SmartRenameService.applySeriesFormat(
+            _effectiveSeriesFormat, _seasonNumber, _startEpisode);
+        return '$name · $ep';
+      case _RenamePattern.numbered:
+        final sample =
+            _startNumber.toString().padLeft(_digits, '0');
+        return '$sample$_separator…';
+      case _RenamePattern.keepName:
+        return s.patternKeepNameDesc;
+      case _RenamePattern.custom:
+        return '${_customRules.where((r) => r.enabled).length} rules';
+    }
   }
 
   @override
@@ -248,11 +305,16 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     final cs = Theme.of(context).colorScheme;
 
     final sorted = _sortedVideos();
-    final previews = SmartRenameService.buildBatchPreview(
-      videos: sorted,
+    final includedVideos =
+        sorted.where((v) => !_excludedPaths.contains(v.path)).toList();
+    final activePreviews = SmartRenameService.buildBatchPreview(
+      videos: includedVideos,
       rules: _buildRules(),
     );
-    final readyCount = previews.where((p) => p.canExecute).length;
+    final previewByPath = <String, VideoRenamePreviewItem>{
+      for (final p in activePreviews) p.video.path: p,
+    };
+    final readyCount = activePreviews.where((p) => p.canExecute).length;
 
     return PopScope(
       canPop: !_executing,
@@ -264,23 +326,27 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
               Text(s.screenTitle,
                   style: const TextStyle(
                       fontSize: 18, fontWeight: FontWeight.w700)),
-              Text(s.fileCount(widget.videos.length),
-                  style: TextStyle(
-                      fontSize: 12, color: cs.onSurfaceVariant)),
+              Text(
+                '${includedVideos.length} / ${widget.videos.length} · ${s.fileCount(widget.videos.length)}',
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              ),
             ],
           ),
         ),
         body: Column(
           children: [
             _buildPatternRow(s, cs),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child: _buildOptionsFor(s, cs),
-            ),
+            _buildCollapsibleOptionsCard(s, cs, activePreviews),
             _buildSortBar(s, cs),
-            Expanded(child: _buildPreviewList(s, cs, previews)),
+            Expanded(
+              child: _buildPreviewList(
+                s,
+                cs,
+                sorted: sorted,
+                previewByPath: previewByPath,
+                activePreviews: activePreviews,
+              ),
+            ),
           ],
         ),
         bottomNavigationBar: SafeArea(
@@ -305,7 +371,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
                   child: FilledButton.icon(
                     onPressed: (_executing || readyCount == 0)
                         ? null
-                        : () => _confirmAndExecute(s, previews),
+                        : () => _confirmAndExecute(s, activePreviews),
                     icon: _executing
                         ? SizedBox(
                             width: 18,
@@ -331,18 +397,34 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
 
   Widget _buildPatternRow(BatchRenameStrings s, ColorScheme cs) {
     final items = <(_RenamePattern, IconData, String, String)>[
-      (_RenamePattern.tvSeries, Symbols.live_tv_rounded,
-          s.patternTvSeries, s.patternTvSeriesDesc),
-      (_RenamePattern.numbered, Symbols.format_list_numbered_rounded,
-          s.patternNumbered, s.patternNumberedDesc),
-      (_RenamePattern.keepName, Symbols.cleaning_services_rounded,
-          s.patternKeepName, s.patternKeepNameDesc),
-      (_RenamePattern.custom, Symbols.tune_rounded,
-          s.patternCustom, s.patternCustomDesc),
+      (
+        _RenamePattern.tvSeries,
+        Symbols.live_tv_rounded,
+        s.patternTvSeries,
+        s.patternTvSeriesDesc
+      ),
+      (
+        _RenamePattern.numbered,
+        Symbols.format_list_numbered_rounded,
+        s.patternNumbered,
+        s.patternNumberedDesc
+      ),
+      (
+        _RenamePattern.keepName,
+        Symbols.cleaning_services_rounded,
+        s.patternKeepName,
+        s.patternKeepNameDesc
+      ),
+      (
+        _RenamePattern.custom,
+        Symbols.tune_rounded,
+        s.patternCustom,
+        s.patternCustomDesc
+      ),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
       child: Row(
         children: [
           for (final item in items) ...[
@@ -351,10 +433,138 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
               title: item.$3,
               subtitle: item.$4,
               selected: _pattern == item.$1,
-              onTap: () => setState(() => _pattern = item.$1),
+              onTap: () => setState(() {
+                _pattern = item.$1;
+                if (_pattern != _RenamePattern.keepName) {
+                  _optionsExpanded = true;
+                }
+              }),
             ),
             const SizedBox(width: 8),
           ],
+        ],
+      ),
+    );
+  }
+
+  /// بطاقة قابلة للطي تجمع المعاينة الفورية في الأعلى وخيارات النمط عند الفتح.
+  Widget _buildCollapsibleOptionsCard(
+    BatchRenameStrings s,
+    ColorScheme cs,
+    List<VideoRenamePreviewItem> activePreviews,
+  ) {
+    final firstChanged = activePreviews.where((p) => p.isChanged).firstOrNull ??
+        activePreviews.firstOrNull;
+    final previewTitle = firstChanged?.newFileName ?? s.previewEmpty;
+    final previewSubtitle = firstChanged != null && firstChanged.isChanged
+        ? firstChanged.oldFileName
+        : _patternSummary(s);
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => setState(() => _optionsExpanded = !_optionsExpanded),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: cs.primaryContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Symbols.visibility_rounded,
+                      size: 18,
+                      color: cs.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.formatPreviewLabel,
+                          style: TextStyle(
+                            color: cs.primary,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          previewTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          previewSubtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: cs.onSurfaceVariant,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _patternSummary(s),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      AnimatedRotation(
+                        turns: _optionsExpanded ? 0.5 : 0.0,
+                        duration: const Duration(milliseconds: 200),
+                        child: const Icon(Symbols.expand_more_rounded),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _optionsExpanded
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Divider(
+                        height: 1,
+                        color: cs.outlineVariant.withValues(alpha: 0.35),
+                      ),
+                      _buildOptionsFor(s, cs),
+                    ],
+                  )
+                : const SizedBox(width: double.infinity, height: 0),
+          ),
         ],
       ),
     );
@@ -367,7 +577,22 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
       case _RenamePattern.numbered:
         return _buildNumberedOptions(s, cs);
       case _RenamePattern.keepName:
-        return const SizedBox(width: double.infinity, height: 0);
+        return Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Icon(Symbols.cleaning_services_rounded,
+                  size: 18, color: cs.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  s.patternKeepNameDesc,
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5),
+                ),
+              ),
+            ],
+          ),
+        );
       case _RenamePattern.custom:
         return _buildCustomOptions(s, cs);
     }
@@ -375,7 +600,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
 
   Widget _buildTvOptions(BatchRenameStrings s, ColorScheme cs) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -388,25 +613,36 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
               helperText: s.showNameHelp,
               helperMaxLines: 2,
               isDense: true,
+              suffixIcon: _showNameCtrl.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Symbols.close_rounded, size: 18),
+                      onPressed: () {
+                        _showNameCtrl.clear();
+                        setState(() {});
+                      },
+                    )
+                  : null,
             ),
           ),
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
-                child: _NumberField(
-                  fieldKey: 'tv_season',
+                child: _StepperNumberTile(
                   label: s.seasonLabel,
                   value: _seasonNumber,
+                  min: 0,
+                  max: 99,
                   onChanged: (v) => setState(() => _seasonNumber = v),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _NumberField(
-                  fieldKey: 'tv_episode',
+                child: _StepperNumberTile(
                   label: s.startEpisodeLabel,
                   value: _startEpisode,
+                  min: 0,
+                  max: 9999,
                   onChanged: (v) => setState(() => _startEpisode = v),
                 ),
               ),
@@ -432,11 +668,6 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
 
   Widget _buildFormatSelector(BatchRenameStrings s, ColorScheme cs) {
     final usingCustom = _seriesFormatCustom != null;
-    final showName = _showNameCtrl.text.trim().isEmpty
-        ? s.showNameHint
-        : _showNameCtrl.text.trim();
-    final previewEp = SmartRenameService.applySeriesFormat(
-        _effectiveSeriesFormat, _seasonNumber, _startEpisode);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -482,8 +713,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             hintText: s.customFormatHint,
             helperText: s.customFormatHelp,
             helperMaxLines: 2,
-            helperStyle:
-                TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
+            helperStyle: TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
             isDense: true,
             filled: true,
             fillColor: usingCustom
@@ -508,64 +738,30 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
                 : null,
           ),
         ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Icon(Symbols.visibility_rounded, size: 16, color: cs.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(s.formatPreviewLabel,
-                        style: TextStyle(
-                            color: cs.primary,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$showName - $previewEp',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }
 
   Widget _buildNumberedOptions(BatchRenameStrings s, ColorScheme cs) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Expanded(
-                child: _NumberField(
-                  fieldKey: 'num_start',
+                child: _StepperNumberTile(
                   label: s.startNumberLabel,
                   value: _startNumber,
+                  min: 0,
+                  max: 9999,
                   onChanged: (v) => setState(() => _startNumber = v),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _NumberField(
-                  fieldKey: 'num_digits',
+                child: _StepperNumberTile(
                   label: s.digitsLabel,
                   value: _digits,
                   min: 1,
@@ -588,7 +784,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
 
   Widget _buildCustomOptions(BatchRenameStrings s, ColorScheme cs) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -596,12 +792,11 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: cs.surfaceContainerHigh,
+                color: cs.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(s.operationsEmpty,
-                  style: TextStyle(
-                      color: cs.onSurfaceVariant, fontSize: 12.5)),
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),
             )
           else
             ...List.generate(_customRules.length, (i) {
@@ -673,12 +868,10 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            Icon(Symbols.sort_rounded,
-                size: 16, color: cs.onSurfaceVariant),
+            Icon(Symbols.sort_rounded, size: 16, color: cs.onSurfaceVariant),
             const SizedBox(width: 6),
             Text(s.sortLabel,
-                style: TextStyle(
-                    color: cs.onSurfaceVariant, fontSize: 12)),
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
             const SizedBox(width: 10),
             chip(_SortMode.auto, s.sortAuto),
             const SizedBox(width: 6),
@@ -693,9 +886,14 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     );
   }
 
-  Widget _buildPreviewList(BatchRenameStrings s, ColorScheme cs,
-      List<VideoRenamePreviewItem> previews) {
-    if (previews.isEmpty) {
+  Widget _buildPreviewList(
+    BatchRenameStrings s,
+    ColorScheme cs, {
+    required List<VideoItem> sorted,
+    required Map<String, VideoRenamePreviewItem> previewByPath,
+    required List<VideoRenamePreviewItem> activePreviews,
+  }) {
+    if (sorted.isEmpty) {
       return Center(
         child: Text(s.previewEmpty,
             style: TextStyle(color: cs.onSurfaceVariant)),
@@ -704,21 +902,22 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
 
     final missingEp = _pattern == _RenamePattern.tvSeries &&
             _extractExistingEpisode
-        ? previews
+        ? activePreviews
             .where((p) =>
                 SmartRenameService.extractEpisodeNumber(p.video.name) == null)
             .length
         : 0;
 
+    final hasBanner = missingEp > 0 ? 1 : 0;
+
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(0, 4, 0, 16),
-      itemCount: previews.length + (missingEp > 0 ? 1 : 0),
+      itemCount: sorted.length + hasBanner,
       itemBuilder: (_, i) {
-        if (missingEp > 0 && i == 0) {
+        if (hasBanner > 0 && i == 0) {
           return Container(
             margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: cs.tertiaryContainer.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(12),
@@ -739,8 +938,30 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             ),
           );
         }
-        final item = previews[missingEp > 0 ? i - 1 : i];
-        return _PreviewTile(item: item, s: s, cs: cs);
+        final video = sorted[i - hasBanner];
+        final excluded = _excludedPaths.contains(video.path);
+        final item = previewByPath[video.path];
+        final detectedEp = SmartRenameService.extractEpisodeNumber(video.name);
+
+        return _PreviewTile(
+          video: video,
+          preview: item,
+          included: !excluded,
+          detectedEpisode: detectedEp,
+          s: s,
+          cs: cs,
+          onToggleIncluded: _executing
+              ? null
+              : (val) {
+                  setState(() {
+                    if (val == true) {
+                      _excludedPaths.remove(video.path);
+                    } else {
+                      _excludedPaths.add(video.path);
+                    }
+                  });
+                },
+        );
       },
     );
   }
@@ -748,18 +969,42 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
   Future<void> _showAddOperationSheet(BatchRenameStrings s) async {
     final cs = Theme.of(context).colorScheme;
     final types = <(RenameOperationType, IconData, String, String)>[
-      (RenameOperationType.addPrefix, Symbols.text_fields_rounded,
-          s.opPrefix, s.opPrefixDesc),
-      (RenameOperationType.addSuffix, Symbols.text_fields_rounded,
-          s.opSuffix, s.opSuffixDesc),
-      (RenameOperationType.replace, Symbols.find_replace_rounded,
-          s.opReplace, s.opReplaceDesc),
-      (RenameOperationType.numbering, Symbols.format_list_numbered_rounded,
-          s.opNumbering, s.opNumberingDesc),
-      (RenameOperationType.tvSeries, Symbols.live_tv_rounded,
-          s.opTvSeries, s.opTvSeriesDesc),
-      (RenameOperationType.trimSpaces, Symbols.cleaning_services_rounded,
-          s.opTrimSpaces, s.opTrimSpacesDesc),
+      (
+        RenameOperationType.addPrefix,
+        Symbols.text_fields_rounded,
+        s.opPrefix,
+        s.opPrefixDesc
+      ),
+      (
+        RenameOperationType.addSuffix,
+        Symbols.text_fields_rounded,
+        s.opSuffix,
+        s.opSuffixDesc
+      ),
+      (
+        RenameOperationType.replace,
+        Symbols.find_replace_rounded,
+        s.opReplace,
+        s.opReplaceDesc
+      ),
+      (
+        RenameOperationType.numbering,
+        Symbols.format_list_numbered_rounded,
+        s.opNumbering,
+        s.opNumberingDesc
+      ),
+      (
+        RenameOperationType.tvSeries,
+        Symbols.live_tv_rounded,
+        s.opTvSeries,
+        s.opTvSeriesDesc
+      ),
+      (
+        RenameOperationType.trimSpaces,
+        Symbols.cleaning_services_rounded,
+        s.opTrimSpaces,
+        s.opTrimSpacesDesc
+      ),
     ];
 
     final chosen = await showModalBottomSheet<RenameOperationType>(
@@ -878,6 +1123,62 @@ class _PatternCard extends StatelessWidget {
   }
 }
 
+class _StepperNumberTile extends StatelessWidget {
+  final String label;
+  final int value;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  const _StepperNumberTile({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.min = 1,
+    this.max = 999,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                Text('$value',
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w700)),
+              ],
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Symbols.remove_rounded, size: 18),
+            onPressed: value > min ? () => onChanged(value - 1) : null,
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Symbols.add_rounded, size: 18),
+            onPressed: value < max ? () => onChanged(value + 1) : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _NumberField extends StatelessWidget {
   final String fieldKey;
   final String label;
@@ -971,7 +1272,7 @@ class _CustomRuleTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.65),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -1034,8 +1335,8 @@ class _CustomRuleTile extends StatelessWidget {
                 rule.replacement = v;
                 onChanged();
               },
-              decoration: InputDecoration(
-                  labelText: s.replaceWithLabel, isDense: true),
+              decoration:
+                  InputDecoration(labelText: s.replaceWithLabel, isDense: true),
             ),
           ],
         );
@@ -1130,37 +1431,49 @@ class _CustomRuleTile extends StatelessWidget {
 }
 
 class _PreviewTile extends StatelessWidget {
-  final VideoRenamePreviewItem item;
+  final VideoItem video;
+  final VideoRenamePreviewItem? preview;
+  final bool included;
+  final int? detectedEpisode;
   final BatchRenameStrings s;
   final ColorScheme cs;
+  final ValueChanged<bool?>? onToggleIncluded;
 
   const _PreviewTile({
-    required this.item,
+    required this.video,
+    required this.preview,
+    required this.included,
+    required this.detectedEpisode,
     required this.s,
     required this.cs,
+    required this.onToggleIncluded,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isError = item.hasConflict;
-    final isChanged = item.isChanged;
+    final isError = included && (preview?.hasConflict ?? false);
+    final isChanged = included && (preview?.isChanged ?? false);
 
     String? status;
-    if (item.validationError != null) {
-      status = item.validationError;
-    } else if (item.hasDuplicateInBatch) {
-      status = s.duplicateLabel;
-    } else if (item.existsOnDisk) {
-      status = s.fileExistsLabel;
+    if (included && preview != null) {
+      if (preview!.validationError != null) {
+        status = preview!.validationError;
+      } else if (preview!.hasDuplicateInBatch) {
+        status = s.duplicateLabel;
+      } else if (preview!.existsOnDisk) {
+        status = s.fileExistsLabel;
+      }
     }
 
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
       decoration: BoxDecoration(
-        color: isError
-            ? cs.errorContainer.withValues(alpha: 0.2)
-            : cs.surfaceContainerHigh,
+        color: !included
+            ? cs.surfaceContainerLow
+            : (isError
+                ? cs.errorContainer.withValues(alpha: 0.2)
+                : cs.surfaceContainerHigh),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isError
@@ -1170,60 +1483,79 @@ class _PreviewTile extends StatelessWidget {
                   : Colors.transparent),
         ),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(
-                isError
-                    ? Symbols.error_rounded
-                    : (isChanged
-                        ? Symbols.arrow_forward_rounded
-                        : Symbols.remove_rounded),
-                size: 16,
-                color: isError
-                    ? cs.error
-                    : (isChanged ? cs.primary : cs.onSurfaceVariant),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  item.oldFileName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: cs.onSurfaceVariant, fontSize: 11.5),
-                ),
-              ),
-            ],
+          Checkbox(
+            value: included,
+            onChanged: onToggleIncluded,
           ),
-          if (isChanged) ...[
-            const SizedBox(height: 4),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    video.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: cs.onSurfaceVariant,
+                      fontSize: 11.5,
+                      decoration:
+                          included ? null : TextDecoration.lineThrough,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    !included
+                        ? '—'
+                        : (isChanged ? preview!.newFileName : video.name),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: !included
+                          ? cs.outline
+                          : (isError
+                              ? cs.error
+                              : (isChanged ? cs.primary : cs.onSurface)),
+                      fontSize: 13.5,
+                      fontWeight:
+                          isChanged ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                  if (status != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      status,
+                      style: TextStyle(color: cs.error, fontSize: 11),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (included && detectedEpisode != null)
             Padding(
-              padding: const EdgeInsets.only(left: 24),
-              child: Text(
-                item.newFileName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: isError ? cs.error : cs.onSurface,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
+              padding: const EdgeInsets.only(top: 10, left: 6),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'EP $detectedEpisode',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
-          ],
-          if (status != null) ...[
-            const SizedBox(height: 4),
-            Padding(
-              padding: const EdgeInsets.only(left: 24),
-              child: Text(
-                status,
-                style: TextStyle(color: cs.error, fontSize: 11),
-              ),
-            ),
-          ],
         ],
       ),
     );
