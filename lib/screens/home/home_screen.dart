@@ -17,7 +17,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/stream_strings.dart';
 import '../../widgets/stream_url_dialog.dart';
 import '../clip_editor_screen.dart';
-import '../subtitle_merge_screen.dart';
+import '../subtitle_studio_screen.dart';
 import '../folder_files_screen.dart';
 import '../settings/settings_screen.dart';
 import '../info_screen.dart';
@@ -49,6 +49,33 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen>
     with TickerProviderStateMixin {
   int _currentIndex = 0;
+
+  // المجلد المفتوح داخل تبويب المجلدات (يبقى الشريط العائم ظاهراً)
+  ({String path, String name})? _openFolder;
+  final GlobalKey<FolderFilesScreenState> _folderKey =
+      GlobalKey<FolderFilesScreenState>();
+  final ValueNotifier<bool> _folderSelecting = ValueNotifier<bool>(false);
+  bool _navDragToSettings = false;
+
+  void _openFolderInTab(String path, String name) {
+    setState(() {
+      _openFolder = (path: path, name: name);
+      _currentIndex = 1;
+    });
+  }
+
+  void _closeFolder() => setState(() => _openFolder = null);
+
+  Future<void> _openSettings() async {
+    final tab = await Navigator.push<int>(
+        context, MaterialPageRoute<int>(builder: (_) => const SettingsScreen()));
+    if (tab != null && mounted) {
+      setState(() {
+        _currentIndex = tab;
+        _privateFilesUnlocked = false;
+      });
+    }
+  }
   _LibrarySubFilter _subFilter = _LibrarySubFilter.videos;
   bool _musicVisited = false;
   bool _compactSearch = false;
@@ -114,6 +141,7 @@ class _HomeScreenState extends State<HomeScreen>
     _tuneController.dispose();
     _searchController.dispose();
     _showFabTimer?.cancel();
+    _folderSelecting.dispose();
     super.dispose();
   }
 
@@ -1021,8 +1049,27 @@ class _HomeScreenState extends State<HomeScreen>
 
                               return GestureDetector(
                                 behavior: HitTestBehavior.opaque,
+                                onHorizontalDragEnd: (_) {
+                                  if (_navDragToSettings) {
+                                    setState(() => _navDragToSettings = false);
+                                    _openSettings();
+                                  }
+                                },
+                                onHorizontalDragCancel: () {
+                                  if (_navDragToSettings) {
+                                    setState(() => _navDragToSettings = false);
+                                  }
+                                },
                                 onHorizontalDragUpdate: (d) {
-                                  final i = indexAt(d.localPosition.dx);
+                                  final dx = d.localPosition.dx;
+                                  // السحب خارج نهاية الشريط = نحو زر الإعدادات
+                                  final beyond =
+                                      rtl ? dx < -4 : dx > total + 4;
+                                  if (beyond != _navDragToSettings) {
+                                    setState(() => _navDragToSettings = beyond);
+                                  }
+                                  if (beyond) return;
+                                  final i = indexAt(dx.clamp(0.0, total));
                                   if (i != _currentIndex) {
                                     setState(() {
                                       _currentIndex = i;
@@ -1038,6 +1085,9 @@ class _HomeScreenState extends State<HomeScreen>
                                     return GestureDetector(
                                       behavior: HitTestBehavior.opaque,
                                       onTap: () => setState(() {
+                                        if (index == 1 && _currentIndex == 1) {
+                                          _openFolder = null;
+                                        }
                                         _currentIndex = index;
                                         _privateFilesUnlocked = false;
                                       }),
@@ -1092,23 +1142,22 @@ class _HomeScreenState extends State<HomeScreen>
                         const SizedBox(width: 4),
                         InkWell(
                           borderRadius: BorderRadius.circular(24),
-                          onTap: () async {
-                            final tab = await Navigator.push<int>(
-                                context,
-                                MaterialPageRoute<int>(
-                                    builder: (_) => const SettingsScreen()));
-                            if (tab != null && mounted) {
-                              setState(() {
-                                _currentIndex = tab;
-                                _privateFilesUnlocked = false;
-                              });
-                            }
-                          },
-                          child: SizedBox(
+                          onTap: _openSettings,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
                             width: 44,
                             height: 48,
+                            decoration: BoxDecoration(
+                              color: _navDragToSettings
+                                  ? cs.primaryContainer
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(24),
+                            ),
                             child: Icon(Icons.settings_rounded,
-                                size: 22, color: cs.onSurfaceVariant),
+                                size: 22,
+                                color: _navDragToSettings
+                                    ? cs.onPrimaryContainer
+                                    : cs.onSurfaceVariant),
                           ),
                         ),
                       ],
@@ -1701,21 +1750,29 @@ class _HomeScreenState extends State<HomeScreen>
     final settings = context.watch<SettingsProvider>();
     final lib = context.watch<LibraryProvider>();
     final bool isSelectionMode = _selectedVideos.isNotEmpty;
+    final bool showingFolder = _openFolder != null && _currentIndex == 1;
 
     if (_currentIndex == 2) _musicVisited = true;
     return PopScope(
-      canPop: !isSelectionMode,
+      canPop: !isSelectionMode && !showingFolder,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (isSelectionMode) {
           setState(() => _selectedVideos.clear());
+        } else if (showingFolder) {
+          if (_folderKey.currentState?.hasSelection ?? false) {
+            _folderKey.currentState?.clearSelection();
+          } else {
+            _closeFolder();
+          }
         }
       },
       child: Scaffold(
         extendBody: true,
         appBar: isSelectionMode ? _buildSelectionAppBar(lib.videos) : null,
         body: Column(children: [
-          if (!isSelectionMode) _buildExpressiveHeader(cs, t, lib, settings),
+          if (!isSelectionMode && !showingFolder)
+            _buildExpressiveHeader(cs, t, lib, settings),
           Expanded(
               child: Padding(
             padding: EdgeInsets.only(
@@ -1735,15 +1792,34 @@ class _HomeScreenState extends State<HomeScreen>
                     onRefresh: _refreshLibrary,
                     child: _buildSubFilterContent(lib, settings, t),
                   ),
-                  _buildFoldersTab(lib, settings, t),
+                  _openFolder != null
+                      ? FolderFilesScreen(
+                          key: _folderKey,
+                          folderPath: _openFolder!.path,
+                          folderName: _openFolder!.name,
+                          selectionNotifier: _folderSelecting,
+                          onClose: _closeFolder,
+                          onVideoMore: _buildVideoOptionsSheet,
+                          onAddToPlaylist: (l) => _showAddManyToPlaylistSheet(l),
+                          onRename: (l) => _openBatchRenameScreen(l),
+                          onTransfer: (l, {required bool move}) =>
+                              _transferVideosDialog(l, move: move),
+                        )
+                      : _buildFoldersTab(lib, settings, t),
                   _musicVisited ? const MusicTab() : const SizedBox.shrink(),
                 ],
               ),
             ),
           )),
         ]),
-        bottomNavigationBar:
-            isSelectionMode ? _buildSelectionBottomBar() : _buildFloatingNavBar(),
+        bottomNavigationBar: isSelectionMode
+            ? _buildSelectionBottomBar()
+            : ValueListenableBuilder<bool>(
+                valueListenable: _folderSelecting,
+                builder: (_, selecting, __) => (selecting && showingFolder)
+                    ? const SizedBox.shrink()
+                    : _buildFloatingNavBar(),
+              ),
       ),
     );
   }
@@ -1763,15 +1839,7 @@ class _HomeScreenState extends State<HomeScreen>
               final folderPath =
                   sample.path.substring(0, sample.path.lastIndexOf('/'));
 
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => FolderFilesScreen(
-                    folderPath: folderPath,
-                    folderName: folder,
-                  ),
-                ),
-              );
+              _openFolderInTab(folderPath, folder);
             },
             onMore: _buildFolderOptionsSheet,
             t: t));
@@ -1917,8 +1985,8 @@ class _HomeScreenState extends State<HomeScreen>
                     Navigator.push(
                         context,
                         MaterialPageRoute(
-                            builder: (_) => SubtitleMergeScreen(
-                                path: video.path, name: video.name)));
+                            builder: (_) =>
+                                SubtitleStudioScreen(videos: [video])));
                   }),
               const SizedBox(height: 6),
               _sheetTile(
@@ -2049,15 +2117,7 @@ class _HomeScreenState extends State<HomeScreen>
                     final sample = folderVideos.first;
                     final folderPath = sample.path
                         .substring(0, sample.path.lastIndexOf('/'));
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => FolderFilesScreen(
-                          folderPath: folderPath,
-                          folderName: folderName,
-                        ),
-                      ),
-                    );
+                    _openFolderInTab(folderPath, folderName);
                   }),
               _sheetTile(
                   icon: Icons.shuffle_rounded,

@@ -39,6 +39,7 @@ class SettingsProvider extends ChangeNotifier {
   void setAutoPipOnBackground(bool v) { _autoPipOnBackground = v; notifyListeners(); _save(); }
   void setSmartRotationEnabled(bool v) { _smartRotationEnabled = v; notifyListeners(); _save(); }
   void setShowSubtitlesByDefault(bool v) { _showSubtitlesByDefault = v; notifyListeners(); _save(); }
+  void setAutoPairSubtitles(bool v) { _autoPairSubtitles = v; notifyListeners(); _save(); }
   void setSubtitleFolder(String v) { _subtitleFolder = v; notifyListeners(); _save(); }
   void setSubtitleEncoding(String v) { _subtitleEncoding = v; notifyListeners(); _save(); }
   void setPreferredSubtitleLanguage(String v) { _preferredSubtitleLanguage = v; notifyListeners(); _save(); }
@@ -329,6 +330,11 @@ class SettingsProvider extends ChangeNotifier {
   bool _showSubtitlesByDefault = true;
   bool get showSubtitlesByDefault => _showSubtitlesByDefault;
 
+  /// ربط ملفات الترجمة بالفيديوهات تلقائياً عند فتح مجلد (يعيد تسمية الترجمة
+  /// لتطابق اسم الفيديو). مفعّل افتراضياً.
+  bool _autoPairSubtitles = true;
+  bool get autoPairSubtitles => _autoPairSubtitles;
+
   String _subtitleFolder = '';
   String get subtitleFolder => _subtitleFolder;
 
@@ -482,6 +488,7 @@ class SettingsProvider extends ChangeNotifier {
           eqList.map((e) => double.tryParse(e) ?? 0.0).toList();
     }
     _showSubtitlesByDefault = p.getBool('showSubtitles') ?? true;
+    _autoPairSubtitles = p.getBool('autoPairSubtitles') ?? true;
     _subtitleFolder = p.getString('subtitleFolder') ?? '';
     _subtitleEncoding = p.getString('subtitleEncoding') ?? 'UTF-8';
     _preferredSubtitleLanguage =
@@ -597,6 +604,7 @@ class SettingsProvider extends ChangeNotifier {
     await p.setStringList(
         'equalizerBands', _equalizerBands.map((e) => e.toString()).toList());
     await p.setBool('showSubtitles', _showSubtitlesByDefault);
+    await p.setBool('autoPairSubtitles', _autoPairSubtitles);
     await p.setString('subtitleFolder', _subtitleFolder);
     await p.setString('subtitleEncoding', _subtitleEncoding);
     await p.setString('preferredSubtitleLanguage', _preferredSubtitleLanguage);
@@ -700,6 +708,7 @@ class SettingsProvider extends ChangeNotifier {
     _resetVolumePerVideo = true;
     _equalizerBands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     _showSubtitlesByDefault = true;
+    _autoPairSubtitles = true;
     _subtitleFolder = '';
     _subtitleEncoding = 'UTF-8';
     _preferredSubtitleLanguage = 'ara';

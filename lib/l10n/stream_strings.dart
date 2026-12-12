@@ -349,6 +349,9 @@ class StreamStrings {
       'Renomme les sous-titres comme les vidéos pour un chargement automatique');
   String get actSelectAll => _t('تحديد الكل', 'Select all', 'Tout sélectionner');
 
+  String get actSearch => _t('بحث', 'Search', 'Rechercher');
+  String get actNoResults => _t('لا توجد نتائج', 'No results', 'Aucun résultat');
+
   // ── وضع الصوت فقط ──
   String get audioOnlyTitle =>
       _t('وضع الصوت فقط', 'Audio only', 'Audio uniquement');

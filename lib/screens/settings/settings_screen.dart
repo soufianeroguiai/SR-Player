@@ -12,6 +12,7 @@ import '../../models/subtitle_settings.dart';
 import '../../services/thumbnail_service.dart';
 import '../../services/trash_service.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/stream_strings.dart';
 import 'settings_widgets.dart';
 import 'settings_dialogs.dart';
 import 'hidden_files_screen.dart';
@@ -1517,6 +1518,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         t.autoShowSubtitlesSubtitle,
                         s.showSubtitlesByDefault,
                         s.setShowSubtitlesByDefault),
+                    _divider(),
+                    _switchTile(
+                        context,
+                        Symbols.link_rounded,
+                        StreamStrings.of(context).actAutoPairTitle,
+                        StreamStrings.of(context).actAutoPairHint,
+                        s.autoPairSubtitles,
+                        s.setAutoPairSubtitles),
                     _divider(),
                     _choiceTile(
                         context,

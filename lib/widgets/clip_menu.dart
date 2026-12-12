@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../l10n/stream_strings.dart';
 import '../models/video_item.dart';
 import '../screens/clip_editor_screen.dart';
-import '../screens/subtitle_merge_screen.dart';
+import '../screens/subtitle_studio_screen.dart';
 
 /// خيارات "قص الفيديو" و"استخراج GIF" و"تحويل إلى موسيقى" لإدراجهما داخل أي قائمة منبثقة.
 /// [screenContext] لفتح الشاشة، و[sheetContext] لإغلاق النافذة المنبثقة.
@@ -58,7 +58,7 @@ List<Widget> clipSheetTiles(
           screenContext,
           MaterialPageRoute(
               builder: (_) =>
-                  SubtitleMergeScreen(path: video.path, name: video.name)),
+                  SubtitleStudioScreen(videos: [video])),
         );
       },
     ),

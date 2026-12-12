@@ -9,7 +9,8 @@ class ClipExportService {
   static String _sec(Duration d) =>
       (d.inMilliseconds / 1000).toStringAsFixed(3);
 
-  static Future<bool> _run(String cmd) async {
+  static Future<bool> _run(String cmd,
+      {Duration timeout = const Duration(minutes: 10)}) async {
     final done = Completer<bool>();
     try {
       final started = await FFmpegKit.executeAsync(cmd, onComplete: (session) async {
@@ -26,13 +27,15 @@ class ClipExportService {
       return false;
     }
     return done.future
-        .timeout(const Duration(minutes: 10), onTimeout: () => false);
+        .timeout(timeout, onTimeout: () => false);
   }
 
   /// الجلسات النشطة التي بدأتها هذه الخدمة (لإلغائها لاحقاً).
   static final Set<FFmpegSession> _active = {};
 
-  static Future<bool> run(String cmd) => _run(cmd);
+  static Future<bool> run(String cmd,
+          {Duration timeout = const Duration(minutes: 10)}) =>
+      _run(cmd, timeout: timeout);
 
   /// يلغي كل جلسات FFmpeg النشطة. تُستخدم من شاشة الدمج الدفعي.
   /// ملاحظة: هذا يلغي أي عملية FFmpeg أخرى نشطة (thumbnail / music meta).
