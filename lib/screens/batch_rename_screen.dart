@@ -289,8 +289,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             _effectiveSeriesFormat, _seasonNumber, _startEpisode);
         return '$name · $ep';
       case _RenamePattern.numbered:
-        final sample =
-            _startNumber.toString().padLeft(_digits, '0');
+        final sample = _startNumber.toString().padLeft(_digits, '0');
         return '$sample$_separator…';
       case _RenamePattern.keepName:
         return s.patternKeepNameDesc;
@@ -900,13 +899,13 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
       );
     }
 
-    final missingEp = _pattern == _RenamePattern.tvSeries &&
-            _extractExistingEpisode
-        ? activePreviews
-            .where((p) =>
-                SmartRenameService.extractEpisodeNumber(p.video.name) == null)
-            .length
-        : 0;
+    final missingEp =
+        _pattern == _RenamePattern.tvSeries && _extractExistingEpisode
+            ? activePreviews
+                .where((p) =>
+                    SmartRenameService.extractEpisodeNumber(p.video.name) == null)
+                .length
+            : 0;
 
     final hasBanner = missingEp > 0 ? 1 : 0;
 
@@ -1092,9 +1091,8 @@ class _PatternCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon,
-                  color: selected
-                      ? cs.onPrimaryContainer
-                      : cs.onSurfaceVariant,
+                  color:
+                      selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
                   size: 24),
               const SizedBox(height: 8),
               Text(title,
@@ -1233,7 +1231,7 @@ class _SeparatorField extends StatelessWidget {
   }
 }
 
-class _CustomRuleTile extends StatelessWidget {
+class _CustomRuleTile extends StatefulWidget {
   final RenameOperationRule rule;
   final BatchRenameStrings s;
   final VoidCallback onChanged;
@@ -1247,22 +1245,29 @@ class _CustomRuleTile extends StatelessWidget {
     required this.onDelete,
   });
 
+  @override
+  State<_CustomRuleTile> createState() => _CustomRuleTileState();
+}
+
+class _CustomRuleTileState extends State<_CustomRuleTile> {
+  bool _expanded = true;
+
   String _title() {
-    switch (rule.type) {
+    switch (widget.rule.type) {
       case RenameOperationType.addPrefix:
-        return s.opPrefix;
+        return widget.s.opPrefix;
       case RenameOperationType.addSuffix:
-        return s.opSuffix;
+        return widget.s.opSuffix;
       case RenameOperationType.replace:
-        return s.opReplace;
+        return widget.s.opReplace;
       case RenameOperationType.numbering:
-        return s.opNumbering;
+        return widget.s.opNumbering;
       case RenameOperationType.tvSeries:
-        return s.opTvSeries;
+        return widget.s.opTvSeries;
       case RenameOperationType.trimSpaces:
-        return s.opTrimSpaces;
+        return widget.s.opTrimSpaces;
       default:
-        return rule.type.name;
+        return widget.rule.type.name;
     }
   }
 
@@ -1281,62 +1286,87 @@ class _CustomRuleTile extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(_title(),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 13)),
+                child: InkWell(
+                  onTap: () => setState(() => _expanded = !_expanded),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(_title(),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600, fontSize: 13)),
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: Icon(
+                  _expanded
+                      ? Symbols.expand_less_rounded
+                      : Symbols.expand_more_rounded,
+                  size: 20,
+                ),
+                onPressed: () => setState(() => _expanded = !_expanded),
+                visualDensity: VisualDensity.compact,
               ),
               IconButton(
                 icon: Icon(Symbols.delete_outline_rounded,
                     color: cs.error, size: 20),
-                onPressed: onDelete,
+                onPressed: widget.onDelete,
                 visualDensity: VisualDensity.compact,
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          _fieldsFor(cs),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            child: !_expanded
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: _fieldsFor(cs),
+                  ),
+          ),
         ],
       ),
     );
   }
 
   Widget _fieldsFor(ColorScheme cs) {
-    switch (rule.type) {
+    switch (widget.rule.type) {
       case RenameOperationType.addPrefix:
       case RenameOperationType.addSuffix:
         return TextFormField(
-          key: ValueKey('${rule.id}_text'),
-          initialValue: rule.text,
+          key: ValueKey('${widget.rule.id}_text'),
+          initialValue: widget.rule.text,
           onChanged: (v) {
-            rule.text = v;
-            onChanged();
+            widget.rule.text = v;
+            widget.onChanged();
           },
-          decoration: InputDecoration(labelText: s.textLabel, isDense: true),
+          decoration:
+              InputDecoration(labelText: widget.s.textLabel, isDense: true),
         );
 
       case RenameOperationType.replace:
         return Column(
           children: [
             TextFormField(
-              key: ValueKey('${rule.id}_find'),
-              initialValue: rule.text,
+              key: ValueKey('${widget.rule.id}_find'),
+              initialValue: widget.rule.text,
               onChanged: (v) {
-                rule.text = v;
-                onChanged();
+                widget.rule.text = v;
+                widget.onChanged();
               },
-              decoration:
-                  InputDecoration(labelText: s.searchLabel, isDense: true),
+              decoration: InputDecoration(
+                  labelText: widget.s.searchLabel, isDense: true),
             ),
             const SizedBox(height: 6),
             TextFormField(
-              key: ValueKey('${rule.id}_repl'),
-              initialValue: rule.replacement,
+              key: ValueKey('${widget.rule.id}_repl'),
+              initialValue: widget.rule.replacement,
               onChanged: (v) {
-                rule.replacement = v;
-                onChanged();
+                widget.rule.replacement = v;
+                widget.onChanged();
               },
-              decoration:
-                  InputDecoration(labelText: s.replaceWithLabel, isDense: true),
+              decoration: InputDecoration(
+                  labelText: widget.s.replaceWithLabel, isDense: true),
             ),
           ],
         );
@@ -1346,26 +1376,26 @@ class _CustomRuleTile extends StatelessWidget {
           children: [
             Expanded(
               child: _NumberField(
-                fieldKey: '${rule.id}_start',
-                label: s.numberStartLabel,
-                value: rule.startNumber,
+                fieldKey: '${widget.rule.id}_start',
+                label: widget.s.numberStartLabel,
+                value: widget.rule.startNumber,
                 onChanged: (v) {
-                  rule.startNumber = v;
-                  onChanged();
+                  widget.rule.startNumber = v;
+                  widget.onChanged();
                 },
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: _NumberField(
-                fieldKey: '${rule.id}_digits',
-                label: s.digitsLabel,
-                value: rule.digits,
+                fieldKey: '${widget.rule.id}_digits',
+                label: widget.s.digitsLabel,
+                value: widget.rule.digits,
                 min: 1,
                 max: 6,
                 onChanged: (v) {
-                  rule.digits = v;
-                  onChanged();
+                  widget.rule.digits = v;
+                  widget.onChanged();
                 },
               ),
             ),
@@ -1376,38 +1406,38 @@ class _CustomRuleTile extends StatelessWidget {
         return Column(
           children: [
             TextFormField(
-              key: ValueKey('${rule.id}_series'),
-              initialValue: rule.seriesName,
+              key: ValueKey('${widget.rule.id}_series'),
+              initialValue: widget.rule.seriesName,
               onChanged: (v) {
-                rule.seriesName = v;
-                onChanged();
+                widget.rule.seriesName = v;
+                widget.onChanged();
               },
-              decoration:
-                  InputDecoration(labelText: s.showNameLabel, isDense: true),
+              decoration: InputDecoration(
+                  labelText: widget.s.showNameLabel, isDense: true),
             ),
             const SizedBox(height: 6),
             Row(
               children: [
                 Expanded(
                   child: _NumberField(
-                    fieldKey: '${rule.id}_season',
-                    label: s.seasonLabel,
-                    value: rule.seasonNumber,
+                    fieldKey: '${widget.rule.id}_season',
+                    label: widget.s.seasonLabel,
+                    value: widget.rule.seasonNumber,
                     onChanged: (v) {
-                      rule.seasonNumber = v;
-                      onChanged();
+                      widget.rule.seasonNumber = v;
+                      widget.onChanged();
                     },
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: _NumberField(
-                    fieldKey: '${rule.id}_episode',
-                    label: s.startEpisodeLabel,
-                    value: rule.startEpisode,
+                    fieldKey: '${widget.rule.id}_episode',
+                    label: widget.s.startEpisodeLabel,
+                    value: widget.rule.startEpisode,
                     onChanged: (v) {
-                      rule.startEpisode = v;
-                      onChanged();
+                      widget.rule.startEpisode = v;
+                      widget.onChanged();
                     },
                   ),
                 ),
@@ -1418,8 +1448,9 @@ class _CustomRuleTile extends StatelessWidget {
 
       case RenameOperationType.trimSpaces:
         return Text(
-          rule.collapseMultipleSpaces && rule.replaceDotsAndUnderscores
-              ? s.opTrimSpacesDesc
+          widget.rule.collapseMultipleSpaces &&
+                  widget.rule.replaceDotsAndUnderscores
+              ? widget.s.opTrimSpacesDesc
               : '...',
           style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11.5),
         );
@@ -1503,8 +1534,7 @@ class _PreviewTile extends StatelessWidget {
                     style: TextStyle(
                       color: cs.onSurfaceVariant,
                       fontSize: 11.5,
-                      decoration:
-                          included ? null : TextDecoration.lineThrough,
+                      decoration: included ? null : TextDecoration.lineThrough,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -1521,8 +1551,7 @@ class _PreviewTile extends StatelessWidget {
                               ? cs.error
                               : (isChanged ? cs.primary : cs.onSurface)),
                       fontSize: 13.5,
-                      fontWeight:
-                          isChanged ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight: isChanged ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                   if (status != null) ...[
@@ -1540,8 +1569,7 @@ class _PreviewTile extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 10, left: 6),
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   color: cs.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(8),

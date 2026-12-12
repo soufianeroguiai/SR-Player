@@ -780,8 +780,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     required bool hasEmptyJob,
   }) {
     return _card(
-      padding: const EdgeInsets.all(12),
-      child: Column(
+      Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
@@ -829,6 +828,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
           ),
         ],
       ),
+      padding: const EdgeInsets.all(12),
     );
   }
 
@@ -842,8 +842,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: _card(
-        padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => setState(() => job.expanded = !job.expanded),
@@ -962,6 +961,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
                   ),
           ),
         ]),
+        padding: const EdgeInsets.all(12),
       ),
     );
   }
