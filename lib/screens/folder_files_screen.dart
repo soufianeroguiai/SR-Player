@@ -1,23 +1,21 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/stream_strings.dart';
 import '../models/folder_file.dart';
 import '../models/video_item.dart';
 import '../providers/library_provider.dart';
-import '../providers/settings_provider.dart';
 import '../providers/player_provider.dart';
-import '../widgets/clip_menu.dart';
-import '../widgets/video_actions.dart';
-import '../widgets/video_card.dart';
-import '../services/player_control_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../providers/settings_provider.dart';
 import '../services/batch_rename_service.dart';
 import '../services/folder_scan_service.dart';
+import '../services/player_control_service.dart';
 import '../services/trash_service.dart';
+import '../widgets/video_actions.dart';
+import '../widgets/video_card.dart';
 import 'batch_rename_screen.dart';
 import 'info_screen.dart';
 import 'subtitle_studio_screen.dart';
@@ -111,14 +109,12 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
   Future<void> _play(VideoItem v, {List<VideoItem>? queue}) async {
     await context.read<LibraryProvider>().addRecent(v.path);
     if (!mounted) return;
-    // قائمة تشغيل مخصّصة (الفيديوهات المحددة فقط)؛ تُلتقط عند تهيئة المشغّل.
     PlayerControlService.pendingQueue = queue;
     if (queue != null) {
       Future.delayed(const Duration(seconds: 6), () {
         PlayerControlService.pendingQueue = null;
       });
     }
-    // المشغّل الكامل يُعرض فوق الشاشة الرئيسية، وتبقى هذه الشاشة كما هي.
     context.read<PlayerProvider>().openVideo(v);
   }
 
@@ -140,6 +136,9 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
 
   List<VideoItem> get _selectedVideoItems =>
       _selectedFiles.where((f) => f.isVideo).map(_videoFor).toList();
+
+  List<FolderFile> get _selectedSubtitleFiles =>
+      _selectedFiles.where((f) => f.isSubtitle).toList();
 
   Future<void> _playSelected() async {
     final vids = _selectedVideoItems;
@@ -172,8 +171,7 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
       setState(() {
         _files = _applySort(files);
         _loading = false;
-        _selectedPaths
-            .removeWhere((p) => !_files.any((f) => f.path == p));
+        _selectedPaths.removeWhere((p) => !_files.any((f) => f.path == p));
       });
       if (!_pairTried) {
         _pairTried = true;
@@ -248,10 +246,7 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
   List<FolderFile> get _selectedFiles =>
       _files.where((f) => _selectedPaths.contains(f.path)).toList();
 
-  int get _selectedVideosCount =>
-      _selectedFiles.where((f) => f.isVideo).length;
-
-  // ═══════════════════ إعادة تسمية جماعية (تفتح الشاشة الجديدة) ═══════════════════
+  // ═══════════════════ إعادة تسمية جماعية ═══════════════════
 
   Future<void> _openRenameDialog() async {
     final selected = _selectedFiles;
@@ -278,10 +273,8 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     }
   }
 
-  // ═══════════════════ ربط تلقائي (لم يتغير) ═══════════════════
+  // ═══════════════════ ربط تلقائي ═══════════════════
 
-  /// ربط تلقائي صامت (إعداد في الإعدادات، مفعّل افتراضياً): يعيد تسمية ملفات
-  /// الترجمة لتطابق أسماء الفيديوهات. يُجرَّب مرة واحدة عند فتح المجلد.
   Future<void> _autoPairSilently() async {
     if (!context.read<SettingsProvider>().autoPairSubtitles) return;
     final pairs = FolderScanService.pairVideosAndSubtitles(_files);
@@ -295,11 +288,87 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     final s = StreamStrings.of(context);
     await _load();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(s.autoPairDone(result.success))));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(s.autoPairDone(result.success))));
   }
 
-  // ═══════════════════ دمج (لم يتغير) ═══════════════════
+  // ═══════════════════ مطابقة ودمج الحلقات والتراجم المحددة ═══════════════════
+
+  String? _extractEpisodeTag(String fileName) {
+    final base = fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
+    final se =
+        RegExp(r'[Ss](\d{1,2})\s*[Ee×x-]?\s*(\d{1,3})').firstMatch(base);
+    if (se != null) {
+      final sNum = int.parse(se.group(1)!);
+      final eNum = int.parse(se.group(2)!);
+      return 'S${sNum.toString().padLeft(2, '0')}E${eNum.toString().padLeft(2, '0')}';
+    }
+    final ep = RegExp(
+      r'(?:^|[^a-zA-Z0-9])(?:ep?|episode|ch|第)\s*0*(\d{1,3})(?:[^a-zA-Z0-9]|$)',
+      caseSensitive: false,
+    ).firstMatch(base);
+    if (ep != null) {
+      return 'E${int.parse(ep.group(1)!).toString().padLeft(2, '0')}';
+    }
+    return null;
+  }
+
+  Map<String, String> _buildPrematchedSubs(
+    List<VideoItem> videos,
+    List<FolderFile> selectedSubs,
+  ) {
+    final map = <String, String>{};
+    final folderSubs = _files.where((f) => f.isSubtitle).toList();
+    final candidateSubs = selectedSubs.isNotEmpty ? selectedSubs : folderSubs;
+    if (candidateSubs.isEmpty) return map;
+
+    final videoFolderFiles = videos
+        .map((v) => _files.firstWhere(
+              (f) => f.path == v.path,
+              orElse: () => FolderFile(
+                path: v.path,
+                name: v.name,
+                baseName: v.name.replaceAll(RegExp(r'\.[^.]+$'), ''),
+                ext: v.extension,
+                kind: FolderFileKind.video,
+                size: v.size,
+                modified: v.modified,
+              ),
+            ))
+        .toList();
+
+    final pairs = FolderScanService.pairVideosAndSubtitles(
+      [...videoFolderFiles, ...candidateSubs],
+    );
+    for (final p in pairs) {
+      if (candidateSubs.any((s) => s.path == p.subtitle.path)) {
+        map[p.video.path] = p.subtitle.path;
+      }
+    }
+
+    final used = map.values.toSet();
+    for (final v in videos) {
+      if (map.containsKey(v.path)) continue;
+      final vTag = _extractEpisodeTag(v.name);
+      if (vTag == null) continue;
+      for (final sub in candidateSubs) {
+        if (used.contains(sub.path)) continue;
+        if (_extractEpisodeTag(sub.name) == vTag) {
+          map[v.path] = sub.path;
+          used.add(sub.path);
+          break;
+        }
+      }
+    }
+
+    if (selectedSubs.isNotEmpty && selectedSubs.length == videos.length) {
+      for (var i = 0; i < videos.length; i++) {
+        map.putIfAbsent(videos[i].path, () => selectedSubs[i].path);
+      }
+    }
+
+    return map;
+  }
 
   Future<void> _mergeSelected() async {
     final videos = _selectedVideoItems;
@@ -310,17 +379,22 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
       return;
     }
 
+    final prematched = _buildPrematchedSubs(videos, _selectedSubtitleFiles);
+
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => SubtitleStudioScreen(videos: videos),
+        builder: (_) => SubtitleStudioScreen(
+          videos: videos,
+          prematchedSubtitles: prematched,
+        ),
       ),
     );
     if (!mounted) return;
     await _load();
   }
 
-  // ═══════════════════ حذف (لم يتغير) ═══════════════════
+  // ═══════════════════ حذف ═══════════════════
 
   Future<void> _deleteSelected() async {
     final selected = _selectedFiles;
@@ -339,8 +413,7 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
           TextButton(
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(s.delete,
-                  style: TextStyle(
-                      color: Theme.of(ctx).colorScheme.error))),
+                  style: TextStyle(color: Theme.of(ctx).colorScheme.error))),
         ],
       ),
     );
@@ -397,8 +470,7 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
                       },
                       child: _buildContent(s, cs),
                     ),
-      bottomNavigationBar:
-          selectionMode ? _buildBottomActions(s, cs) : null,
+      bottomNavigationBar: selectionMode ? _buildBottomActions(s, cs) : null,
     );
   }
 
@@ -448,7 +520,6 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     );
   }
 
-  // ── شريط علوي: رجوع + اسم المجلد + أيقونتا الشبكة والفرز ──
   AppBar _buildAppBar(StreamStrings s, ColorScheme cs) {
     return AppBar(
       leading: IconButton(
@@ -470,7 +541,6 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     );
   }
 
-  // ── شريط التحديد (أسلوب المكتبة: زوايا سفلية مستديرة) ──
   AppBar _buildSelectionAppBar(StreamStrings s, ColorScheme cs) {
     final all = _selectedPaths.length == _files.length;
     return AppBar(
@@ -495,7 +565,6 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     );
   }
 
-  // ── حقل بحث طويل (يختفي عند التمرير لأنه أول عنصر في القائمة) ──
   Widget _buildSearchBar(StreamStrings s, ColorScheme cs) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
@@ -580,7 +649,6 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     );
   }
 
-  // ── عنصر القائمة ──
   Widget _buildFileTile(FolderFile file, StreamStrings s, ColorScheme cs) {
     final selected = _selectedPaths.contains(file.path);
     final selectionMode = _selectedPaths.isNotEmpty;
@@ -605,7 +673,6 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     return _otherFileCard(file, selected, cs);
   }
 
-  // ── عنصر الشبكة ──
   Widget _buildGridItem(FolderFile file, StreamStrings s, ColorScheme cs) {
     final selected = _selectedPaths.contains(file.path);
     final selectionMode = _selectedPaths.isNotEmpty;
@@ -714,7 +781,6 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     );
   }
 
-  // ── شريط التحديد السفلي: مطابق لشريط المكتبة ──
   Widget _buildBottomActions(StreamStrings s, ColorScheme cs) {
     final lib = context.read<LibraryProvider>();
     final vids = _selectedVideoItems;
@@ -745,27 +811,9 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
                 ),
                 _selectionActionItem(
                   cs: cs,
-                  icon: allFav
-                      ? Symbols.favorite_rounded
-                      : Symbols.favorite_border_rounded,
-                  label: 'Favorites',
-                  active: allFav,
-                  onTap: () async {
-                    if (vids.isEmpty) return;
-                    setState(() => _selectedPaths.clear());
-                    final makeFav = !vids.every((v) => lib.isFavorite(v.path));
-                    for (final v in vids) {
-                      if (makeFav != lib.isFavorite(v.path)) {
-                        await lib.toggleFavorite(v.path);
-                      }
-                    }
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(makeFav
-                          ? 'تمت إضافة ${vids.length} إلى المفضلة'
-                          : 'تمت إزالة ${vids.length} من المفضلة'),
-                    ));
-                  },
+                  icon: Symbols.subtitles_rounded,
+                  label: 'Merge',
+                  onTap: vids.isEmpty ? () {} : _mergeSelected,
                 ),
                 _selectionActionItem(
                   cs: cs,
@@ -786,7 +834,7 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
                   cs: cs,
                   icon: Symbols.more_horiz_rounded,
                   label: 'More',
-                  onTap: () => _showMoreSheet(s, cs),
+                  onTap: () => _showMoreSheet(s, cs, allFav: allFav, vids: vids),
                 ),
               ],
             ),
@@ -796,8 +844,13 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     );
   }
 
-  void _showMoreSheet(StreamStrings s, ColorScheme cs) {
-    final vids = _selectedVideoItems;
+  void _showMoreSheet(
+    StreamStrings s,
+    ColorScheme cs, {
+    required bool allFav,
+    required List<VideoItem> vids,
+  }) {
+    final lib = context.read<LibraryProvider>();
     final hasVideos = vids.isNotEmpty;
     final isSingleVideo = vids.length == 1 && _selectedFiles.length == 1;
 
@@ -830,33 +883,66 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               tile(Symbols.play_arrow_rounded, 'Play',
                   hasVideos ? _playSelected : null),
+              tile(
+                allFav
+                    ? Symbols.favorite_rounded
+                    : Symbols.favorite_border_rounded,
+                'Favorites',
+                hasVideos
+                    ? () async {
+                        setState(() => _selectedPaths.clear());
+                        final makeFav =
+                            !vids.every((v) => lib.isFavorite(v.path));
+                        for (final v in vids) {
+                          if (makeFav != lib.isFavorite(v.path)) {
+                            await lib.toggleFavorite(v.path);
+                          }
+                        }
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(makeFav
+                              ? 'تمت إضافة ${vids.length} إلى المفضلة'
+                              : 'تمت إزالة ${vids.length} من المفضلة'),
+                        ));
+                      }
+                    : null,
+              ),
               tile(Symbols.share_rounded, 'Share', () {
                 final files = _selectedFiles.map(_videoFor).toList();
                 setState(() => _selectedPaths.clear());
                 VideoActions.shareVideos(files);
               }),
               if (widget.onTransfer != null) ...[
-                tile(Symbols.drive_file_move_rounded, 'Move', hasVideos
-                    ? () async {
-                        setState(() => _selectedPaths.clear());
-                        await widget.onTransfer!(vids, move: true);
-                        await _load();
-                      }
-                    : null),
-                tile(Symbols.file_copy_rounded, 'Copy', hasVideos
-                    ? () async {
-                        setState(() => _selectedPaths.clear());
-                        await widget.onTransfer!(vids, move: false);
-                        await _load();
-                      }
-                    : null),
+                tile(
+                    Symbols.drive_file_move_rounded,
+                    'Move',
+                    hasVideos
+                        ? () async {
+                            setState(() => _selectedPaths.clear());
+                            await widget.onTransfer!(vids, move: true);
+                            await _load();
+                          }
+                        : null),
+                tile(
+                    Symbols.file_copy_rounded,
+                    'Copy',
+                    hasVideos
+                        ? () async {
+                            setState(() => _selectedPaths.clear());
+                            await widget.onTransfer!(vids, move: false);
+                            await _load();
+                          }
+                        : null),
               ],
-              tile(Symbols.visibility_off_rounded, 'Hide', hasVideos
-                  ? () async {
-                      await VideoActions.hideMany(context, vids);
-                      await _afterChange();
-                    }
-                  : null),
+              tile(
+                  Symbols.visibility_off_rounded,
+                  'Hide',
+                  hasVideos
+                      ? () async {
+                          await VideoActions.hideMany(context, vids);
+                          await _afterChange();
+                        }
+                      : null),
               tile(Symbols.subtitles_rounded, 'Merge subtitles',
                   hasVideos ? _mergeSelected : null),
               tile(Symbols.delete_rounded, 'Delete', _deleteSelected,
@@ -932,8 +1018,7 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
             const SizedBox(height: 6),
             Text(s.folderEmptyHint,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                    color: cs.onSurfaceVariant, fontSize: 13)),
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
           ],
         ),
       ),
@@ -964,6 +1049,3 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     );
   }
 }
-
-// ═══════════════════ إعادة فتح الشاشة بعد إغلاق المشغّل (لم يتغير) ═══════════════════
-

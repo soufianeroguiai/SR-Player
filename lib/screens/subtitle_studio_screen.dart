@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -20,6 +21,7 @@ enum _JobState { waiting, running, ok, failed, cancelled }
 class _Job {
   final VideoItem video;
   final List<StudioTrack> tracks = [];
+  bool expanded = false;
   _JobState state = _JobState.waiting;
   double progress = 0;
   String? error;
@@ -32,7 +34,15 @@ class _Job {
 /// أداة دمج الترجمة مع الفيديو: فيديو واحد أو عدة فيديوهات (طابور).
 class SubtitleStudioScreen extends StatefulWidget {
   final List<VideoItem> videos;
-  const SubtitleStudioScreen({super.key, required this.videos});
+
+  /// ترجمات محددة أو مطابقة مسبقاً من شاشة المجلد: {videoPath: subtitlePath}
+  final Map<String, String>? prematchedSubtitles;
+
+  const SubtitleStudioScreen({
+    super.key,
+    required this.videos,
+    this.prematchedSubtitles,
+  });
 
   @override
   State<SubtitleStudioScreen> createState() => _SubtitleStudioScreenState();
@@ -45,6 +55,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
   _Phase _phase = _Phase.edit;
   int? _free;
   bool _cancelling = false;
+  bool _matching = false;
   final Stopwatch _clock = Stopwatch();
   Timer? _ticker;
 
@@ -54,6 +65,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
   void initState() {
     super.initState();
     _jobs = [for (final v in widget.videos) _Job(v)];
+    if (_jobs.isNotEmpty) _jobs.first.expanded = true;
     _nameCtrl.text =
         _batch ? '{name}_sub' : '${_base(widget.videos.first.name)}_sub';
     _loadPrefs();
@@ -89,6 +101,42 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
   String _langName(String code) => StudioStrings.languages[code] ?? code;
 
   SettingsProvider get _settings => context.read<SettingsProvider>();
+
+  /// استخراج رقم الحلقة/الموسم للمطابقة الذكية حتى لو اختلف اسم الفيديو عن الترجمة.
+  String? _episodeKey(String fileName) {
+    final base = _base(fileName);
+    final se =
+        RegExp(r'[Ss](\d{1,2})\s*[Ee×x-]?\s*(\d{1,3})').firstMatch(base);
+    if (se != null) {
+      final sNum = int.parse(se.group(1)!);
+      final eNum = int.parse(se.group(2)!);
+      return 'S${sNum.toString().padLeft(2, '0')}E${eNum.toString().padLeft(2, '0')}';
+    }
+    final ep = RegExp(
+      r'(?:^|[^a-zA-Z0-9])(?:ep?|episode|ch|第)\s*0*(\d{1,3})(?:[^a-zA-Z0-9]|$)',
+      caseSensitive: false,
+    ).firstMatch(base);
+    if (ep != null) {
+      return 'E${int.parse(ep.group(1)!).toString().padLeft(2, '0')}';
+    }
+    final standalone = RegExp(
+      r'(?:^|[\s._\-\[\(])0*(\d{1,3})(?=[\s._\-\]\)]|$)',
+    )
+        .allMatches(base)
+        .map((m) => int.tryParse(m.group(1)!))
+        .whereType<int>()
+        .toList();
+    if (standalone.isNotEmpty) {
+      final candidate = standalone.firstWhere(
+        (n) => n > 0 && n < 500 && n != 720 && n != 480,
+        orElse: () => -1,
+      );
+      if (candidate > 0) {
+        return 'E${candidate.toString().padLeft(2, '0')}';
+      }
+    }
+    return null;
+  }
 
   // ───────────────────────── الإعدادات المحفوظة ─────────────────────────
 
@@ -133,21 +181,157 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     await p.setBool('studio_arabicFont', st.arabicFont);
   }
 
-  // ───────────────────────── المسارات ─────────────────────────
+  // ───────────────────────── المسارات والمطابقة الذكية ─────────────────────────
 
-  /// يضيف تلقائياً ترجمة بجوار الفيديو (أو من مجلد الترجمات في الإعدادات).
   Future<void> _autoAttach() async {
     final st = _settings;
+    final prematched = widget.prematchedSubtitles ?? const <String, String>{};
+
     for (final job in _jobs) {
+      final explicitPath = prematched[job.video.path];
+      if (explicitPath != null && File(explicitPath).existsSync()) {
+        final t = await SubtitleStudioService.loadTrack(
+            explicitPath, st.subtitleSettings, st.subtitleEncoding);
+        if (t != null && mounted) {
+          setState(() {
+            if (!job.tracks.any((existing) => existing.path == t.path)) {
+              _addTrack(job, t);
+            }
+          });
+          continue;
+        }
+      }
+
       final found = SubtitleService.findSrt(job.video.path,
           extraFolder: st.subtitleFolder);
       if (found == null) continue;
       final t = await SubtitleStudioService.loadTrack(
           found, st.subtitleSettings, st.subtitleEncoding);
       if (t != null && mounted) {
-        setState(() => _addTrack(job, t));
+        setState(() {
+          if (!job.tracks.any((existing) => existing.path == t.path)) {
+            _addTrack(job, t);
+          }
+        });
       }
     }
+  }
+
+  Future<void> _smartMatchSubtitles() async {
+    if (_matching) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final st = _settings;
+
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['srt', 'SRT', 'ass', 'ASS', 'ssa', 'SSA', 'vtt', 'VTT'],
+    );
+    if (picked.isEmpty || !mounted) return;
+
+    final paths = [
+      for (final f in picked)
+        if (f.path != null) f.path!,
+    ];
+    if (paths.isEmpty) return;
+
+    paths.sort((a, b) {
+      final ka = _episodeKey(a.split('/').last) ?? '';
+      final kb = _episodeKey(b.split('/').last) ?? '';
+      return ka.compareTo(kb);
+    });
+
+    setState(() => _matching = true);
+    var matchedCount = 0;
+    final usedPaths = <String>{};
+
+    try {
+      for (final job in _jobs) {
+        final vKey = _episodeKey(job.video.name);
+        if (vKey == null) continue;
+        final matchIdx = paths.indexWhere(
+          (p) =>
+              !usedPaths.contains(p) && _episodeKey(p.split('/').last) == vKey,
+        );
+        if (matchIdx != -1) {
+          final p = paths[matchIdx];
+          final track = await SubtitleStudioService.loadTrack(
+              p, st.subtitleSettings, st.subtitleEncoding);
+          if (track != null) {
+            usedPaths.add(p);
+            if (!job.tracks.any((t) => t.path == p)) {
+              _addTrack(job, track);
+              matchedCount++;
+            }
+          }
+        }
+      }
+
+      final remainingJobs = _jobs.where((j) => j.tracks.isEmpty).toList();
+      final remainingSubs = paths.where((p) => !usedPaths.contains(p)).toList();
+
+      for (var i = 0; i < remainingJobs.length && i < remainingSubs.length; i++) {
+        final job = remainingJobs[i];
+        final subPath = remainingSubs[i];
+        final track = await SubtitleStudioService.loadTrack(
+            subPath, st.subtitleSettings, st.subtitleEncoding);
+        if (track != null) {
+          usedPaths.add(subPath);
+          if (!job.tracks.any((t) => t.path == subPath)) {
+            _addTrack(job, track);
+            matchedCount++;
+          }
+        }
+      }
+
+      if (paths.length == 1 && _jobs.where((j) => j.tracks.isEmpty).length > 1) {
+        final singlePath = paths.first;
+        for (final job in _jobs.where((j) => j.tracks.isEmpty)) {
+          final copyTrack = await SubtitleStudioService.loadTrack(
+              singlePath, st.subtitleSettings, st.subtitleEncoding);
+          if (copyTrack != null &&
+              !job.tracks.any((t) => t.path == singlePath)) {
+            _addTrack(job, copyTrack);
+            matchedCount++;
+          }
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _matching = false);
+        messenger.showSnackBar(
+          SnackBar(content: Text('Matched $matchedCount subtitle(s)')),
+        );
+      }
+    }
+  }
+
+  Future<void> _applyFirstTrackToEmpty() async {
+    final sourceJob = _jobs.cast<_Job?>().firstWhere(
+          (j) => j != null && j.tracks.isNotEmpty,
+          orElse: () => null,
+        );
+    if (sourceJob == null) return;
+    final sourceTrack = sourceJob.tracks.first;
+    final st = _settings;
+    var added = 0;
+
+    for (final job in _jobs) {
+      if (job.tracks.isNotEmpty) continue;
+      final t = await SubtitleStudioService.loadTrack(
+          sourceTrack.path, st.subtitleSettings, st.subtitleEncoding);
+      if (t != null) {
+        t.lang = sourceTrack.lang;
+        t.title = sourceTrack.title;
+        t.forced = sourceTrack.forced;
+        _addTrack(job, t);
+        added++;
+      }
+    }
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Applied to $added video(s)')),
+    );
   }
 
   void _addTrack(_Job job, StudioTrack t) {
@@ -188,7 +372,10 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
             SnackBar(content: Text('${s.cantRead}: ${path.split('/').last}')));
         continue;
       }
-      setState(() => _addTrack(job, t));
+      setState(() {
+        _addTrack(job, t);
+        job.expanded = true;
+      });
     }
   }
 
@@ -276,7 +463,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                // معاينة نص المسار للتأكد من الترميز
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
@@ -328,6 +514,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
 
   // ───────────────────────── الحسابات ─────────────────────────
 
+  int get _readyJobsCount => _jobs.where((j) => j.tracks.isNotEmpty).length;
+
   bool get _allHaveTracks => _jobs.every((j) => j.tracks.isNotEmpty);
 
   int get _totalBytes => _jobs.fold(0, (a, j) => a + j.video.size);
@@ -340,19 +528,27 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
       ? 'mp4'
       : (_opt.burn ? 'mp4' : 'mkv');
 
-  String _outName(_Job job) {
+  String _outName(_Job job, int index) {
     var n = _nameCtrl.text.trim();
     if (n.isEmpty) n = '{name}_sub';
     n = n.replaceAll('{name}', _base(job.video.name));
-    return n.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    var clean = n.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final duplicateInQueue = _jobs.take(index).any((other) =>
+        _base(other.video.name).toLowerCase() ==
+        _base(job.video.name).toLowerCase());
+    if (duplicateInQueue) {
+      clean = '${clean}_${index + 1}';
+    }
+    return clean;
   }
 
-  bool _nameExists(_Job job) {
+  bool _nameExists(_Job job, int index) {
     final lib = context.read<LibraryProvider>();
-    final target = '${_outName(job)}.$_ext'.toLowerCase();
+    final out = _outName(job, index);
+    final target = '$out.$_ext'.toLowerCase();
     return lib.allVideos.any((v) {
       final n = v.name.toLowerCase();
-      return n == target || n == _outName(job).toLowerCase();
+      return n == target || n == out.toLowerCase();
     });
   }
 
@@ -376,7 +572,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
       if (mounted) setState(() {});
     });
 
-    for (final job in _jobs) {
+    for (var i = 0; i < _jobs.length; i++) {
+      final job = _jobs[i];
       if (_cancelling) {
         job.state = _JobState.cancelled;
         continue;
@@ -387,7 +584,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
         videoBytes: job.video.size,
         tracks: job.tracks,
         opt: _opt,
-        outBase: _outName(job),
+        outBase: _outName(job, i),
         onProgress: (p) {
           job.progress = p;
           if (mounted) setState(() {});
@@ -475,6 +672,20 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
         appBar: AppBar(
           title: Text(_batch ? '${s.title} (${_jobs.length})' : s.title),
           automaticallyImplyLeading: _phase != _Phase.running,
+          actions: [
+            if (_phase == _Phase.edit && _batch)
+              TextButton.icon(
+                onPressed: _matching ? null : _smartMatchSubtitles,
+                icon: _matching
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.auto_awesome_rounded, size: 18),
+                label: const Text('Smart Match'),
+              ),
+          ],
         ),
         body: switch (_phase) {
           _Phase.edit => _buildEdit(s),
@@ -486,18 +697,23 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     );
   }
 
-  Widget _section(String title, List<Widget> children) {
+  Widget _section(String title, List<Widget> children, {Widget? trailing}) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(top: 20),
+      padding: const EdgeInsets.only(top: 18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-          child: Text(title,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleSmall
-                  ?.copyWith(color: cs.primary, fontWeight: FontWeight.w700)),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(title,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: cs.primary, fontWeight: FontWeight.w700)),
+              ),
+              if (trailing != null) trailing,
+            ],
+          ),
         ),
         ...children,
       ]),
@@ -531,10 +747,24 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
   }
 
   Widget _buildEdit(StudioStrings s) {
+    final cs = Theme.of(context).colorScheme;
+    final hasAnyTrack = _jobs.any((j) => j.tracks.isNotEmpty);
+    final hasEmptyJob = _jobs.any((j) => j.tracks.isEmpty);
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
-        _section(s.secVideos, [for (final j in _jobs) _jobCard(j, s)]),
+        if (_batch) ...[
+          const SizedBox(height: 8),
+          _smartToolbar(s, cs,
+              hasAnyTrack: hasAnyTrack, hasEmptyJob: hasEmptyJob),
+        ],
+        _section(
+          '${s.secVideos} ($_readyJobsCount/${_jobs.length})',
+          [
+            for (var i = 0; i < _jobs.length; i++) _jobCard(_jobs[i], i, s),
+          ],
+        ),
         _section(s.secType, [_typeCards(s)]),
         _section(s.secSettings, [_settingsPanel(s)]),
         _section(s.secOutput, [_outputPanel(s)]),
@@ -543,69 +773,193 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     );
   }
 
-  // ── بطاقة فيديو + مساراته ──
-  Widget _jobCard(_Job job, StudioStrings s) {
+  Widget _smartToolbar(
+    StudioStrings s,
+    ColorScheme cs, {
+    required bool hasAnyTrack,
+    required bool hasEmptyJob,
+  }) {
+    return _card(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_awesome_rounded, size: 18, color: cs.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '$_readyJobsCount of ${_jobs.length} videos ready with subtitles',
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+              if (hasAnyTrack && hasEmptyJob)
+                TextButton(
+                  onPressed: _applyFirstTrackToEmpty,
+                  child: const Text('Copy 1st to empty'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: _matching ? null : _smartMatchSubtitles,
+                  icon: const Icon(Icons.playlist_add_check_rounded, size: 18),
+                  label: const Text('Auto-match batch subtitles'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Expand / Collapse all',
+                onPressed: () {
+                  final expand = _jobs.any((j) => !j.expanded);
+                  setState(() {
+                    for (final j in _jobs) {
+                      j.expanded = expand;
+                    }
+                  });
+                },
+                icon: const Icon(Icons.unfold_more_rounded),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _jobCard(_Job job, int index, StudioStrings s) {
     final cs = Theme.of(context).colorScheme;
     final v = job.video;
     final mp4 = !_opt.burn && _opt.container == 'mp4';
+    final hasTracks = job.tracks.isNotEmpty;
+    final epTag = _episodeKey(v.name);
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 8),
       child: _card(
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
-                  width: 96,
-                  height: 64,
-                  child:
-                      VideoThumbnailLoader(video: v, width: 96, height: 64)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(v.name,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                Wrap(spacing: 6, runSpacing: 4, children: [
-                  _chip(v.extension.toUpperCase()),
-                  _chip(_fmtSize(v.size)),
-                  if (v.duration > Duration.zero) _chip(_fmtDur(v.duration)),
-                ]),
-              ]),
-            ),
-          ]),
-          const SizedBox(height: 12),
-          if (job.tracks.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(s.noTracks,
-                  style: TextStyle(color: cs.error, fontSize: 13)),
-            )
-          else
-            ReorderableListView(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              buildDefaultDragHandles: false,
-              onReorder: (a, b) {
-                setState(() {
-                  if (b > a) b -= 1;
-                  job.tracks.insert(b, job.tracks.removeAt(a));
-                });
-              },
-              children: [
-                for (var i = 0; i < job.tracks.length; i++)
-                  _trackTile(job, job.tracks[i], i, s, mp4),
-              ],
-            ),
-          const SizedBox(height: 6),
-          OutlinedButton.icon(
-            onPressed: () => _pickSubtitles(job),
-            icon: const Icon(Icons.add_rounded),
-            label: Text(s.addSubtitle),
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => job.expanded = !job.expanded),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                    width: 68,
+                    height: 46,
+                    child:
+                        VideoThumbnailLoader(video: v, width: 68, height: 46)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(v.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 13.5, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 4),
+                      Wrap(spacing: 5, runSpacing: 4, children: [
+                        if (epTag != null)
+                          _chip(epTag,
+                              bg: cs.secondaryContainer,
+                              fg: cs.onSecondaryContainer),
+                        _chip(v.extension.toUpperCase()),
+                        _chip(_fmtSize(v.size)),
+                        if (v.duration > Duration.zero)
+                          _chip(_fmtDur(v.duration)),
+                        if (hasTracks)
+                          _chip(
+                            '${job.tracks.length} sub',
+                            bg: cs.primaryContainer,
+                            fg: cs.onPrimaryContainer,
+                          )
+                        else
+                          _chip(
+                            s.noTracks,
+                            bg: cs.errorContainer,
+                            fg: cs.onErrorContainer,
+                          ),
+                      ]),
+                    ]),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: s.addSubtitle,
+                onPressed: () => _pickSubtitles(job),
+                icon: const Icon(Icons.add_circle_outline_rounded),
+              ),
+              Icon(
+                job.expanded
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+                color: cs.onSurfaceVariant,
+              ),
+            ]),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            child: !job.expanded
+                ? const SizedBox.shrink()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 10),
+                      if (job.tracks.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Text(s.noTracks,
+                              style: TextStyle(color: cs.error, fontSize: 12.5)),
+                        )
+                      else
+                        ReorderableListView(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          buildDefaultDragHandles: false,
+                          onReorder: (a, b) {
+                            setState(() {
+                              if (b > a) b -= 1;
+                              job.tracks.insert(b, job.tracks.removeAt(a));
+                            });
+                          },
+                          children: [
+                            for (var i = 0; i < job.tracks.length; i++)
+                              _trackTile(job, job.tracks[i], i, s, mp4),
+                          ],
+                        ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () => _pickSubtitles(job),
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: Text(s.addSubtitle),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '→ ${_outName(job, index)}.$_ext',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(
+                                  fontSize: 11, color: cs.onSurfaceVariant),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
           ),
         ]),
       ),
@@ -615,7 +969,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
   Widget _trackTile(_Job job, StudioTrack t, int i, StudioStrings s, bool mp4) {
     final cs = Theme.of(context).colorScheme;
     return Container(
-      key: ValueKey(t.path),
+      key: ValueKey('${t.path}_$i'),
       margin: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest,
@@ -673,7 +1027,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     );
   }
 
-  // ── نوع الدمج ──
   Widget _typeCards(StudioStrings s) {
     final cs = Theme.of(context).colorScheme;
     Widget card(
@@ -733,7 +1086,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     ]);
   }
 
-  // ── الإعدادات ──
   Widget _settingsPanel(StudioStrings s) {
     final cs = Theme.of(context).colorScheme;
     final st = _opt.style;
@@ -779,7 +1131,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
           onSelectionChanged: (v) => setState(() => on(v.first)),
         );
 
-    // ── التأخير (مشترك) ──
     final secs = _opt.delay.inMilliseconds / 1000;
     Widget stepBtn(String label, int ms) => OutlinedButton(
           style: OutlinedButton.styleFrom(
@@ -832,7 +1183,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
       ]));
     }
 
-    // ── Hard ──
     const swatches = [0xFFFFFFFF, 0xFFFFEB3B, 0xFF4DD0E1, 0xFF81C784, 0xFFFFB74D];
     return _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
@@ -913,14 +1263,13 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     ]));
   }
 
-  /// معاينة تقريبية لشكل الترجمة فوق صورة الفيديو.
   Widget _hardPreview(StudioStrings s) {
     final st = _opt.style;
     return AspectRatio(
       aspectRatio: 16 / 9,
       child: LayoutBuilder(builder: (context, box) {
         final h = box.maxHeight;
-        final k = h / 288; // مقياس libass الافتراضي للـ SRT
+        final k = h / 288;
         final fontPx = st.fontSize * k;
         final textColor = Color(st.colorValue);
         final style = TextStyle(
@@ -974,10 +1323,12 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     );
   }
 
-  // ── الإخراج ──
   Widget _outputPanel(StudioStrings s) {
     final cs = Theme.of(context).colorScheme;
-    final exists = _jobs.any(_nameExists);
+    final exists = List.generate(
+      _jobs.length,
+      (i) => _nameExists(_jobs[i], i),
+    ).any((e) => e);
     return _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       TextField(
         controller: _nameCtrl,
@@ -1026,7 +1377,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     );
   }
 
-  // ── الملخص ──
   Widget _summaryCard(StudioStrings s) {
     final tracks = _jobs.fold<int>(0, (a, j) => a + j.tracks.length);
     final langs = <String>{
@@ -1037,7 +1387,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
       _infoRow(Icons.subtitles_outlined, '', s.sumTracks(tracks)),
       _infoRow(Icons.translate_rounded, s.sumLangs,
           langs.isEmpty ? '—' : langs.join(' · ')),
-      _infoRow(Icons.tune_rounded, s.sumType, _opt.burn ? s.typeHard : s.typeSoft),
+      _infoRow(
+          Icons.tune_rounded, s.sumType, _opt.burn ? s.typeHard : s.typeSoft),
       _infoRow(Icons.inventory_2_outlined, s.sumFormat, _ext.toUpperCase()),
       _infoRow(Icons.folder_outlined, s.saveTo, s.saveToValue),
     ]));
@@ -1068,8 +1419,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
             child: FilledButton.icon(
               onPressed: ready ? _start : null,
               icon: const Icon(Icons.merge_type_rounded),
-              label:
-                  Text(_batch ? '${s.startMerge} (${_jobs.length})' : s.startMerge),
+              label: Text(
+                  _batch ? '${s.startMerge} (${_jobs.length})' : s.startMerge),
             ),
           ),
         ]),
