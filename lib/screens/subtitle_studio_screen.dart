@@ -54,7 +54,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
   void initState() {
     super.initState();
     _jobs = [for (final v in widget.videos) _Job(v)];
-    _nameCtrl.text = _batch ? '{name}_sub' : '${_base(widget.videos.first.name)}_sub';
+    _nameCtrl.text =
+        _batch ? '{name}_sub' : '${_base(widget.videos.first.name)}_sub';
     _loadPrefs();
     SubtitleStudioService.freeBytes().then((v) {
       if (mounted) setState(() => _free = v);
@@ -138,8 +139,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
   Future<void> _autoAttach() async {
     final st = _settings;
     for (final job in _jobs) {
-      final found =
-          SubtitleService.findSrt(job.video.path, extraFolder: st.subtitleFolder);
+      final found = SubtitleService.findSrt(job.video.path,
+          extraFolder: st.subtitleFolder);
       if (found == null) continue;
       final t = await SubtitleStudioService.loadTrack(
           found, st.subtitleSettings, st.subtitleEncoding);
@@ -157,7 +158,9 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
   void _removeTrack(_Job job, StudioTrack t) {
     setState(() {
       job.tracks.remove(t);
-      if (t.isDefault && job.tracks.isNotEmpty) job.tracks.first.isDefault = true;
+      if (t.isDefault && job.tracks.isNotEmpty) {
+        job.tracks.first.isDefault = true;
+      }
     });
   }
 
@@ -167,7 +170,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     final st = _settings;
     final result = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowMultiple: true,
       allowedExtensions: ['srt', 'SRT', 'ass', 'ASS', 'ssa', 'SSA', 'vtt', 'VTT'],
     );
     if (result.isEmpty) return;
@@ -182,7 +184,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
           path, st.subtitleSettings, st.subtitleEncoding);
       if (!mounted) return;
       if (t == null) {
-        messenger.showSnackBar(SnackBar(content: Text('${s.cantRead}: ${path.split('/').last}')));
+        messenger.showSnackBar(
+            SnackBar(content: Text('${s.cantRead}: ${path.split('/').last}')));
         continue;
       }
       setState(() => _addTrack(job, t));
@@ -222,7 +225,9 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
                     child: DropdownButton<String>(
                       isExpanded: true,
                       isDense: true,
-                      value: StudioStrings.languages.containsKey(t.lang) ? t.lang : 'und',
+                      value: StudioStrings.languages.containsKey(t.lang)
+                          ? t.lang
+                          : 'und',
                       items: [
                         for (final e in StudioStrings.languages.entries)
                           DropdownMenuItem(value: e.key, child: Text(e.value)),
@@ -278,7 +283,10 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
                       color: cs.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(12)),
                   child: Text(
-                    t.entries.take(3).map((e) => e.text.replaceAll('\n', ' ')).join('\n'),
+                    t.entries
+                        .take(3)
+                        .map((e) => e.text.replaceAll('\n', ' '))
+                        .join('\n'),
                     maxLines: 6,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -322,14 +330,15 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
 
   bool get _allHaveTracks => _jobs.every((j) => j.tracks.isNotEmpty);
 
-  int get _totalBytes =>
-      _jobs.fold(0, (a, j) => a + j.video.size);
+  int get _totalBytes => _jobs.fold(0, (a, j) => a + j.video.size);
 
   int get _neededBytes => (_totalBytes * (_opt.burn ? 1.2 : 1.05)).round();
 
   bool get _spaceOk => _free == null || _free! > _neededBytes;
 
-  String get _ext => (!_opt.burn && _opt.container == 'mp4') ? 'mp4' : (_opt.burn ? 'mp4' : 'mkv');
+  String get _ext => (!_opt.burn && _opt.container == 'mp4')
+      ? 'mp4'
+      : (_opt.burn ? 'mp4' : 'mkv');
 
   String _outName(_Job job) {
     var n = _nameCtrl.text.trim();
@@ -417,8 +426,11 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
       builder: (ctx) => AlertDialog(
         content: Text(s.cancelConfirm),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.keepGoing)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(s.keepGoing)),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true), child: Text(s.cancel)),
         ],
       ),
     );
@@ -546,7 +558,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
               child: SizedBox(
                   width: 96,
                   height: 64,
-                  child: VideoThumbnailLoader(video: v, width: 96, height: 64)),
+                  child:
+                      VideoThumbnailLoader(video: v, width: 96, height: 64)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -554,7 +567,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
                 Text(v.name,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 6, runSpacing: 4, children: [
                   _chip(v.extension.toUpperCase()),
@@ -568,7 +582,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
           if (job.tracks.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(s.noTracks, style: TextStyle(color: cs.error, fontSize: 13)),
+              child: Text(s.noTracks,
+                  style: TextStyle(color: cs.error, fontSize: 13)),
             )
           else
             ReorderableListView(
@@ -624,15 +639,18 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
                 Text(t.fileName,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 4),
                 Wrap(spacing: 6, runSpacing: 4, children: [
                   _chip(t.ext.toUpperCase()),
-                  _chip(_langName(t.lang), bg: cs.primaryContainer, fg: cs.onPrimaryContainer),
+                  _chip(_langName(t.lang),
+                      bg: cs.primaryContainer, fg: cs.onPrimaryContainer),
                   _chip(s.lines(t.entries.length)),
                   _chip(t.encoding),
                   if (t.isDefault)
-                    _chip(s.trackDefault, bg: cs.tertiaryContainer, fg: cs.onTertiaryContainer),
+                    _chip(s.trackDefault,
+                        bg: cs.tertiaryContainer, fg: cs.onTertiaryContainer),
                   if (t.forced) _chip(s.trackForced),
                   if (t.title.isNotEmpty) _chip(t.title),
                 ]),
@@ -658,7 +676,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
   // ── نوع الدمج ──
   Widget _typeCards(StudioStrings s) {
     final cs = Theme.of(context).colorScheme;
-    Widget card(bool hard, String title, List<String> bullets, {bool rec = false}) {
+    Widget card(
+        bool hard, String title, List<String> bullets, {bool rec = false}) {
       final sel = _opt.burn == hard;
       return GestureDetector(
         onTap: () => setState(() => _opt.burn = hard),
@@ -672,10 +691,15 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
             border: Border.all(
                 color: sel ? cs.primary : Colors.transparent, width: 1.5),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Icon(sel ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                  color: sel ? cs.primary : cs.outline, size: 22),
+              Icon(
+                  sel
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color: sel ? cs.primary : cs.outline,
+                  size: 22),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(title,
@@ -694,7 +718,9 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
                     style: TextStyle(
                         fontSize: 12,
                         height: 1.35,
-                        color: sel ? cs.onPrimaryContainer : cs.onSurfaceVariant)),
+                        color: sel
+                            ? cs.onPrimaryContainer
+                            : cs.onSurfaceVariant)),
               ),
           ]),
         ),
@@ -714,14 +740,18 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
 
     Widget labeled(String label, Widget child) => Padding(
           padding: const EdgeInsets.only(top: 12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label,
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             child,
           ]),
         );
 
-    Widget slider(double v, double min, double max, ValueChanged<double> on, String shown) =>
+    Widget slider(double v, double min, double max, ValueChanged<double> on,
+            String shown) =>
         Row(children: [
           Expanded(
               child: Slider(
@@ -731,13 +761,20 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
                   onChanged: (x) => setState(() => on(x)))),
           SizedBox(
               width: 44,
-              child: Text(shown, textAlign: TextAlign.end, style: const TextStyle(fontSize: 12))),
+              child: Text(shown,
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(fontSize: 12))),
         ]);
 
     Widget seg<T>(T value, List<(T, String)> items, ValueChanged<T> on) =>
         SegmentedButton<T>(
           showSelectedIcon: false,
-          segments: [for (final e in items) ButtonSegment(value: e.$1, label: Text(e.$2, style: const TextStyle(fontSize: 12)))],
+          segments: [
+            for (final e in items)
+              ButtonSegment(
+                  value: e.$1,
+                  label: Text(e.$2, style: const TextStyle(fontSize: 12)))
+          ],
           selected: {value},
           onSelectionChanged: (v) => setState(() => on(v.first)),
         );
@@ -746,9 +783,10 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     final secs = _opt.delay.inMilliseconds / 1000;
     Widget stepBtn(String label, int ms) => OutlinedButton(
           style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 8)),
-          onPressed: () => setState(
-              () => _opt.delay += Duration(milliseconds: ms)),
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 8)),
+          onPressed: () =>
+              setState(() => _opt.delay += Duration(milliseconds: ms)),
           child: Text(label, style: const TextStyle(fontSize: 12)),
         );
     final delayRow = labeled(
@@ -776,7 +814,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
 
     if (!_opt.burn) {
       return _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(s.container, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        Text(s.container,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         seg<String>(_opt.container, const [('mkv', 'MKV'), ('mp4', 'MP4')],
             (v) => _opt.container = v),
@@ -805,7 +844,10 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
             style: TextStyle(fontSize: 12, color: cs.onErrorContainer)),
       ),
       labeled(s.preview, _hardPreview(s)),
-      labeled(s.fontSize, slider(st.fontSize, 14, 40, (x) => st.fontSize = x, '${st.fontSize.round()}')),
+      labeled(
+          s.fontSize,
+          slider(st.fontSize, 14, 40, (x) => st.fontSize = x,
+              '${st.fontSize.round()}')),
       labeled(
         s.textColor,
         Wrap(spacing: 10, children: [
@@ -826,8 +868,14 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
             ),
         ]),
       ),
-      labeled(s.font, seg<bool>(st.arabicFont, [(true, s.fontArabic), (false, s.fontSans)], (v) => st.arabicFont = v)),
-      labeled(s.outline, slider(st.outline, 0, 4, (x) => st.outline = x, st.outline.round().toString())),
+      labeled(
+          s.font,
+          seg<bool>(st.arabicFont,
+              [(true, s.fontArabic), (false, s.fontSans)], (v) => st.arabicFont = v)),
+      labeled(
+          s.outline,
+          slider(st.outline, 0, 4, (x) => st.outline = x,
+              st.outline.round().toString())),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(s.shadow, style: const TextStyle(fontSize: 13)),
@@ -841,12 +889,27 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
         onChanged: (v) => setState(() => st.box = v),
       ),
       if (st.box)
-        labeled(s.boxOpacity, slider(st.boxOpacity, 0.1, 1, (x) => st.boxOpacity = x, '${(st.boxOpacity * 100).round()}%')),
-      labeled(s.position, seg<bool>(st.top, [(false, s.posBottom), (true, s.posTop)], (v) => st.top = v)),
-      labeled(s.margin, slider(st.marginV, 0, 80, (x) => st.marginV = x, '${st.marginV.round()}')),
+        labeled(
+            s.boxOpacity,
+            slider(st.boxOpacity, 0.1, 1, (x) => st.boxOpacity = x,
+                '${(st.boxOpacity * 100).round()}%')),
+      labeled(
+          s.position,
+          seg<bool>(
+              st.top, [(false, s.posBottom), (true, s.posTop)], (v) => st.top = v)),
+      labeled(
+          s.margin,
+          slider(
+              st.marginV, 0, 80, (x) => st.marginV = x, '${st.marginV.round()}')),
       delayRow,
-      labeled(s.quality, seg<int>(_opt.quality, [(0, s.qHigh), (1, s.qBalanced), (2, s.qSmall)], (v) => _opt.quality = v)),
-      labeled(s.codec, seg<bool>(_opt.x264, [(true, s.codecH264), (false, s.codecMpeg4)], (v) => _opt.x264 = v)),
+      labeled(
+          s.quality,
+          seg<int>(_opt.quality, [(0, s.qHigh), (1, s.qBalanced), (2, s.qSmall)],
+              (v) => _opt.quality = v)),
+      labeled(
+          s.codec,
+          seg<bool>(_opt.x264, [(true, s.codecH264), (false, s.codecMpeg4)],
+              (v) => _opt.x264 = v)),
     ]));
   }
 
@@ -860,7 +923,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
         final k = h / 288; // مقياس libass الافتراضي للـ SRT
         final fontPx = st.fontSize * k;
         final textColor = Color(st.colorValue);
-        final style = TextStyle(fontSize: fontPx, height: 1.2, fontWeight: FontWeight.w600);
+        final style = TextStyle(
+            fontSize: fontPx, height: 1.2, fontWeight: FontWeight.w600);
         return ClipRRect(
           borderRadius: BorderRadius.circular(14),
           child: Stack(fit: StackFit.expand, children: [
@@ -935,12 +999,14 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
       if (!_spaceOk)
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text(s.notEnoughSpace, style: TextStyle(color: cs.error, fontSize: 12)),
+          child: Text(s.notEnoughSpace,
+              style: TextStyle(color: cs.error, fontSize: 12)),
         ),
       if (exists)
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text(s.nameExists, style: TextStyle(color: cs.tertiary, fontSize: 12)),
+          child: Text(s.nameExists,
+              style: TextStyle(color: cs.tertiary, fontSize: 12)),
         ),
     ]));
   }
@@ -953,7 +1019,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
         Icon(icon, size: 18, color: cs.onSurfaceVariant),
         const SizedBox(width: 8),
         if (label.isNotEmpty)
-          Text('$label: ', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+          Text('$label: ',
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
         Expanded(child: Text(value, style: const TextStyle(fontSize: 12))),
       ]),
     );
@@ -968,7 +1035,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     return _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _infoRow(Icons.movie_outlined, '', s.sumVideos(_jobs.length)),
       _infoRow(Icons.subtitles_outlined, '', s.sumTracks(tracks)),
-      _infoRow(Icons.translate_rounded, s.sumLangs, langs.isEmpty ? '—' : langs.join(' · ')),
+      _infoRow(Icons.translate_rounded, s.sumLangs,
+          langs.isEmpty ? '—' : langs.join(' · ')),
       _infoRow(Icons.tune_rounded, s.sumType, _opt.burn ? s.typeHard : s.typeSoft),
       _infoRow(Icons.inventory_2_outlined, s.sumFormat, _ext.toUpperCase()),
       _infoRow(Icons.folder_outlined, s.saveTo, s.saveToValue),
@@ -984,13 +1052,15 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
         decoration: BoxDecoration(
           color: cs.surfaceContainer,
-          border: Border(top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5))),
+          border: Border(
+              top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5))),
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (!_allHaveTracks)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: Text(s.needTracks, style: TextStyle(fontSize: 12, color: cs.error)),
+              child: Text(s.needTracks,
+                  style: TextStyle(fontSize: 12, color: cs.error)),
             ),
           SizedBox(
             width: double.infinity,
@@ -998,7 +1068,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
             child: FilledButton.icon(
               onPressed: ready ? _start : null,
               icon: const Icon(Icons.merge_type_rounded),
-              label: Text(_batch ? '${s.startMerge} (${_jobs.length})' : s.startMerge),
+              label:
+                  Text(_batch ? '${s.startMerge} (${_jobs.length})' : s.startMerge),
             ),
           ),
         ]),
@@ -1012,14 +1083,17 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     final cs = Theme.of(context).colorScheme;
     final idx = _jobs.indexWhere((j) => j.state == _JobState.running);
     final current = idx >= 0 ? _jobs[idx] : null;
-    final doneCount = _jobs.where((j) =>
-        j.state == _JobState.ok ||
-        j.state == _JobState.failed ||
-        j.state == _JobState.cancelled).length;
+    final doneCount = _jobs
+        .where((j) =>
+            j.state == _JobState.ok ||
+            j.state == _JobState.failed ||
+            j.state == _JobState.cancelled)
+        .length;
     final overall = (doneCount + (current?.progress ?? 0)) / _jobs.length;
     final elapsed = _clock.elapsed;
     final etaText = overall > 0.03
-        ? _fmtDur(Duration(seconds: (elapsed.inSeconds * (1 - overall) / overall).round()))
+        ? _fmtDur(Duration(
+            seconds: (elapsed.inSeconds * (1 - overall) / overall).round()))
         : '—';
 
     return ListView(
@@ -1028,24 +1102,32 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
         _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(s.merging, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
-          Text(s.fileOf((idx < 0 ? doneCount : idx) + 1 > _jobs.length ? _jobs.length : (idx < 0 ? doneCount : idx) + 1, _jobs.length),
+          Text(
+              s.fileOf(
+                  (idx < 0 ? doneCount : idx) + 1 > _jobs.length
+                      ? _jobs.length
+                      : (idx < 0 ? doneCount : idx) + 1,
+                  _jobs.length),
               style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
           const SizedBox(height: 14),
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(value: overall.clamp(0.0, 1.0), minHeight: 10),
+            child: LinearProgressIndicator(
+                value: overall.clamp(0.0, 1.0), minHeight: 10),
           ),
           const SizedBox(height: 10),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             Text('${(overall * 100).round()}%',
                 style: const TextStyle(fontWeight: FontWeight.w700)),
-            Text('${s.elapsed} ${_fmtDur(elapsed)} · ${s.remaining} $etaText',
+            Text(
+                '${s.elapsed} ${_fmtDur(elapsed)} · ${s.remaining} $etaText',
                 style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
           ]),
           if (_opt.burn)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(s.approx, style: TextStyle(fontSize: 11, color: cs.outline)),
+              child: Text(s.approx,
+                  style: TextStyle(fontSize: 11, color: cs.outline)),
             ),
         ])),
         if (current != null) ...[
@@ -1056,17 +1138,23 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
               child: SizedBox(
                   width: 72,
                   height: 48,
-                  child: VideoThumbnailLoader(video: current.video, width: 72, height: 48)),
+                  child: VideoThumbnailLoader(
+                      video: current.video, width: 72, height: 48)),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(current.video.name,
-                    maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                LinearProgressIndicator(value: current.progress.clamp(0.0, 1.0)),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(current.video.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    LinearProgressIndicator(
+                        value: current.progress.clamp(0.0, 1.0)),
+                  ]),
             ),
           ])),
         ],
@@ -1089,16 +1177,25 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     late final String label;
     switch (j.state) {
       case _JobState.waiting:
-        icon = Icons.schedule_rounded; color = cs.outline; label = s.waiting;
+        icon = Icons.schedule_rounded;
+        color = cs.outline;
+        label = s.waiting;
       case _JobState.running:
-        icon = Icons.sync_rounded; color = cs.primary; label = '${(j.progress * 100).round()}%';
+        icon = Icons.sync_rounded;
+        color = cs.primary;
+        label = '${(j.progress * 100).round()}%';
       case _JobState.ok:
-        icon = Icons.check_circle_rounded; color = cs.primary;
+        icon = Icons.check_circle_rounded;
+        color = cs.primary;
         label = j.outBytes > 0 ? _fmtSize(j.outBytes) : '';
       case _JobState.failed:
-        icon = Icons.error_rounded; color = cs.error; label = '';
+        icon = Icons.error_rounded;
+        color = cs.error;
+        label = '';
       case _JobState.cancelled:
-        icon = Icons.cancel_outlined; color = cs.outline; label = s.stCancelled;
+        icon = Icons.cancel_outlined;
+        color = cs.outline;
+        label = s.stCancelled;
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1107,7 +1204,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
         const SizedBox(width: 10),
         Expanded(
             child: Text(j.video.name,
-                maxLines: 1, overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 13))),
         Text(label, style: TextStyle(fontSize: 12, color: color)),
       ]),
@@ -1130,8 +1228,12 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         _card(Column(children: [
-          Icon(failed == 0 && ok.isNotEmpty ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-              size: 56, color: failed == 0 && ok.isNotEmpty ? cs.primary : cs.tertiary),
+          Icon(
+              failed == 0 && ok.isNotEmpty
+                  ? Icons.check_circle_rounded
+                  : Icons.info_outline_rounded,
+              size: 56,
+              color: failed == 0 && ok.isNotEmpty ? cs.primary : cs.tertiary),
           const SizedBox(height: 10),
           Text(s.doneTitle, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
