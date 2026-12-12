@@ -1,20 +1,27 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- مطلوب لتعيين نغمة الرنين (يمنحه المستخدم من إعدادات النظام) -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    
     <!-- ✅ مطلوب لحفظ اللقطات في معرض الصور (Android < 10) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
+        
     <!-- ✅ مطلوب لحفظ الصور (Android 13+) -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    
     <!-- ✅ مطلوبة لتشغيل خدمة أمامية تُبقي الصوت شغّالاً بعد قفل الشاشة -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- ✅ مطلوبة لعرض إشعار الخدمة الأمامية (أندرويد 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- ✅✅✅ هذا هو السطر الأهم الذي يسمح بقراءة ملفات الترجمة (.ass, .srt) -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
 
     <application
         android:label="SR Player"

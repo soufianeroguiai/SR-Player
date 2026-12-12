@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../l10n/app_localizations.dart';
 
-/// شاشة تطلب الصلاحيات الضرورية (الوصول لمكتبة الفيديوهات) قبل
+/// شاشة تطلب الصلاحيات الضرورية (الوصول لمكتبة الفيديوهات والملفات) قبل
 /// الدخول للتطبيق.
 class PermissionGate extends StatefulWidget {
   final Widget child;
@@ -25,8 +25,13 @@ class _PermissionGateState extends State<PermissionGate> {
   Future<void> _requestPermissions() async {
     if (mounted) setState(() => _checking = true);
 
+    // طلب صلاحيات الوسائط العادية
     final mediaStatus = await Permission.videos.request();
     final storageStatus = await Permission.storage.request();
+    
+    // ✅ طلب صلاحية الوصول لجميع الملفات (ضرورية جداً لملفات الترجمة .ass و .srt)
+    final manageStatus = await Permission.manageExternalStorage.request();
+    
     // إشعار الخدمة الأمامية (تشغيل الصوت بعد قفل الشاشة) يحتاج هذه الصلاحية
     // على أندرويد 13+؛ لا تؤثر نتيجتها على دخول التطبيق.
     await Permission.notification.request();
@@ -35,7 +40,8 @@ class _PermissionGateState extends State<PermissionGate> {
     // (مثلاً المستخدم خرج من التطبيق قبل ما يجاوب على الطلب).
     if (!mounted) return;
     setState(() {
-      _allGranted = mediaStatus.isGranted || storageStatus.isGranted;
+      // نعتبر التطبيق جاهزاً إذا تم منح صلاحية إدارة الملفات أو صلاحيات الوسائط
+      _allGranted = manageStatus.isGranted || mediaStatus.isGranted || storageStatus.isGranted;
       _checking = false;
     });
   }

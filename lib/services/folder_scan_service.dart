@@ -49,8 +49,10 @@ class FolderScanService {
             size: stat.size,
             modified: stat.modified,
           ));
-        } catch (_) {
-          // تجاهل الملفات غير القابلة للقراءة
+        } catch (e) {
+          // ✅ تم إضافة طباعة الخطأ هنا لمساعدتك إذا استمرت المشكلة في الصلاحيات
+          print('خطأ في قراءة الملف: ${entity.path}');
+          print('السبب: $e');
         }
       }
 
@@ -62,7 +64,8 @@ class FolderScanService {
       });
 
       return result;
-    } catch (_) {
+    } catch (e) {
+      print('خطأ في مسح المجلد: $e');
       return [];
     }
   }
