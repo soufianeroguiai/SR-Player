@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart' hide Playlist;
 import 'package:media_kit_video/media_kit_video.dart';
+import '../models/subtitle_settings.dart'; // ✅ تم إضافة هذا الاستيراد
 import '../services/subtitle_merge_service.dart';
 import '../services/subtitle_service.dart';
 
@@ -88,7 +89,8 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
 
     if (_videoFile != null && mounted) {
       _player = Player();
-      _vc = VideoController(_player);
+      // ✅ تم إضافة علامة التعجب هنا لحل مشكلة Null Safety
+      _vc = VideoController(_player!);
       _player!.open(Media(_videoFile!.path), play: false);
       
       _player!.stream.position.listen((p) {
