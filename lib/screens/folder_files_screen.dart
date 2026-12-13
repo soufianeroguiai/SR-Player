@@ -294,21 +294,43 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
 
   // ═══════════════════ مطابقة ودمج الحلقات والتراجم المحددة ═══════════════════
 
+  // ✅ تم تحديث هذه الدالة لتكون ذكية جداً وتلتقط الأرقام المجردة مثل 04
   String? _extractEpisodeTag(String fileName) {
     final base = fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
-    final se =
-        RegExp(r'[Ss](\d{1,2})\s*[Ee×x-]?\s*(\d{1,3})').firstMatch(base);
+    
+    // 1. النمط S01E01 أو S1E1
+    final se = RegExp(r'[Ss](\d{1,2})\s*[Ee×x-]?\s*(\d{1,3})').firstMatch(base);
     if (se != null) {
       final sNum = int.parse(se.group(1)!);
       final eNum = int.parse(se.group(2)!);
       return 'S${sNum.toString().padLeft(2, '0')}E${eNum.toString().padLeft(2, '0')}';
     }
+    
+    // 2. النمط Ep01, Episode 01, E01
     final ep = RegExp(
       r'(?:^|[^a-zA-Z0-9])(?:ep?|episode|ch|第)\s*0*(\d{1,3})(?:[^a-zA-Z0-9]|$)',
       caseSensitive: false,
     ).firstMatch(base);
     if (ep != null) {
       return 'E${int.parse(ep.group(1)!).toString().padLeft(2, '0')}';
+    }
+
+    // 3. رقم مجرد (مثل [NETFLIX] Sakamoto Days - 04)
+    final standalone = RegExp(r'(?:^|[\s._\-\[\(])0*(\d{1,3})(?=[\s._\-\]\)]|$)')
+        .allMatches(base)
+        .map((m) => int.tryParse(m.group(1)!))
+        .whereType<int>()
+        .toList();
+        
+    if (standalone.isNotEmpty) {
+      // استبعاد الأرقام التي غالباً ما تكون دقات شاشة أو سنوات
+      final candidate = standalone.firstWhere(
+        (n) => n > 0 && n < 500 && n != 720 && n != 1080 && n != 480,
+        orElse: () => -1,
+      );
+      if (candidate > 0) {
+        return 'E${candidate.toString().padLeft(2, '0')}';
+      }
     }
     return null;
   }
