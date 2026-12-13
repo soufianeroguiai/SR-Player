@@ -204,6 +204,9 @@ class _PlayerScreenState extends State<PlayerScreen>
       _hiddenFromSession.length,
       _showPlaylistEditor,
       _state.hasExternalSubtitle,
+      // المسار الحالي للصوت والترجمة: بدونهما لا تُحدَّث اللوحة بعد الاختيار
+      _player.state.track.audio.id,
+      _player.state.track.subtitle.id,
     ]);
     if (snap == _lastSnapshot) return;
     _lastSnapshot = snap;

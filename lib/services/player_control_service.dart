@@ -509,6 +509,11 @@ class PlayerControlService {
         applyPreferredAudioLanguage();
       }));
 
+      // اختيار مسار صوت/ترجمة جديد: نُعلم الواجهة لتحديث اللوحة
+      _playerSubscriptions.add(player.stream.track.listen((_) {
+        state.notifyListeners();
+      }));
+
       _playerSubscriptions.add(player.stream.videoParams.listen((params) {
         state.videoParams = params;
         state.notifyListeners();
