@@ -182,15 +182,14 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final st = _settings;
 
-    // ✅ تم إزالة .platform لحل مشكلة البناء
+    // ✅ تم إزالة allowMultiple للتوافق مع الإصدار 13.6.3
     final picked = await FilePicker.pickFiles(
       type: FileType.any,
-      allowMultiple: true,
     );
-    if (picked == null || picked.files.isEmpty || !mounted) return;
+    if (picked == null || picked.isEmpty || !mounted) return;
 
     final paths = [
-      for (final f in picked.files)
+      for (final f in picked)
         if (f.path != null) f.path!,
     ];
     if (paths.isEmpty) return;
@@ -285,14 +284,13 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final st = _settings;
     
-    // ✅ تم إزالة .platform لحل مشكلة البناء
+    // ✅ تم إزالة allowMultiple للتوافق مع الإصدار 13.6.3
     final result = await FilePicker.pickFiles(
       type: FileType.any,
-      allowMultiple: true,
     );
-    if (result == null || result.files.isEmpty) return;
+    if (result == null || result.isEmpty) return;
     
-    for (final f in result.files) {
+    for (final f in result) {
       final path = f.path;
       if (path == null) continue;
       if (job.tracks.any((t) => t.path == path)) {
