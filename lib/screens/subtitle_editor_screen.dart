@@ -31,7 +31,6 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
   bool _isModified = false;
   bool _loading = true;
 
-  // Video Player vars
   File? _videoFile;
   Player? _player;
   VideoController? _vc;
@@ -102,8 +101,6 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
     }
   }
 
-  // ═══════════════════ Helpers ═══════════════════
-
   String _fmt(Duration d) {
     final total = d.inMilliseconds;
     final h = total ~/ 3600000;
@@ -163,7 +160,6 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
       if (extension == 'srt') {
         content = SubtitleMergeService.toSrt(_entries, Duration.zero);
       } else {
-        // Simple ASS export
         final buffer = StringBuffer();
         buffer.writeln('[Script Info]');
         buffer.writeln('ScriptType: v4.00+');
@@ -211,8 +207,6 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
       }
     }
   }
-
-  // ═══════════════════ Editing Actions ═══════════════════
 
   void _updateEntry(int index, SubtitleEntry newEntry) {
     _pushUndo();
@@ -264,8 +258,6 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
       _isModified = true;
     });
   }
-
-  // ═══════════════════ Bottom Toolbar Actions ═══════════════════
 
   void _addEntry() {
     _pushUndo();
@@ -388,6 +380,7 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
     );
   }
 
+  // ✅ تم تحديث دالة الإصلاح لعلاج مشكلة العلامات في بداية السطر
   void _autoFix() {
     _pushUndo();
     final cleaned = <SubtitleEntry>[];
@@ -396,7 +389,11 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
 
       // Remove HTML tags
       var text = e.text.replaceAll(RegExp(r'<[^>]*>'), '').trim();
-      // Fix Arabic punctuation (even if app is English, subs might be Arabic)
+      
+      // 1. Move leading punctuation to the end
+      text = _fixLeadingPunctuation(text);
+
+      // 2. Fix Arabic punctuation
       text = text.replaceAll('?', '؟').replaceAll(',', '،').replaceAll(';', '؛');
 
       if (text.isEmpty) continue;
@@ -419,6 +416,18 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
     });
     ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Auto-fixed successfully')));
+  }
+
+  // دالة مساعدة لنقل النقاط من البداية إلى النهاية
+  String _fixLeadingPunctuation(String text) {
+    return text.split('\n').map((line) {
+      final trimmed = line.trim();
+      final match = RegExp(r'^([\.\?!,;،؛]+)\s*(.*)$').firstMatch(trimmed);
+      if (match != null) {
+        return '${match.group(2)}${match.group(1)}';
+      }
+      return line;
+    }).join('\n');
   }
 
   void _showMoreDialog() {
@@ -461,8 +470,6 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
       ),
     );
   }
-
-  // ═══════════════════ UI Construction ═══════════════════
 
   @override
   Widget build(BuildContext context) {
@@ -509,7 +516,6 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
                 Expanded(child: _buildList()),
               ],
             ),
-      // ✅ الشريط السفلي العائم الجديد
       bottomNavigationBar: _buildFloatingBottomBar(),
     );
   }
@@ -715,7 +721,6 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
     );
   }
 
-  // ✅ الشريط السفلي العائم الجديد
   Widget _buildFloatingBottomBar() {
     return SafeArea(
       child: Padding(
@@ -723,7 +728,7 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
           decoration: BoxDecoration(
-            color: const Color(0xFF2C2C2C), // لون داكن مطابق للصورة
+            color: const Color(0xFF2C2C2C),
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
@@ -767,8 +772,6 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
     );
   }
 }
-
-// ═══════════════════ Editing Panel ═══════════════════
 
 class _SubtitleEditPanel extends StatefulWidget {
   final SubtitleEntry entry;
@@ -887,12 +890,10 @@ class _SubtitleEditPanelState extends State<_SubtitleEditPanel> {
             ),
           ),
           const SizedBox(height: 12),
-
           _timeRow('Start', widget.entry.start, true),
           const SizedBox(height: 8),
           _timeRow('End', widget.entry.end, false),
           const SizedBox(height: 16),
-
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [

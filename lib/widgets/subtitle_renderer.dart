@@ -4,17 +4,10 @@ import '../services/subtitle_service.dart';
 import '../screens/player/subtitle_style_builder.dart';
 import '../services/subtitle_layout_engine.dart';
 
-// ─────────────────────────────────────────────────────────────────────
-// ✅ إصلاح اتجاه الترجمة العربية (RTL):
-// واجهة المشغّل كلها LTR، فكان Flutter يعتبر اتجاه الفقرة LTR، وعندها تنتقل
-// علامات الترقيم في آخر الجملة (! . ؟) إلى بدايتها. الحل: تحديد الاتجاه من
-// أول حرف قوي في النص، وإضافة علامة RLM في طرفي كل سطر عربي.
-// ─────────────────────────────────────────────────────────────────────
 final RegExp _rtlRegExp = RegExp(r'[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]');
 final RegExp _ltrRegExp =
     RegExp(r'[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF]');
 
-/// true = RTL، false = LTR، null = لا توجد أحرف قوية (أرقام/رموز فقط)
 bool? _firstStrongIsRtl(String text) {
   for (final rune in text.runes) {
     final ch = String.fromCharCode(rune);
@@ -29,6 +22,18 @@ String _fixBidiLines(String text) {
   return text.split('\n').map((line) {
     if (line.trim().isEmpty) return line;
     return _firstStrongIsRtl(line) == true ? '$rlm$line$rlm' : line;
+  }).join('\n');
+}
+
+// ✅ دالة جديدة لنقل النقاط من بداية السطر إلى نهايته
+String _fixLeadingPunctuation(String text) {
+  return text.split('\n').map((line) {
+    final trimmed = line.trim();
+    final match = RegExp(r'^([\.\?!,;،؛]+)\s*(.*)$').firstMatch(trimmed);
+    if (match != null) {
+      return '${match.group(2)}${match.group(1)}';
+    }
+    return line;
   }).join('\n');
 }
 
@@ -78,7 +83,9 @@ class _SubtitleRendererState extends State<SubtitleRenderer> {
 
   @override
   Widget build(BuildContext context) {
-    final displayText = widget.currentEntry?.text ?? '';
+    // ✅ إصلاح العلامات قبل العرض
+    final rawText = widget.currentEntry?.text ?? '';
+    final displayText = _fixLeadingPunctuation(rawText);
 
     if (!widget.visible || !widget.settings.autoShow || displayText.isEmpty) {
       return const SizedBox.shrink();
@@ -153,11 +160,7 @@ class _SubtitleRendererState extends State<SubtitleRenderer> {
             padding: layout.padding,
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: layout.maxWidth),
-              // ✅ RepaintBoundary هنا فقط، حول الصندوق الصغير الذي يحتوي فعليًا
-              // على النص — وليس حول الـ Positioned الكبير بحجم الفيديو كامل،
-              // لتجنّب تخصيص طبقة تركيب بحجم الشاشة تظهر رمادية جزئيًا.
               child: RepaintBoundary(
-                // "تحسين حركة الخط": ظهور متدرّج عند تغيّر سطر الترجمة.
                 child: widget.settings.improveAnimation
                     ? AnimatedSwitcher(
                         duration: const Duration(milliseconds: 160),
