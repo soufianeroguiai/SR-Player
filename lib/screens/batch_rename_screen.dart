@@ -23,16 +23,12 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
   _RenamePattern _pattern = _RenamePattern.tvSeries;
   _SortMode _sortMode = _SortMode.auto;
   bool _sortAscending = true;
-  bool _optionsExpanded = true;
 
   final TextEditingController _showNameCtrl = TextEditingController();
-  int _seasonNumber = 1;
-  int _startEpisode = 1;
-  bool _extractExistingEpisode = true;
-
-  // الصيغة المخصصة
+  
+  // الصيغة الافتراضية هي <Inc Nr>
   final TextEditingController _customFormatCtrl =
-      TextEditingController(text: 'S01E01');
+      TextEditingController(text: '<Inc Nr>');
 
   int _startNumber = 1;
   int _digits = 2;
@@ -108,11 +104,11 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             id: 'tv',
             type: RenameOperationType.tvSeries,
             seriesName: _showNameCtrl.text.trim(),
-            seasonNumber: _seasonNumber,
-            startEpisode: _startEpisode,
-            extractExistingEpisode: _extractExistingEpisode,
+            seasonNumber: 1, // قيمة افتراضية
+            startEpisode: 1, // قيمة افتراضية
+            extractExistingEpisode: true, // يحاول استخراج الرقم من الملف الأصلي
             seriesFormat: _customFormatCtrl.text.trim().isEmpty
-                ? 'S01E01'
+                ? '<Inc Nr>'
                 : _customFormatCtrl.text.trim(),
           ),
         ];
@@ -268,27 +264,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     Navigator.pop(context, finalVideos);
   }
 
-  String _patternSummary(BatchRenameStrings s) {
-    switch (_pattern) {
-      case _RenamePattern.tvSeries:
-        final name = _showNameCtrl.text.trim().isEmpty
-            ? '...'
-            : _showNameCtrl.text.trim();
-        final format = _customFormatCtrl.text.trim().isEmpty
-            ? 'S01E01'
-            : _customFormatCtrl.text.trim();
-        final ep = SmartRenameService.applySeriesFormat(
-            format, _seasonNumber, _startEpisode);
-        return '$name · $ep';
-      case _RenamePattern.numbered:
-        final sample = _startNumber.toString().padLeft(_digits, '0');
-        return '$sample$_separator…';
-      case _RenamePattern.keepName:
-        return s.patternKeepNameDesc;
-      case _RenamePattern.custom:
-        return '${_customRules.where((r) => r.enabled).length} rules';
-    }
-  }
+  // ═══════════════════ النوافذ السفلية (BottomSheets) ═══════════════════
 
   void _showPatternSheet(BatchRenameStrings s, ColorScheme cs) {
     final items = <(_RenamePattern, IconData, String, String)>[
@@ -358,12 +334,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
                     : null,
                 onTap: () {
                   Navigator.pop(ctx);
-                  setState(() {
-                    _pattern = item.$1;
-                    if (_pattern != _RenamePattern.keepName) {
-                      _optionsExpanded = true;
-                    }
-                  });
+                  setState(() => _pattern = item.$1);
                 },
               ),
             const SizedBox(height: 12),
@@ -445,6 +416,97 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     );
   }
 
+  // ✅ نافذة اختيار الوسوم (Tags Sheet)
+  void _showTagsSheet(ColorScheme cs) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: cs.surfaceContainer,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text('تنسيق الأسماء',
+                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      )),
+            ),
+            ListTile(
+              leading: Icon(Symbols.format_list_numbered_rounded, color: cs.primary),
+              title: const Text('<Inc Nr>', style: TextStyle(fontFamily: 'monospace')),
+              subtitle: const Text('رقم متسلسل (01, 02, 03...)'),
+              onTap: () {
+                Navigator.pop(ctx);
+                setState(() => _customFormatCtrl.text = '<Inc Nr>');
+              },
+            ),
+            ListTile(
+              leading: Icon(Symbols.live_tv_rounded, color: cs.primary),
+              title: const Text('<Season> - <Episode>', style: TextStyle(fontFamily: 'monospace')),
+              subtitle: const Text('الموسم والحلقة (S01 - E01)'),
+              onTap: () {
+                Navigator.pop(ctx);
+                setState(() => _customFormatCtrl.text = '<Season> - <Episode>');
+              },
+            ),
+            ListTile(
+              leading: Icon(Symbols.code_rounded, color: cs.primary),
+              title: const Text('تخصيص...'),
+              subtitle: const Text('كتابة صيغة خاصة بك'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _showCustomFormatDialog(cs);
+              },
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showCustomFormatDialog(ColorScheme cs) {
+    final tempCtrl = TextEditingController(text: _customFormatCtrl.text);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تخصيص الصيغة'),
+        content: TextField(
+          controller: tempCtrl,
+          style: const TextStyle(fontFamily: 'monospace'),
+          decoration: const InputDecoration(
+            hintText: 'مثال: S01E01',
+            helperText: 'استخدم <Season> للموسم، <Episode> للحلقة، <Inc Nr> للرقم المتسلسل',
+            helperMaxLines: 2,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () {
+              setState(() {
+                _customFormatCtrl.text = tempCtrl.text.trim().isEmpty 
+                  ? '<Inc Nr>' 
+                  : tempCtrl.text.trim();
+              });
+              Navigator.pop(ctx);
+            },
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ═══════════════════ واجهة المستخدم ═══════════════════
+
   @override
   Widget build(BuildContext context) {
     final s = BatchRenameStrings.of(context);
@@ -502,7 +564,72 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
         ),
         body: Column(
           children: [
-            _buildCollapsibleOptionsCard(s, cs, activePreviews),
+            // ✅ التصميم الجديد: حقل الاسم + زر الوسوم
+            if (_pattern == _RenamePattern.tvSeries)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _showNameCtrl,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          labelText: s.showNameLabel,
+                          hintText: 'اكتب اسم المسلسل هنا...',
+                          isDense: true,
+                          filled: true,
+                          fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // زر صغير لفتح نافذة الوسوم
+                    Material(
+                      color: cs.primaryContainer,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => _showTagsSheet(cs),
+                        child: Container(
+                          height: 48,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Symbols.tag_rounded, color: cs.onPrimaryContainer, size: 20),
+                              Text(
+                                _customFormatCtrl.text.length > 8 
+                                  ? '${_customFormatCtrl.text.substring(0, 8)}...' 
+                                  : _customFormatCtrl.text,
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  color: cs.onPrimaryContainer,
+                                  fontFamily: 'monospace',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              
+            // عرض إعدادات الأنماط الأخرى (رقم، بدون تغيير، مخصص)
+            if (_pattern != _RenamePattern.tvSeries)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                child: _buildOtherPatternsOptions(s, cs),
+              ),
+
+            const SizedBox(height: 4),
             Expanded(
               child: _buildPreviewList(
                 s,
@@ -560,321 +687,31 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     );
   }
 
-  Widget _buildCollapsibleOptionsCard(
-    BatchRenameStrings s,
-    ColorScheme cs,
-    List<VideoRenamePreviewItem> activePreviews,
-  ) {
-    final firstChanged = activePreviews.where((p) => p.isChanged).firstOrNull ??
-        activePreviews.firstOrNull;
-    final previewTitle = firstChanged?.newFileName ?? s.previewEmpty;
-    final previewSubtitle = firstChanged != null && firstChanged.isChanged
-        ? firstChanged.oldFileName
-        : _patternSummary(s);
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.35)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: () => setState(() => _optionsExpanded = !_optionsExpanded),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: cs.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Symbols.visibility_rounded,
-                      size: 18,
-                      color: cs.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.formatPreviewLabel,
-                          style: TextStyle(
-                            color: cs.primary,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          previewTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          previewSubtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: cs.onSurfaceVariant,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _patternSummary(s),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      AnimatedRotation(
-                        turns: _optionsExpanded ? 0.5 : 0.0,
-                        duration: const Duration(milliseconds: 200),
-                        child: const Icon(Symbols.expand_more_rounded),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: _optionsExpanded
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Divider(
-                        height: 1,
-                        color: cs.outlineVariant.withValues(alpha: 0.35),
-                      ),
-                      _buildOptionsFor(s, cs),
-                    ],
-                  )
-                : const SizedBox(width: double.infinity, height: 0),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOptionsFor(BatchRenameStrings s, ColorScheme cs) {
-    switch (_pattern) {
-      case _RenamePattern.tvSeries:
-        return _buildTvOptions(s, cs);
-      case _RenamePattern.numbered:
-        return _buildNumberedOptions(s, cs);
-      case _RenamePattern.keepName:
-        return Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Icon(Symbols.cleaning_services_rounded,
-                  size: 18, color: cs.primary),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  s.patternKeepNameDesc,
-                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5),
-                ),
-              ),
-            ],
-          ),
-        );
-      case _RenamePattern.custom:
-        return _buildCustomOptions(s, cs);
-    }
-  }
-
-  Widget _buildTvOptions(BatchRenameStrings s, ColorScheme cs) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: _showNameCtrl,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: s.showNameLabel,
-              helperText: s.showNameHelp,
-              helperMaxLines: 2,
-              isDense: true,
-              suffixIcon: _showNameCtrl.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Symbols.close_rounded, size: 18),
-                      onPressed: () {
-                        _showNameCtrl.clear();
-                        setState(() {});
-                      },
-                    )
-                  : null,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _StepperNumberTile(
-                  label: s.seasonLabel,
-                  value: _seasonNumber,
-                  min: 0,
-                  max: 99,
-                  onChanged: (v) => setState(() => _seasonNumber = v),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _StepperNumberTile(
-                  label: s.startEpisodeLabel,
-                  value: _startEpisode,
-                  min: 0,
-                  max: 9999,
-                  onChanged: (v) => setState(() => _startEpisode = v),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          _buildFormatSelector(s, cs),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: Text(s.extractEpisodeLabel,
-                style: const TextStyle(fontSize: 13)),
-            subtitle: Text(s.extractEpisodeHelp,
-                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
-            value: _extractExistingEpisode,
-            onChanged: (v) =>
-                setState(() => _extractExistingEpisode = v ?? true),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ✅ حقل بناء الصيغة مع أزرار الوسوم
-  Widget _buildFormatSelector(BatchRenameStrings s, ColorScheme cs) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          s.customFormatLabel,
-          style: TextStyle(
-            color: cs.onSurfaceVariant,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
+  Widget _buildOtherPatternsOptions(BatchRenameStrings s, ColorScheme cs) {
+    if (_pattern == _RenamePattern.keepName) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(14),
         ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: _customFormatCtrl,
-          onChanged: (v) => setState(() {}),
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 14, fontWeight: FontWeight.bold),
-          decoration: InputDecoration(
-            hintText: 'S01E01',
-            helperText: s.customFormatHelp,
-            helperMaxLines: 2,
-            helperStyle: TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
-            isDense: true,
-            filled: true,
-            fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.5),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
-            ),
-            prefixIcon: Icon(Symbols.code_rounded,
-                size: 18, color: cs.onSurfaceVariant),
-            suffixIcon: _customFormatCtrl.text.isNotEmpty
-                ? IconButton(
-                    icon: const Icon(Symbols.close_rounded, size: 18),
-                    onPressed: () {
-                      _customFormatCtrl.clear();
-                      setState(() {});
-                    },
-                  )
-                : null,
-          ),
-        ),
-        const SizedBox(height: 8),
-        
-        // ✅ أزرار الوسوم (Tags)
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
+        child: Row(
           children: [
-            _buildTagChip('<Season>', () => _insertText('<Season>'), cs),
-            _buildTagChip('<Episode>', () => _insertText('<Episode>'), cs),
-            _buildTagChip('<Inc Nr>', () => _insertText('<Inc Nr>'), cs),
-            _buildTagChip('<Text>', () => _insertText(' '), cs),
+            Icon(Symbols.cleaning_services_rounded, size: 18, color: cs.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                s.patternKeepNameDesc,
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5),
+              ),
+            ),
           ],
         ),
-      ],
-    );
-  }
-
-  // ✅ دالة إنشاء زر الوسم
-  Widget _buildTagChip(String label, VoidCallback onTap, ColorScheme cs) {
-    return ActionChip(
-      label: Text(
-        label,
-        style: const TextStyle(fontFamily: 'monospace', fontSize: 11, fontWeight: FontWeight.w600),
-      ),
-      onPressed: onTap,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      side: BorderSide(color: cs.outlineVariant),
-      backgroundColor: cs.surfaceContainerHigh,
-      visualDensity: VisualDensity.compact,
-    );
-  }
-
-  // ✅ دالة إدراج النص عند موضع المؤشر الحالي
-  void _insertText(String text) {
-    final textSelection = _customFormatCtrl.selection;
-    final newText = _customFormatCtrl.text.replaceRange(
-      textSelection.start == -1 ? _customFormatCtrl.text.length : textSelection.start,
-      textSelection.start == -1 ? _customFormatCtrl.text.length : textSelection.end,
-      text,
-    );
-    _customFormatCtrl.value = _customFormatCtrl.value.copyWith(
-      text: newText,
-      selection: TextSelection.collapsed(
-        offset: (textSelection.start == -1 ? _customFormatCtrl.text.length : textSelection.start) + text.length,
-      ),
-      composing: TextRange.empty,
-    );
-    setState(() {});
-  }
-
-  Widget _buildNumberedOptions(BatchRenameStrings s, ColorScheme cs) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      );
+    }
+    
+    if (_pattern == _RenamePattern.numbered) {
+       return Column(
         children: [
           Row(
             children: [
@@ -906,14 +743,11 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             onChanged: (v) => setState(() => _separator = v),
           ),
         ],
-      ),
-    );
-  }
+      );
+    }
 
-  Widget _buildCustomOptions(BatchRenameStrings s, ColorScheme cs) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      child: Column(
+    if (_pattern == _RenamePattern.custom) {
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_customRules.isEmpty)
@@ -951,8 +785,10 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             ),
           ),
         ],
-      ),
-    );
+      );
+    }
+
+    return const SizedBox.shrink();
   }
 
   Widget _buildPreviewList(
@@ -970,7 +806,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     }
 
     final missingEp =
-        _pattern == _RenamePattern.tvSeries && _extractExistingEpisode
+        _pattern == _RenamePattern.tvSeries
             ? activePreviews
                 .where((p) =>
                     SmartRenameService.extractEpisodeNumber(p.video.name) == null)
@@ -998,7 +834,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    s.missingEpisodesWarning(missingEp),
+                    'تنبيه: $missingEp ملفات لا تحتوي على رقم حلقة، سيتم ترقيمها تلقائياً.',
                     style: TextStyle(
                         color: cs.onTertiaryContainer, fontSize: 11.5),
                   ),
