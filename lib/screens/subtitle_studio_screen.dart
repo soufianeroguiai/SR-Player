@@ -12,7 +12,7 @@ import '../providers/settings_provider.dart';
 import '../services/subtitle_encodings.dart';
 import '../services/subtitle_service.dart';
 import '../services/subtitle_studio_service.dart';
-import '../services/smart_rename_service.dart'; // ✅ استيراد الخدمة لاستخراج رقم الحلقة
+import '../services/smart_rename_service.dart';
 import '../widgets/video_thumbnail_loader.dart';
 
 enum _Phase { edit, running, done }
@@ -97,8 +97,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
 
   SettingsProvider get _settings => context.read<SettingsProvider>();
 
-  /// ✅ تم تحديث هذه الدالة لتستخرج رقم الحلقة فقط (مثلاً 4) بدلاً من S01E04
-  /// لكي تتطابق [Netflix] 04 مع [Judas] S01E04 بنجاح.
   String? _episodeKey(String fileName) {
     final num = SmartRenameService.extractEpisodeNumber(fileName);
     return num != null ? 'EP$num' : null;
@@ -184,8 +182,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final st = _settings;
 
-    // ✅ استخدام FileType.any و allowMultiple لضمان القدرة على اختيار التراجم
-    final picked = await FilePicker.platform.pickFiles(
+    // ✅ تم إزالة .platform لحل مشكلة البناء
+    final picked = await FilePicker.pickFiles(
       type: FileType.any,
       allowMultiple: true,
     );
@@ -197,7 +195,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     ];
     if (paths.isEmpty) return;
 
-    // ترتيب المسارات المختارة بناءً على رقم الحلقة
     paths.sort((a, b) {
       final ka = _episodeKey(a.split('/').last) ?? '';
       final kb = _episodeKey(b.split('/').last) ?? '';
@@ -209,7 +206,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     final usedPaths = <String>{};
 
     try {
-      // 1. المطابقة بناءً على رقم الحلقة
       for (final job in _jobs) {
         final vKey = _episodeKey(job.video.name);
         if (vKey == null) continue;
@@ -231,7 +227,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
         }
       }
 
-      // 2. مطابقة ما تبقى بالترتيب
       final remainingJobs = _jobs.where((j) => j.tracks.isEmpty).toList();
       final remainingSubs = paths.where((p) => !usedPaths.contains(p)).toList();
 
@@ -249,7 +244,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
         }
       }
 
-      // 3. إذا كانت الترجمة واحدة، نطبقها على الكل
       if (paths.length == 1 && _jobs.where((j) => j.tracks.isEmpty).length > 1) {
         final singlePath = paths.first;
         for (final job in _jobs.where((j) => j.tracks.isEmpty)) {
@@ -291,7 +285,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final st = _settings;
     
-    final result = await FilePicker.platform.pickFiles(
+    // ✅ تم إزالة .platform لحل مشكلة البناء
+    final result = await FilePicker.pickFiles(
       type: FileType.any,
       allowMultiple: true,
     );
@@ -683,7 +678,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
-        // ✅ تم حذف _smartToolbar بالكامل بناءً على طلبك
         if (_batch && hasAnyTrack && hasEmptyJob)
           Padding(
             padding: const EdgeInsets.only(top: 12, bottom: 4),
