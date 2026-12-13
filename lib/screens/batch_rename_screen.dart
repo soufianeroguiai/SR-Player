@@ -17,7 +17,6 @@ class BatchRenameScreen extends StatefulWidget {
 }
 
 enum _RenamePattern { tvSeries, numbered, keepName, custom }
-
 enum _SortMode { auto, name, date, size }
 
 class _BatchRenameScreenState extends State<BatchRenameScreen> {
@@ -31,10 +30,9 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
   int _startEpisode = 1;
   bool _extractExistingEpisode = true;
 
-  // صيغة الحلقة: chip محدد أو صيغة مخصصة.
-  String _seriesFormat = 'S01E01';
-  String? _seriesFormatCustom;
-  final TextEditingController _customFormatCtrl = TextEditingController();
+  // الصيغة المخصصة
+  final TextEditingController _customFormatCtrl =
+      TextEditingController(text: 'S01E01');
 
   int _startNumber = 1;
   int _digits = 2;
@@ -43,17 +41,6 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
   final Set<String> _excludedPaths = <String>{};
   late List<RenameOperationRule> _customRules;
   bool _executing = false;
-
-  static const _formatPresets = [
-    'S01E01',
-    'S1E1',
-    '01x01',
-    'E01',
-    'E1',
-    '01',
-  ];
-
-  String get _effectiveSeriesFormat => _seriesFormatCustom ?? _seriesFormat;
 
   @override
   void initState() {
@@ -124,7 +111,9 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             seasonNumber: _seasonNumber,
             startEpisode: _startEpisode,
             extractExistingEpisode: _extractExistingEpisode,
-            seriesFormat: _effectiveSeriesFormat,
+            seriesFormat: _customFormatCtrl.text.trim().isEmpty
+                ? 'S01E01'
+                : _customFormatCtrl.text.trim(),
           ),
         ];
       case _RenamePattern.numbered:
@@ -283,10 +272,13 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     switch (_pattern) {
       case _RenamePattern.tvSeries:
         final name = _showNameCtrl.text.trim().isEmpty
-            ? s.showNameHint
+            ? '...'
             : _showNameCtrl.text.trim();
+        final format = _customFormatCtrl.text.trim().isEmpty
+            ? 'S01E01'
+            : _customFormatCtrl.text.trim();
         final ep = SmartRenameService.applySeriesFormat(
-            _effectiveSeriesFormat, _seasonNumber, _startEpisode);
+            format, _seasonNumber, _startEpisode);
         return '$name · $ep';
       case _RenamePattern.numbered:
         final sample = _startNumber.toString().padLeft(_digits, '0');
@@ -296,6 +288,161 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
       case _RenamePattern.custom:
         return '${_customRules.where((r) => r.enabled).length} rules';
     }
+  }
+
+  void _showPatternSheet(BatchRenameStrings s, ColorScheme cs) {
+    final items = <(_RenamePattern, IconData, String, String)>[
+      (
+        _RenamePattern.tvSeries,
+        Symbols.live_tv_rounded,
+        s.patternTvSeries,
+        s.patternTvSeriesDesc
+      ),
+      (
+        _RenamePattern.numbered,
+        Symbols.format_list_numbered_rounded,
+        s.patternNumbered,
+        s.patternNumberedDesc
+      ),
+      (
+        _RenamePattern.keepName,
+        Symbols.cleaning_services_rounded,
+        s.patternKeepName,
+        s.patternKeepNameDesc
+      ),
+      (
+        _RenamePattern.custom,
+        Symbols.tune_rounded,
+        s.patternCustom,
+        s.patternCustomDesc
+      ),
+    ];
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: cs.surfaceContainer,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text('اختر نمط إعادة التسمية',
+                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      )),
+            ),
+            for (final item in items)
+              ListTile(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+                leading: Icon(item.$2,
+                    color: _pattern == item.$1
+                        ? cs.primary
+                        : cs.onSurfaceVariant),
+                title: Text(item.$3,
+                    style: TextStyle(
+                        fontWeight: _pattern == item.$1
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: _pattern == item.$1
+                            ? cs.primary
+                            : cs.onSurface)),
+                subtitle: Text(item.$4,
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                trailing: _pattern == item.$1
+                    ? Icon(Symbols.check_circle_rounded, color: cs.primary)
+                    : null,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  setState(() {
+                    _pattern = item.$1;
+                    if (_pattern != _RenamePattern.keepName) {
+                      _optionsExpanded = true;
+                    }
+                  });
+                },
+              ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSortSheet(BatchRenameStrings s, ColorScheme cs) {
+    final items = <(_SortMode, String)>[
+      (_SortMode.auto, s.sortAuto),
+      (_SortMode.name, s.sortName),
+      (_SortMode.date, s.sortDate),
+      (_SortMode.size, s.sortSize),
+    ];
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: cs.surfaceContainer,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text('ترتيب الملفات',
+                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      )),
+            ),
+            for (final item in items)
+              ListTile(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+                title: Text(item.$2,
+                    style: TextStyle(
+                        fontWeight: _sortMode == item.$1
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: _sortMode == item.$1
+                            ? cs.primary
+                            : cs.onSurface)),
+                trailing: _sortMode == item.$1
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _sortAscending
+                                ? Symbols.arrow_upward_rounded
+                                : Symbols.arrow_downward_rounded,
+                            color: cs.primary,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(Symbols.check_circle_rounded, color: cs.primary),
+                        ],
+                      )
+                    : null,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  if (_sortMode == item.$1) {
+                    setState(() => _sortAscending = !_sortAscending);
+                  } else {
+                    setState(() {
+                      _sortMode = item.$1;
+                      _sortAscending = true;
+                    });
+                  }
+                },
+              ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -331,12 +478,31 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
               ),
             ],
           ),
+          actions: [
+            IconButton(
+              tooltip: 'ترتيب',
+              icon: Icon(
+                Symbols.sort_rounded,
+                color: _sortMode != _SortMode.auto || !_sortAscending
+                    ? cs.primary
+                    : null,
+              ),
+              onPressed: () => _showSortSheet(s, cs),
+            ),
+            IconButton(
+              tooltip: 'نمط التسمية',
+              icon: Icon(
+                Symbols.tune_rounded,
+                color: _pattern != _RenamePattern.tvSeries ? cs.primary : null,
+              ),
+              onPressed: () => _showPatternSheet(s, cs),
+            ),
+            const SizedBox(width: 4),
+          ],
         ),
         body: Column(
           children: [
-            _buildPatternRow(s, cs),
             _buildCollapsibleOptionsCard(s, cs, activePreviews),
-            _buildSortBar(s, cs),
             Expanded(
               child: _buildPreviewList(
                 s,
@@ -394,59 +560,6 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     );
   }
 
-  Widget _buildPatternRow(BatchRenameStrings s, ColorScheme cs) {
-    final items = <(_RenamePattern, IconData, String, String)>[
-      (
-        _RenamePattern.tvSeries,
-        Symbols.live_tv_rounded,
-        s.patternTvSeries,
-        s.patternTvSeriesDesc
-      ),
-      (
-        _RenamePattern.numbered,
-        Symbols.format_list_numbered_rounded,
-        s.patternNumbered,
-        s.patternNumberedDesc
-      ),
-      (
-        _RenamePattern.keepName,
-        Symbols.cleaning_services_rounded,
-        s.patternKeepName,
-        s.patternKeepNameDesc
-      ),
-      (
-        _RenamePattern.custom,
-        Symbols.tune_rounded,
-        s.patternCustom,
-        s.patternCustomDesc
-      ),
-    ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-      child: Row(
-        children: [
-          for (final item in items) ...[
-            _PatternCard(
-              icon: item.$2,
-              title: item.$3,
-              subtitle: item.$4,
-              selected: _pattern == item.$1,
-              onTap: () => setState(() {
-                _pattern = item.$1;
-                if (_pattern != _RenamePattern.keepName) {
-                  _optionsExpanded = true;
-                }
-              }),
-            ),
-            const SizedBox(width: 8),
-          ],
-        ],
-      ),
-    );
-  }
-
-  /// بطاقة قابلة للطي تجمع المعاينة الفورية في الأعلى وخيارات النمط عند الفتح.
   Widget _buildCollapsibleOptionsCard(
     BatchRenameStrings s,
     ColorScheme cs,
@@ -460,7 +573,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
         : _patternSummary(s);
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(20),
@@ -608,7 +721,6 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               labelText: s.showNameLabel,
-              hintText: s.showNameHint,
               helperText: s.showNameHelp,
               helperMaxLines: 2,
               isDense: true,
@@ -665,80 +777,97 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     );
   }
 
+  // ✅ حقل بناء الصيغة مع أزرار الوسوم
   Widget _buildFormatSelector(BatchRenameStrings s, ColorScheme cs) {
-    final usingCustom = _seriesFormatCustom != null;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(s.formatPresetsLabel,
-            style: TextStyle(
-                color: cs.onSurfaceVariant,
-                fontSize: 12,
-                fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final p in _formatPresets)
-              ChoiceChip(
-                label: Text(p, style: const TextStyle(fontSize: 12.5)),
-                selected: !usingCustom && _seriesFormat == p,
-                showCheckmark: false,
-                visualDensity: VisualDensity.compact,
-                onSelected: (_) {
-                  setState(() {
-                    _seriesFormat = p;
-                    _seriesFormatCustom = null;
-                    _customFormatCtrl.clear();
-                  });
-                },
-              ),
-          ],
+        Text(
+          s.customFormatLabel,
+          style: TextStyle(
+            color: cs.onSurfaceVariant,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 6),
         TextField(
           controller: _customFormatCtrl,
-          onChanged: (v) {
-            setState(() {
-              final trimmed = v.trim();
-              _seriesFormatCustom = trimmed.isEmpty ? null : trimmed;
-            });
-          },
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+          onChanged: (v) => setState(() {}),
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 14, fontWeight: FontWeight.bold),
           decoration: InputDecoration(
-            labelText: s.customFormatLabel,
-            hintText: s.customFormatHint,
+            hintText: 'S01E01',
             helperText: s.customFormatHelp,
             helperMaxLines: 2,
             helperStyle: TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
             isDense: true,
             filled: true,
-            fillColor: usingCustom
-                ? cs.primaryContainer.withValues(alpha: 0.25)
-                : cs.surfaceContainerHighest.withValues(alpha: 0.5),
+            fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.5),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(
-                color: usingCustom ? cs.primary : Colors.transparent,
-              ),
+              borderSide: BorderSide.none,
             ),
-            suffixIcon: usingCustom
+            prefixIcon: Icon(Symbols.code_rounded,
+                size: 18, color: cs.onSurfaceVariant),
+            suffixIcon: _customFormatCtrl.text.isNotEmpty
                 ? IconButton(
                     icon: const Icon(Symbols.close_rounded, size: 18),
                     onPressed: () {
                       _customFormatCtrl.clear();
-                      setState(() {
-                        _seriesFormatCustom = null;
-                      });
+                      setState(() {});
                     },
                   )
                 : null,
           ),
         ),
+        const SizedBox(height: 8),
+        
+        // ✅ أزرار الوسوم (Tags)
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            _buildTagChip('<Season>', () => _insertText('<Season>'), cs),
+            _buildTagChip('<Episode>', () => _insertText('<Episode>'), cs),
+            _buildTagChip('<Inc Nr>', () => _insertText('<Inc Nr>'), cs),
+            _buildTagChip('<Text>', () => _insertText(' '), cs),
+          ],
+        ),
       ],
     );
+  }
+
+  // ✅ دالة إنشاء زر الوسم
+  Widget _buildTagChip(String label, VoidCallback onTap, ColorScheme cs) {
+    return ActionChip(
+      label: Text(
+        label,
+        style: const TextStyle(fontFamily: 'monospace', fontSize: 11, fontWeight: FontWeight.w600),
+      ),
+      onPressed: onTap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      side: BorderSide(color: cs.outlineVariant),
+      backgroundColor: cs.surfaceContainerHigh,
+      visualDensity: VisualDensity.compact,
+    );
+  }
+
+  // ✅ دالة إدراج النص عند موضع المؤشر الحالي
+  void _insertText(String text) {
+    final textSelection = _customFormatCtrl.selection;
+    final newText = _customFormatCtrl.text.replaceRange(
+      textSelection.start == -1 ? _customFormatCtrl.text.length : textSelection.start,
+      textSelection.start == -1 ? _customFormatCtrl.text.length : textSelection.end,
+      text,
+    );
+    _customFormatCtrl.value = _customFormatCtrl.value.copyWith(
+      text: newText,
+      selection: TextSelection.collapsed(
+        offset: (textSelection.start == -1 ? _customFormatCtrl.text.length : textSelection.start) + text.length,
+      ),
+      composing: TextRange.empty,
+    );
+    setState(() {});
   }
 
   Widget _buildNumberedOptions(BatchRenameStrings s, ColorScheme cs) {
@@ -822,65 +951,6 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSortBar(BatchRenameStrings s, ColorScheme cs) {
-    Widget chip(_SortMode mode, String label) {
-      final selected = _sortMode == mode;
-      return FilterChip(
-        label: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label, style: const TextStyle(fontSize: 12)),
-            if (selected) ...[
-              const SizedBox(width: 4),
-              Icon(
-                _sortAscending
-                    ? Symbols.arrow_upward_rounded
-                    : Symbols.arrow_downward_rounded,
-                size: 14,
-              ),
-            ],
-          ],
-        ),
-        selected: selected,
-        onSelected: _executing
-            ? null
-            : (_) {
-                if (_sortMode == mode) {
-                  setState(() => _sortAscending = !_sortAscending);
-                } else {
-                  setState(() {
-                    _sortMode = mode;
-                    _sortAscending = true;
-                  });
-                }
-              },
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            Icon(Symbols.sort_rounded, size: 16, color: cs.onSurfaceVariant),
-            const SizedBox(width: 6),
-            Text(s.sortLabel,
-                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
-            const SizedBox(width: 10),
-            chip(_SortMode.auto, s.sortAuto),
-            const SizedBox(width: 6),
-            chip(_SortMode.name, s.sortName),
-            const SizedBox(width: 6),
-            chip(_SortMode.date, s.sortDate),
-            const SizedBox(width: 6),
-            chip(_SortMode.size, s.sortSize),
-          ],
-        ),
       ),
     );
   }
@@ -1058,68 +1128,6 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
 }
 
 // ════════════════════ ودجات مساعدة ════════════════════
-
-class _PatternCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _PatternCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: selected ? cs.primaryContainer : cs.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          width: 148,
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon,
-                  color:
-                      selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-                  size: 24),
-              const SizedBox(height: 8),
-              Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: selected ? cs.onPrimaryContainer : cs.onSurface,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  )),
-              const SizedBox(height: 2),
-              Text(subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: selected
-                        ? cs.onPrimaryContainer.withValues(alpha: 0.7)
-                        : cs.onSurfaceVariant,
-                    fontSize: 11,
-                  )),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _StepperNumberTile extends StatelessWidget {
   final String label;

@@ -286,8 +286,6 @@ class VideoRenameExecutionResult {
 class SmartRenameService {
   static final RegExp _invalidCharsRegex = RegExp(r'[\\/:*?"<>|\x00-\x1F]');
 
-  /// القوالب المبنية حُذفت — الأنماط تُبنى من شاشة إعادة التسمية مباشرة.
-  /// القوالب المحفوظة من المستخدم لا تزال مدعومة عبر saveCustomPreset.
   static List<RenamePreset> get defaultPresets => const [];
 
   static Future<List<RenamePreset>> loadPresets() async {
@@ -355,8 +353,6 @@ class SmartRenameService {
     return null;
   }
 
-  /// يكشف رقم الحلقة من الاسم. يشمل الأنماط الشائعة:
-  /// S01E02 · S1E2 · 01x02 · EP01 · E01 · 第01 · - 01 - · [01]
   static int? extractEpisodeNumber(String source) {
     final patterns = [
       RegExp(r'[Ss]\d{1,3}[\s._\-]*[Ee](\d{1,3})'),
@@ -377,13 +373,7 @@ class SmartRenameService {
     return null;
   }
 
-  /// يحوّل صيغة حرّة (مثل `S01E01`، `E01`، `[S01E01]`، `S01.E01`، `01`) إلى
-  /// نص فعلي بالحلقة والموسم المطلوبين. القواعد:
-  /// - `S01` أو `S1` أو `S` → الموسم (بعدد الأرقام المكتوبة)
-  /// - `E01` أو `E1` أو `E` → الحلقة (بعدد الأرقام المكتوبة)
-  /// - `01x01` → الموسم × الحلقة
-  /// - `01` (رقم فقط) → الحلقة
-  /// - أي نص آخر → يبقى كما هو
+  /// ✅ تم تحديث هذه الدالة لدعم الوسوم الجديدة
   static String applySeriesFormat(String format, int season, int episode) {
     if (format.trim().isEmpty) {
       return 'S${season.toString().padLeft(2, '0')}'
@@ -392,7 +382,14 @@ class SmartRenameService {
 
     var result = format;
 
-    // S\d+ → الموسم
+    // 1. استبدال الوسوم الجديدة (Tags)
+    result = result.replaceAll('<Season>', 'S${season.toString().padLeft(2, '0')}');
+    result = result.replaceAll('<Episode>', 'E${episode.toString().padLeft(2, '0')}');
+    result = result.replaceAll('<Inc Nr>', episode.toString().padLeft(2, '0'));
+    result = result.replaceAll('<Num Files>', ''); // يمكنك تطويرها لاحقاً
+    result = result.replaceAll('<Text>', ' '); 
+    
+    // 2. استبدال الصيغ التقليدية (S01, E01) للتوافق مع الإصدارات السابقة
     if (RegExp(r'[Ss]\d+').hasMatch(result)) {
       result = result.replaceAllMapped(
         RegExp(r'([Ss])(\d+)'),
@@ -401,7 +398,6 @@ class SmartRenameService {
       );
     }
 
-    // E\d+ → الحلقة
     if (RegExp(r'[Ee]\d+').hasMatch(result)) {
       result = result.replaceAllMapped(
         RegExp(r'([Ee])(\d+)'),
@@ -410,7 +406,7 @@ class SmartRenameService {
       );
     }
 
-    // إذا لم يوجد S/E في الصيغة الأصلية → جرّب NxN أو رقم فقط
+    // 3. دعم NxN أو رقم فقط
     if (!RegExp(r'[Ss]\d+|[Ee]\d+').hasMatch(format)) {
       final nxMatch = RegExp(r'^(\d+)[xX](\d+)$').firstMatch(result);
       if (nxMatch != null) {
