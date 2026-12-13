@@ -14,22 +14,21 @@ import '../services/batch_rename_service.dart';
 import '../services/folder_scan_service.dart';
 import '../services/player_control_service.dart';
 import '../services/trash_service.dart';
+import '../services/smart_rename_service.dart'; // ✅ استيراد الخدمة
 import '../widgets/video_actions.dart';
 import '../widgets/video_card.dart';
 import 'batch_rename_screen.dart';
 import 'info_screen.dart';
 import 'subtitle_studio_screen.dart';
+import 'subtitle_editor_screen.dart';
 
 class FolderFilesScreen extends StatefulWidget {
   final String folderPath;
   final String folderName;
 
-  /// تُعرض الشاشة داخل تبويب المجلدات (يبقى شريط التنقل العائم ظاهراً):
-  /// [onClose] للرجوع، و[selectionNotifier] لإخفاء الشريط العائم أثناء التحديد.
   final VoidCallback? onClose;
   final ValueNotifier<bool>? selectionNotifier;
 
-  /// نفس إجراءات المكتبة (قائمة ⋮ وشريط التحديد) تُمرَّر من الشاشة الرئيسية.
   final void Function(VideoItem video)? onVideoMore;
   final FutureOr<void> Function(List<VideoItem> videos)? onAddToPlaylist;
   final FutureOr<void> Function(List<VideoItem> videos)? onRename;
@@ -246,8 +245,6 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
   List<FolderFile> get _selectedFiles =>
       _files.where((f) => _selectedPaths.contains(f.path)).toList();
 
-  // ═══════════════════ إعادة تسمية جماعية ═══════════════════
-
   Future<void> _openRenameDialog() async {
     final selected = _selectedFiles;
     if (selected.isEmpty) return;
@@ -273,8 +270,6 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     }
   }
 
-  // ═══════════════════ ربط تلقائي ═══════════════════
-
   Future<void> _autoPairSilently() async {
     if (!context.read<SettingsProvider>().autoPairSubtitles) return;
     final pairs = FolderScanService.pairVideosAndSubtitles(_files);
@@ -292,47 +287,10 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
         .showSnackBar(SnackBar(content: Text(s.autoPairDone(result.success))));
   }
 
-  // ═══════════════════ مطابقة ودمج الحلقات والتراجم المحددة ═══════════════════
-
-  // ✅ تم تحديث هذه الدالة لتكون ذكية جداً وتلتقط الأرقام المجردة مثل 04
+  // ✅ تم تحديث هذه الدالة لتستخرج رقم الحلقة فقط وتتطابق بذكاء
   String? _extractEpisodeTag(String fileName) {
-    final base = fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
-    
-    // 1. النمط S01E01 أو S1E1
-    final se = RegExp(r'[Ss](\d{1,2})\s*[Ee×x-]?\s*(\d{1,3})').firstMatch(base);
-    if (se != null) {
-      final sNum = int.parse(se.group(1)!);
-      final eNum = int.parse(se.group(2)!);
-      return 'S${sNum.toString().padLeft(2, '0')}E${eNum.toString().padLeft(2, '0')}';
-    }
-    
-    // 2. النمط Ep01, Episode 01, E01
-    final ep = RegExp(
-      r'(?:^|[^a-zA-Z0-9])(?:ep?|episode|ch|第)\s*0*(\d{1,3})(?:[^a-zA-Z0-9]|$)',
-      caseSensitive: false,
-    ).firstMatch(base);
-    if (ep != null) {
-      return 'E${int.parse(ep.group(1)!).toString().padLeft(2, '0')}';
-    }
-
-    // 3. رقم مجرد (مثل [NETFLIX] Sakamoto Days - 04)
-    final standalone = RegExp(r'(?:^|[\s._\-\[\(])0*(\d{1,3})(?=[\s._\-\]\)]|$)')
-        .allMatches(base)
-        .map((m) => int.tryParse(m.group(1)!))
-        .whereType<int>()
-        .toList();
-        
-    if (standalone.isNotEmpty) {
-      // استبعاد الأرقام التي غالباً ما تكون دقات شاشة أو سنوات
-      final candidate = standalone.firstWhere(
-        (n) => n > 0 && n < 500 && n != 720 && n != 1080 && n != 480,
-        orElse: () => -1,
-      );
-      if (candidate > 0) {
-        return 'E${candidate.toString().padLeft(2, '0')}';
-      }
-    }
-    return null;
+    final num = SmartRenameService.extractEpisodeNumber(fileName);
+    return num != null ? 'EP$num' : null;
   }
 
   Map<String, String> _buildPrematchedSubs(
@@ -416,8 +374,6 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     await _load();
   }
 
-  // ═══════════════════ حذف ═══════════════════
-
   Future<void> _deleteSelected() async {
     final selected = _selectedFiles;
     if (selected.isEmpty) return;
@@ -459,8 +415,6 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     );
     await _load();
   }
-
-  // ═══════════════════ البناء ═══════════════════
 
   @override
   Widget build(BuildContext context) {
@@ -790,7 +744,21 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
         borderRadius: BorderRadius.circular(24),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => _toggleSelect(file),
+          onTap: () {
+            if (isSub && !selected && _selectedPaths.isEmpty) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SubtitleEditorScreen(
+                    filePath: file.path,
+                    fileName: file.name,
+                  ),
+                ),
+              ).then((_) => _load());
+            } else {
+              _toggleSelect(file);
+            }
+          },
           onLongPress: () => _toggleSelect(file),
           child: Padding(
             padding: grid
@@ -923,8 +891,8 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
                         if (!mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                           content: Text(makeFav
-                              ? 'تمت إضافة ${vids.length} إلى المفضلة'
-                              : 'تمت إزالة ${vids.length} من المفضلة'),
+                              ? 'Added ${vids.length} to favorites'
+                              : 'Removed ${vids.length} from favorites'),
                         ));
                       }
                     : null,

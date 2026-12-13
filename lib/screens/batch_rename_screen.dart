@@ -104,9 +104,9 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             id: 'tv',
             type: RenameOperationType.tvSeries,
             seriesName: _showNameCtrl.text.trim(),
-            seasonNumber: 1, // قيمة افتراضية
-            startEpisode: 1, // قيمة افتراضية
-            extractExistingEpisode: true, // يحاول استخراج الرقم من الملف الأصلي
+            seasonNumber: 1,
+            startEpisode: 1,
+            extractExistingEpisode: true,
             seriesFormat: _customFormatCtrl.text.trim().isEmpty
                 ? '<Inc Nr>'
                 : _customFormatCtrl.text.trim(),
@@ -249,8 +249,12 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     }
 
     if (execResult.renamedItems.isNotEmpty) {
+      // ✅ إخفاء أي شريط تنبيه سابق قبل إظهار الجديد، وتحديد مدة بقائه
+      messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
         SnackBar(
+          duration: const Duration(seconds: 4),
+          showCloseIcon: true, // يسمح للمستخدم بإغلاقه يدوياً
           content: Text(s.renameAll(execResult.renamedItems.length)),
           action: SnackBarAction(
             label: 'Undo',
@@ -306,7 +310,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('اختر نمط إعادة التسمية',
+              child: Text('Select Rename Pattern',
                   style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       )),
@@ -364,7 +368,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('ترتيب الملفات',
+              child: Text('Sort Files',
                   style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       )),
@@ -416,7 +420,6 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     );
   }
 
-  // ✅ نافذة اختيار الوسوم (Tags Sheet)
   void _showTagsSheet(ColorScheme cs) {
     showModalBottomSheet<void>(
       context: context,
@@ -430,7 +433,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('تنسيق الأسماء',
+              child: Text('Name Format',
                   style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       )),
@@ -438,7 +441,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             ListTile(
               leading: Icon(Symbols.format_list_numbered_rounded, color: cs.primary),
               title: const Text('<Inc Nr>', style: TextStyle(fontFamily: 'monospace')),
-              subtitle: const Text('رقم متسلسل (01, 02, 03...)'),
+              subtitle: const Text('Sequential number (01, 02, 03...)'),
               onTap: () {
                 Navigator.pop(ctx);
                 setState(() => _customFormatCtrl.text = '<Inc Nr>');
@@ -447,7 +450,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             ListTile(
               leading: Icon(Symbols.live_tv_rounded, color: cs.primary),
               title: const Text('<Season> - <Episode>', style: TextStyle(fontFamily: 'monospace')),
-              subtitle: const Text('الموسم والحلقة (S01 - E01)'),
+              subtitle: const Text('Season and Episode (S01 - E01)'),
               onTap: () {
                 Navigator.pop(ctx);
                 setState(() => _customFormatCtrl.text = '<Season> - <Episode>');
@@ -455,8 +458,8 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             ),
             ListTile(
               leading: Icon(Symbols.code_rounded, color: cs.primary),
-              title: const Text('تخصيص...'),
-              subtitle: const Text('كتابة صيغة خاصة بك'),
+              title: const Text('Custom...'),
+              subtitle: const Text('Write your own format'),
               onTap: () {
                 Navigator.pop(ctx);
                 _showCustomFormatDialog(cs);
@@ -474,20 +477,20 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('تخصيص الصيغة'),
+        title: const Text('Custom Format'),
         content: TextField(
           controller: tempCtrl,
           style: const TextStyle(fontFamily: 'monospace'),
           decoration: const InputDecoration(
-            hintText: 'مثال: S01E01',
-            helperText: 'استخدم <Season> للموسم، <Episode> للحلقة، <Inc Nr> للرقم المتسلسل',
+            hintText: 'e.g., S01E01',
+            helperText: 'Use <Season> for season, <Episode> for episode, <Inc Nr> for sequence',
             helperMaxLines: 2,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('إلغاء'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () {
@@ -498,7 +501,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
               });
               Navigator.pop(ctx);
             },
-            child: const Text('حفظ'),
+            child: const Text('Save'),
           ),
         ],
       ),
@@ -542,7 +545,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
           ),
           actions: [
             IconButton(
-              tooltip: 'ترتيب',
+              tooltip: 'Sort',
               icon: Icon(
                 Symbols.sort_rounded,
                 color: _sortMode != _SortMode.auto || !_sortAscending
@@ -552,7 +555,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
               onPressed: () => _showSortSheet(s, cs),
             ),
             IconButton(
-              tooltip: 'نمط التسمية',
+              tooltip: 'Rename Pattern',
               icon: Icon(
                 Symbols.tune_rounded,
                 color: _pattern != _RenamePattern.tvSeries ? cs.primary : null,
@@ -564,7 +567,6 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
         ),
         body: Column(
           children: [
-            // ✅ التصميم الجديد: حقل الاسم + زر الوسوم
             if (_pattern == _RenamePattern.tvSeries)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
@@ -577,7 +579,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           labelText: s.showNameLabel,
-                          hintText: 'اكتب اسم المسلسل هنا...',
+                          hintText: 'Enter show name here...',
                           isDense: true,
                           filled: true,
                           fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.5),
@@ -589,7 +591,6 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    // زر صغير لفتح نافذة الوسوم
                     Material(
                       color: cs.primaryContainer,
                       borderRadius: BorderRadius.circular(14),
@@ -622,7 +623,6 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
                 ),
               ),
               
-            // عرض إعدادات الأنماط الأخرى (رقم، بدون تغيير، مخصص)
             if (_pattern != _RenamePattern.tvSeries)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
@@ -834,7 +834,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'تنبيه: $missingEp ملفات لا تحتوي على رقم حلقة، سيتم ترقيمها تلقائياً.',
+                    'Note: $missingEp files have no episode number, they will be auto-numbered.',
                     style: TextStyle(
                         color: cs.onTertiaryContainer, fontSize: 11.5),
                   ),
