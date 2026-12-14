@@ -49,7 +49,9 @@ class MusicTabState extends State<MusicTab> {
       music.songs.where((s) => _selected.contains(s.path)).toList();
 
   final TextEditingController _search = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   String _query = '';
+  bool _searching = false;
   _MusicFilter _filter = _MusicFilter.all;
 
   @override
@@ -63,9 +65,26 @@ class MusicTabState extends State<MusicTab> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     final n = widget.selectionNotifier;
     WidgetsBinding.instance.addPostFrameCallback((_) => n?.value = false);
     super.dispose();
+  }
+
+  void _openSearch() {
+    setState(() => _searching = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
+  void _closeSearch() {
+    _search.clear();
+    _searchFocus.unfocus();
+    setState(() {
+      _query = '';
+      _searching = false;
+    });
   }
 
   bool get _songView =>
@@ -118,6 +137,57 @@ class MusicTabState extends State<MusicTab> {
     return list;
   }
 
+  Widget _topActionCapsule(
+      ColorScheme cs, AppLocalizations t, MusicProvider music) {
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: t.searchSongsHint,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: _openSearch,
+              child: SizedBox(
+                width: 38,
+                height: 38,
+                child: Center(
+                  child: Icon(Icons.search_rounded,
+                      size: 20, color: cs.onSurfaceVariant),
+                ),
+              ),
+            ),
+          ),
+          PopupMenuButton<MusicSort>(
+            tooltip: t.sortByTitle,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20)),
+            icon: Icon(Symbols.sort_rounded,
+                size: 20, color: cs.onSurfaceVariant),
+            initialValue: music.sort,
+            onSelected: music.setSort,
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                  value: MusicSort.title, child: Text(t.sortByName)),
+              PopupMenuItem(
+                  value: MusicSort.date, child: Text(t.sortByDate)),
+              PopupMenuItem(
+                  value: MusicSort.duration, child: Text(t.sortByDuration)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -143,164 +213,173 @@ class MusicTabState extends State<MusicTab> {
     ];
 
     return PopScope(
-      canPop: !selecting,
+      canPop: !selecting && !_searching,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) clearSelection();
+        if (didPop) return;
+        if (selecting) {
+          clearSelection();
+        } else if (_searching) {
+          _closeSearch();
+        }
       },
       child: Column(
-      children: [
-        if (selecting) _buildSelectionHeader(cs, list, music),
-        if (!selecting)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: Column(
-            children: [
-              // شريط البحث
-              Container(
-                height: 52,
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(26),
-                ),
-                child: TextField(
-                  controller: _search,
-                  onChanged: (v) => setState(() => _query = v),
-                  textInputAction: TextInputAction.search,
-                  style: TextStyle(color: cs.onSurface, fontSize: 14),
-                  decoration: InputDecoration(
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    hintText: t.searchSongsHint,
-                    hintStyle:
-                        TextStyle(color: cs.onSurfaceVariant, fontSize: 14),
-                    prefixIcon:
-                        Icon(Icons.search_rounded, color: cs.onSurfaceVariant),
-                    suffixIcon: _query.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () => setState(() {
-                              _search.clear();
-                              _query = '';
-                            }),
-                          ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 15),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              // الرقائق + الترتيب
-              Row(
+        children: [
+          if (selecting) _buildSelectionHeader(cs, list, music),
+          if (!selecting)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Column(
                 children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final c in chips) ...[
-                            _chip(cs, c.$2, _filter == c.$1,
-                                () => setState(() => _filter = c.$1)),
-                            const SizedBox(width: 8),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  PopupMenuButton<MusicSort>(
-                    tooltip: t.sortByTitle,
-                    icon: Icon(Symbols.sort_rounded,
-                        color: cs.onSecondaryContainer),
-                    style: IconButton.styleFrom(
-                      backgroundColor: cs.secondaryContainer,
-                      minimumSize: const Size(44, 44),
-                    ),
-                    initialValue: music.sort,
-                    onSelected: music.setSort,
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                          value: MusicSort.title, child: Text(t.sortByName)),
-                      PopupMenuItem(
-                          value: MusicSort.date, child: Text(t.sortByDate)),
-                      PopupMenuItem(
-                          value: MusicSort.duration,
-                          child: Text(t.sortByDuration)),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // تقدّم المسح / قراءة الوسوم
-              ValueListenableBuilder<MusicProgress?>(
-                valueListenable: music.progress,
-                builder: (_, p, __) {
-                  if (p == null) return const SizedBox.shrink();
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            minHeight: 4,
-                            value: p.total > 0 ? p.done / p.total : null,
+                  Row(
+                    children: [
+                      if (_searching) ...[
+                        Expanded(
+                          child: Container(
+                            height: 44,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              color: cs.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.search_rounded,
+                                    size: 20, color: cs.onSurfaceVariant),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _search,
+                                    focusNode: _searchFocus,
+                                    onChanged: (v) =>
+                                        setState(() => _query = v),
+                                    textInputAction: TextInputAction.search,
+                                    style: TextStyle(
+                                        color: cs.onSurface, fontSize: 14),
+                                    decoration: InputDecoration(
+                                      isCollapsed: true,
+                                      filled: false,
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      hintText: t.searchSongsHint,
+                                      hintStyle: TextStyle(
+                                          color: cs.onSurfaceVariant,
+                                          fontSize: 13.5),
+                                    ),
+                                  ),
+                                ),
+                                if (_query.isNotEmpty)
+                                  GestureDetector(
+                                    onTap: () => setState(() {
+                                      _search.clear();
+                                      _query = '';
+                                    }),
+                                    child: Icon(Icons.close_rounded,
+                                        size: 18, color: cs.onSurfaceVariant),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${p.meta ? s.readingTags : s.scanning}'
-                          '${p.total > 0 ? '  ${p.done}/${p.total}' : ''}',
-                          style: TextStyle(
-                              color: cs.onSurfaceVariant, fontSize: 11.5),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          tooltip: s.cancel,
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: _closeSearch,
+                        ),
+                      ] else ...[
+                        const Spacer(),
+                        _topActionCapsule(cs, t, music),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  // الرقائق
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final c in chips) ...[
+                          _chip(cs, c.$2, _filter == c.$1,
+                              () => setState(() => _filter = c.$1)),
+                          const SizedBox(width: 8),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  // تقدّم المسح / قراءة الوسوم
+                  ValueListenableBuilder<MusicProgress?>(
+                    valueListenable: music.progress,
+                    builder: (_, p, __) {
+                      if (p == null) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                minHeight: 4,
+                                value: p.total > 0 ? p.done / p.total : null,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${p.meta ? s.readingTags : s.scanning}'
+                              '${p.total > 0 ? '  ${p.done}/${p.total}' : ''}',
+                              style: TextStyle(
+                                  color: cs.onSurfaceVariant, fontSize: 11.5),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  // تشغيل الكل / عشوائي (لقوائم الأغاني فقط)
+                  if (_songView) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: list.isEmpty
+                                ? null
+                                : () => music.playAll(list),
+                            icon: const Icon(Symbols.play_arrow_rounded),
+                            label: Text(t.playAllSongs),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(46),
+                              shape: const StadiumBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            onPressed: list.isEmpty
+                                ? null
+                                : () => music.playAll(list, shuffled: true),
+                            icon: const Icon(Symbols.shuffle_rounded),
+                            label: Text(t.shuffleSongs),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(46),
+                              shape: const StadiumBorder(),
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  );
-                },
-              ),
-              // تشغيل الكل / عشوائي (لقوائم الأغاني فقط)
-              if (_songView) ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed:
-                            list.isEmpty ? null : () => music.playAll(list),
-                        icon: const Icon(Symbols.play_arrow_rounded),
-                        label: Text(t.playAllSongs),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(46),
-                          shape: const StadiumBorder(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: list.isEmpty
-                            ? null
-                            : () => music.playAll(list, shuffled: true),
-                        icon: const Icon(Symbols.shuffle_rounded),
-                        label: Text(t.shuffleSongs),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(46),
-                          shape: const StadiumBorder(),
-                        ),
-                      ),
-                    ),
+                    const SizedBox(height: 12),
                   ],
-                ),
-                const SizedBox(height: 12),
-              ],
-            ],
-          ),
-        ),
-        Expanded(child: _buildBody(context, cs, t, s, music, list)),
-        if (selecting) _buildSelectionBar(cs, music),
-      ],
-    ));
+                ],
+              ),
+            ),
+          Expanded(child: _buildBody(context, cs, t, s, music, list)),
+          if (selecting) _buildSelectionBar(cs, music),
+        ],
+      ),
+    );
   }
 
   Widget _emptyState(ColorScheme cs, IconData icon, String text,
@@ -382,36 +461,39 @@ class MusicTabState extends State<MusicTab> {
       child: AlphabetIndexedScroll(
         titles: [for (final a in list) a.title],
         builder: (context, controller, keyFor) => ListView.builder(
-        controller: controller,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
-        itemCount: list.length,
-        itemBuilder: (_, i) {
-          final song = list[i];
-          final isCurrent = music.current == song;
-          return KeyedSubtree(
-            key: keyFor(i),
-            child: MusicSongTile(
-            song: song,
-            isCurrent: isCurrent,
-            isPlaying: isCurrent && music.isPlaying,
-            isFirst: i == 0,
-            isLast: i == list.length - 1,
-            isFavorite: music.isFavorite(song.path),
-            selected: _selected.contains(song.path),
-            selectionMode: _selected.isNotEmpty,
-            onLongPress: () => _toggle(song.path),
-            onTap: _selected.isNotEmpty
-                ? () => _toggle(song.path)
-                : () => music.playQueue(list, i),
-            onPlayNext: () => music.playNextItem(song),
-            onEnqueue: () => music.enqueue(song),
-            onToggleFavorite: () => music.toggleFavorite(song.path),
-            onAddToPlaylist: () => showAddToPlaylistSheet(context, [song.path]),
-            t: t,
-          ));
-        },
-      )),
+          controller: controller,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
+          itemCount: list.length,
+          itemBuilder: (_, i) {
+            final song = list[i];
+            final isCurrent = music.current == song;
+            return KeyedSubtree(
+              key: keyFor(i),
+              child: MusicSongTile(
+                song: song,
+                isCurrent: isCurrent,
+                isPlaying: isCurrent && music.isPlaying,
+                isFirst: i == 0,
+                isLast: i == list.length - 1,
+                isFavorite: music.isFavorite(song.path),
+                selected: _selected.contains(song.path),
+                selectionMode: _selected.isNotEmpty,
+                onLongPress: () => _toggle(song.path),
+                onTap: _selected.isNotEmpty
+                    ? () => _toggle(song.path)
+                    : () => music.playQueue(list, i),
+                onPlayNext: () => music.playNextItem(song),
+                onEnqueue: () => music.enqueue(song),
+                onToggleFavorite: () => music.toggleFavorite(song.path),
+                onAddToPlaylist: () =>
+                    showAddToPlaylistSheet(context, [song.path]),
+                t: t,
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -420,7 +502,8 @@ class MusicTabState extends State<MusicTab> {
   Widget _buildSelectionHeader(
       ColorScheme cs, List<AudioItem> list, MusicProvider music) {
     final st = StreamStrings.of(context);
-    final all = list.isNotEmpty && list.every((e) => _selected.contains(e.path));
+    final all =
+        list.isNotEmpty && list.every((e) => _selected.contains(e.path));
     return Material(
       color: cs.primaryContainer,
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
@@ -487,7 +570,8 @@ class MusicTabState extends State<MusicTab> {
     }
 
     final songs = _selectedSongs(music);
-    final allFav = songs.isNotEmpty && songs.every((e) => music.isFavorite(e.path));
+    final allFav =
+        songs.isNotEmpty && songs.every((e) => music.isFavorite(e.path));
 
     return SafeArea(
       top: false,
@@ -499,7 +583,8 @@ class MusicTabState extends State<MusicTab> {
           elevation: 3,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+            child:
+                Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
               item(Symbols.play_arrow_rounded, 'Play', () {
                 if (songs.isEmpty) return;
                 clearSelection();
@@ -607,7 +692,6 @@ class MusicTabState extends State<MusicTab> {
     if (ok != true) return;
     clearSelection();
 
-    // مباشرةً أولاً، ثم نافذة تأكيد النظام لما لا يملك التطبيق صلاحية حذفه
     for (final e in songs) {
       try {
         await File(e.path).delete();
@@ -656,50 +740,52 @@ class MusicTabState extends State<MusicTab> {
       child: AlphabetIndexedScroll(
         titles: [for (final k in shown) k.isEmpty ? '#' : k],
         builder: (context, controller, keyFor) => ListView.builder(
-        controller: controller,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
-        itemCount: shown.length,
-        itemBuilder: (_, i) {
-          final key = shown[i];
-          final songs = groups[key]!;
-          final withArt = songs.where((e) => e.hasArt).firstOrNull;
-          return KeyedSubtree(
-            key: keyFor(i),
-            child: _GroupTile(
-            title: nameOf(key),
-            subtitle: s.songsCount(songs.length),
-            leadingSong: withArt,
-            icon: icon,
-            isFirst: i == 0,
-            isLast: i == shown.length - 1,
-            onTap: () {
-              Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => MusicGroupScreen(
-                  title: nameOf(key),
-                  icon: icon,
-                  resolver: (m) =>
-                      (kind == _GroupKind.artists
-                          ? m.artistGroups
-                          : kind == _GroupKind.albums
-                              ? m.albumGroups
-                              : m.folderGroups)[key] ??
-                      const [],
-                ),
-              ));
-            },
-          ));
-        },
-      )),
+          controller: controller,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
+          itemCount: shown.length,
+          itemBuilder: (_, i) {
+            final key = shown[i];
+            final songs = groups[key]!;
+            final withArt = songs.where((e) => e.hasArt).firstOrNull;
+            return KeyedSubtree(
+              key: keyFor(i),
+              child: _GroupTile(
+                title: nameOf(key),
+                subtitle: s.songsCount(songs.length),
+                leadingSong: withArt,
+                icon: icon,
+                isFirst: i == 0,
+                isLast: i == shown.length - 1,
+                onTap: () {
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => MusicGroupScreen(
+                      title: nameOf(key),
+                      icon: icon,
+                      resolver: (m) =>
+                          (kind == _GroupKind.artists
+                              ? m.artistGroups
+                              : kind == _GroupKind.albums
+                                  ? m.albumGroups
+                                  : m.folderGroups)[key] ??
+                          const [],
+                    ),
+                  ));
+                },
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 
   // ───────────── قوائم التشغيل ─────────────
 
-  Future<void> _createPlaylist(BuildContext context, MusicStrings s,
-      MusicProvider music) async {
-    final name = await promptName(context,
-        title: s.newPlaylist, confirmLabel: s.create);
+  Future<void> _createPlaylist(
+      BuildContext context, MusicStrings s, MusicProvider music) async {
+    final name =
+        await promptName(context, title: s.newPlaylist, confirmLabel: s.create);
     if (name != null) await music.createPlaylist(name);
   }
 
@@ -766,8 +852,10 @@ class MusicTabState extends State<MusicTab> {
           _GroupTile(
             title: lists[i].name,
             subtitle: s.songsCount(music.songsOfPlaylist(lists[i].id).length),
-            leadingSong:
-                music.songsOfPlaylist(lists[i].id).where((e) => e.hasArt).firstOrNull,
+            leadingSong: music
+                .songsOfPlaylist(lists[i].id)
+                .where((e) => e.hasArt)
+                .firstOrNull,
             icon: Symbols.queue_music_rounded,
             isFirst: i == 0,
             isLast: i == lists.length - 1,

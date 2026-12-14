@@ -14,7 +14,7 @@ import '../services/batch_rename_service.dart';
 import '../services/folder_scan_service.dart';
 import '../services/player_control_service.dart';
 import '../services/trash_service.dart';
-import '../services/smart_rename_service.dart'; // ✅ استيراد الخدمة
+import '../services/smart_rename_service.dart';
 import '../widgets/video_actions.dart';
 import '../widgets/video_card.dart';
 import 'batch_rename_screen.dart';
@@ -53,7 +53,9 @@ class FolderFilesScreen extends StatefulWidget {
 
 class FolderFilesScreenState extends State<FolderFilesScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   String _query = '';
+  bool _searching = false;
   bool _pairTried = false;
 
   bool get hasSelection => _selectedPaths.isNotEmpty;
@@ -69,6 +71,10 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
           .toList();
 
   void _back() {
+    if (_searching) {
+      _closeSearch();
+      return;
+    }
     if (widget.onClose != null) {
       widget.onClose!();
     } else {
@@ -76,9 +82,26 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     }
   }
 
+  void _openSearch() {
+    setState(() => _searching = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
+  void _closeSearch() {
+    _searchCtrl.clear();
+    _searchFocus.unfocus();
+    setState(() {
+      _query = '';
+      _searching = false;
+    });
+  }
+
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _searchFocus.dispose();
     final n = widget.selectionNotifier;
     WidgetsBinding.instance.addPostFrameCallback((_) => n?.value = false);
     super.dispose();
@@ -287,7 +310,6 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
         .showSnackBar(SnackBar(content: Text(s.autoPairDone(result.success))));
   }
 
-  // ✅ تم تحديث هذه الدالة لتستخرج رقم الحلقة فقط وتتطابق بذكاء
   String? _extractEpisodeTag(String fileName) {
     final num = SmartRenameService.extractEpisodeNumber(fileName);
     return num != null ? 'EP$num' : null;
@@ -455,7 +477,6 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
-        SliverToBoxAdapter(child: _buildSearchBar(s, cs)),
         if (items.isEmpty)
           SliverToBoxAdapter(
             child: Padding(
@@ -468,7 +489,7 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
           )
         else if (_grid)
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 100),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 100),
             sliver: SliverGrid(
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
@@ -484,7 +505,7 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.only(bottom: 100),
+            padding: const EdgeInsets.only(top: 4, bottom: 100),
             sliver: SliverList(
               delegate: SliverChildBuilderDelegate(
                 (_, i) => _buildFileTile(items[i], s, cs),
@@ -496,24 +517,118 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     );
   }
 
+  Widget _topActionCapsule(StreamStrings s, ColorScheme cs) {
+    Widget capsuleIcon({
+      required IconData icon,
+      required String tooltip,
+      required VoidCallback onTap,
+    }) {
+      return Tooltip(
+        message: tooltip,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Center(
+              child: Icon(icon, size: 20, color: cs.onSurfaceVariant),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          capsuleIcon(
+            icon: Icons.search_rounded,
+            tooltip: s.actSearch,
+            onTap: _openSearch,
+          ),
+          capsuleIcon(
+            icon: Icons.sort_rounded,
+            tooltip: s.actSort,
+            onTap: () => _showSortSheet(s, cs),
+          ),
+          capsuleIcon(
+            icon: _grid ? Icons.view_list_rounded : Icons.grid_view_rounded,
+            tooltip: _grid ? s.actList : s.actGrid,
+            onTap: _toggleGrid,
+          ),
+        ],
+      ),
+    );
+  }
+
   AppBar _buildAppBar(StreamStrings s, ColorScheme cs) {
     return AppBar(
       leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded), onPressed: _back),
-      title: Text(widget.folderName, maxLines: 1, overflow: TextOverflow.ellipsis),
-      actions: [
-        IconButton(
-          tooltip: _grid ? s.actList : s.actGrid,
-          icon: Icon(_grid ? Icons.view_list_rounded : Icons.grid_view_rounded),
-          onPressed: _toggleGrid,
-        ),
-        IconButton(
-          tooltip: s.actSort,
-          icon: const Icon(Icons.sort_rounded),
-          onPressed: () => _showSortSheet(s, cs),
-        ),
-        const SizedBox(width: 4),
-      ],
+      title: _searching
+          ? Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded,
+                      size: 20, color: cs.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchCtrl,
+                      focusNode: _searchFocus,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (v) => setState(() => _query = v.trim()),
+                      decoration: InputDecoration(
+                        isCollapsed: true,
+                        border: InputBorder.none,
+                        hintText: s.actSearch,
+                        hintStyle: TextStyle(color: cs.onSurfaceVariant),
+                      ),
+                    ),
+                  ),
+                  if (_query.isNotEmpty)
+                    GestureDetector(
+                      onTap: () {
+                        _searchCtrl.clear();
+                        setState(() => _query = '');
+                      },
+                      child: Icon(Icons.close_rounded,
+                          size: 18, color: cs.onSurfaceVariant),
+                    ),
+                ],
+              ),
+            )
+          : Text(widget.folderName,
+              maxLines: 1, overflow: TextOverflow.ellipsis),
+      actions: _searching
+          ? [
+              IconButton(
+                tooltip: s.cancel,
+                icon: const Icon(Icons.close_rounded),
+                onPressed: _closeSearch,
+              ),
+              const SizedBox(width: 4),
+            ]
+          : [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 12),
+                child: _topActionCapsule(s, cs),
+              ),
+            ],
     );
   }
 
@@ -538,46 +653,6 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
           onPressed: all ? _deselectAll : _selectAll,
         ),
       ],
-    );
-  }
-
-  Widget _buildSearchBar(StreamStrings s, ColorScheme cs) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-      child: Material(
-        color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(28),
-        child: SizedBox(
-          height: 52,
-          child: Row(children: [
-            const SizedBox(width: 16),
-            Icon(Icons.search_rounded, color: cs.onSurfaceVariant),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: _searchCtrl,
-                textInputAction: TextInputAction.search,
-                onChanged: (v) => setState(() => _query = v.trim()),
-                decoration: InputDecoration(
-                  isCollapsed: true,
-                  border: InputBorder.none,
-                  hintText: s.actSearch,
-                  hintStyle: TextStyle(color: cs.onSurfaceVariant),
-                ),
-              ),
-            ),
-            if (_query.isNotEmpty)
-              IconButton(
-                icon: Icon(Icons.close_rounded, color: cs.onSurfaceVariant),
-                onPressed: () {
-                  _searchCtrl.clear();
-                  setState(() => _query = '');
-                },
-              ),
-            const SizedBox(width: 4),
-          ]),
-        ),
-      ),
     );
   }
 
