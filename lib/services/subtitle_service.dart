@@ -18,7 +18,11 @@ class SubtitleService {
 
   static String _cacheKey(
       String path, SubtitleSettings settings, String encoding) {
-    return '$path|$encoding'
+    int mtime = 0;
+    try {
+      mtime = File(path).lastModifiedSync().millisecondsSinceEpoch;
+    } catch (_) {}
+    return '$path|$encoding|$mtime'
         '|${settings.ignoreAssFonts}'
         '|${settings.ignoreAssEffects}'
         '|${settings.hideWhenNoDialog}'

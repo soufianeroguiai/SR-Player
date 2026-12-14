@@ -76,6 +76,7 @@ class _HomeScreenState extends State<HomeScreen>
       });
     }
   }
+
   _LibrarySubFilter _subFilter = _LibrarySubFilter.videos;
   bool _musicVisited = false;
   bool _compactSearch = false;
@@ -1248,29 +1249,33 @@ class _HomeScreenState extends State<HomeScreen>
       message: tooltip ?? '',
       child: Material(
         key: key,
-        color: active ? cs.primaryContainer : cs.secondaryContainer,
+        color: active ? cs.primaryContainer : cs.surfaceContainerHigh,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
-            width: 48,
-            height: 48,
+            width: 46,
+            height: 46,
             child: Icon(icon,
-                size: 22,
-                color: active
-                    ? cs.onPrimaryContainer
-                    : cs.onSecondaryContainer),
+                size: 21,
+                color: active ? cs.onPrimaryContainer : cs.onSurface),
           ),
         ),
       ),
     );
   }
 
-  Widget _gridTogglePill(ColorScheme cs, SettingsProvider settings) {
+  Widget _topActionCapsule(
+    ColorScheme cs,
+    AppLocalizations t,
+    LibraryProvider lib,
+    SettingsProvider settings,
+  ) {
     final isGrid = _currentIndex == 0
         ? settings.libraryGridView
         : settings.foldersGridView;
+
     void toggleGrid() {
       if (_currentIndex == 0) {
         settings.setLibraryGridView(!isGrid);
@@ -1279,54 +1284,68 @@ class _HomeScreenState extends State<HomeScreen>
       }
     }
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: toggleGrid,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        width: 40,
-        height: 36,
-        decoration: BoxDecoration(
-          color: isGrid ? cs.secondaryContainer : cs.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(isGrid ? 14 : 10),
-          border: Border.all(
-            color: isGrid ? cs.outlineVariant : Colors.transparent,
-          ),
-        ),
-        child: Icon(
-          isGrid ? Icons.view_list_rounded : Icons.grid_view_rounded,
-          size: 19,
-          color: isGrid ? cs.onSecondaryContainer : cs.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
-
-  Widget _sortActionPill(ColorScheme cs) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: _currentIndex == 1 ? _showFoldersSortSheet : _onSortButtonPressed,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        width: 40,
-        height: 36,
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: AnimatedBuilder(
-          animation: _tuneAnimation,
-          builder: (context, child) => Transform.rotate(
-            angle: _tuneAnimation.value * 2 * 3.14159,
-            child: Icon(
-              Icons.sort_rounded,
-              size: 19,
-              color: cs.onSurfaceVariant,
+    Widget capsuleIcon({
+      required IconData icon,
+      required String tooltip,
+      required VoidCallback onTap,
+      Widget? childOverride,
+    }) {
+      return Tooltip(
+        message: tooltip,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Center(
+              child: childOverride ??
+                  Icon(icon, size: 20, color: cs.onSurfaceVariant),
             ),
           ),
         ),
+      );
+    }
+
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          capsuleIcon(
+            icon: Icons.search_rounded,
+            tooltip: t.searchVideosHint,
+            onTap: () => _openSearch(lib, t),
+          ),
+          capsuleIcon(
+            icon: Icons.sort_rounded,
+            tooltip: 'Sort',
+            onTap: _currentIndex == 1
+                ? _showFoldersSortSheet
+                : _onSortButtonPressed,
+            childOverride: AnimatedBuilder(
+              animation: _tuneAnimation,
+              builder: (context, child) => Transform.rotate(
+                angle: _tuneAnimation.value * 2 * math.pi,
+                child: Icon(
+                  Icons.sort_rounded,
+                  size: 20,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+          capsuleIcon(
+            icon: isGrid ? Icons.view_list_rounded : Icons.grid_view_rounded,
+            tooltip: isGrid ? 'List view' : 'Grid view',
+            onTap: toggleGrid,
+          ),
+        ],
       ),
     );
   }
@@ -1411,153 +1430,68 @@ class _HomeScreenState extends State<HomeScreen>
                       tooltip: StreamStrings.of(context).title,
                     ),
                   ),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 240),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: ScaleTransition(scale: animation, child: child),
-                  ),
-                  child: (_currentIndex != 2 && _compactSearch)
-                      ? _headerRoundBtn(
-                          key: const ValueKey('compact_search_btn'),
-                          cs,
-                          Icons.search_rounded,
-                          () => _openSearch(lib, t),
-                          tooltip: t.searchVideosHint,
-                        )
-                      : const SizedBox.shrink(
-                          key: ValueKey('compact_search_empty')),
-                ),
+                if (_currentIndex != 2 && !inPrivateMode)
+                  _topActionCapsule(cs, t, lib, settings),
               ],
             ),
-            if (_currentIndex != 2 && !inPrivateMode)
-              AnimatedSize(
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeOutCubic,
-                child: !_compactSearch
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Material(
-                          color: cs.surfaceContainerHigh,
-                          shape: const StadiumBorder(),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => _openSearch(lib, t),
-                            child: Container(
-                              height: 52,
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 18),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.search_rounded,
-                                      color: cs.onSurfaceVariant),
-                                  const SizedBox(width: 12),
-                                  Text(
-                                    t.searchVideosHint,
-                                    style: TextStyle(
-                                        color: cs.onSurfaceVariant,
-                                        fontSize: 14),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
             if (showChips && !inPrivateMode) ...[
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  _gridTogglePill(cs, settings),
-                  const SizedBox(width: 6),
-                  _sortActionPill(cs),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _filterChip(
-                              cs,
-                              t.videosTab,
-                              _subFilter == _LibrarySubFilter.videos,
-                              () => _setSubFilter(_LibrarySubFilter.videos)),
-                          const SizedBox(width: 8),
-                          _filterChip(
-                              cs,
-                              t.seriesTab,
-                              _subFilter == _LibrarySubFilter.series,
-                              () => _setSubFilter(_LibrarySubFilter.series)),
-                          const SizedBox(width: 8),
-                          _filterChip(
-                              cs,
-                              'Recent',
-                              _subFilter == _LibrarySubFilter.recent,
-                              () => _setSubFilter(_LibrarySubFilter.recent)),
-                          const SizedBox(width: 8),
-                          _filterChip(
-                              cs,
-                              'Playlist',
-                              _subFilter == _LibrarySubFilter.playlist,
-                              () => _setSubFilter(_LibrarySubFilter.playlist)),
-                          const SizedBox(width: 8),
-                          _filterChip(
-                              cs,
-                              t.favoritesLabel,
-                              _subFilter == _LibrarySubFilter.favorites,
-                              () =>
-                                  _setSubFilter(_LibrarySubFilter.favorites)),
-                          const SizedBox(width: 8),
-                          _filterChip(
-                              cs,
-                              'Queue',
-                              _subFilter == _LibrarySubFilter.queue,
-                              () => _setSubFilter(_LibrarySubFilter.queue)),
-                          const SizedBox(width: 8),
-                          _filterChip(
-                              cs,
-                              t.privateFilesTitle,
-                              _subFilter ==
-                                      _LibrarySubFilter.privateFile &&
-                                  _privateFilesUnlocked,
-                              _onPrivateChipTapped),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            if (_currentIndex == 1 && !inPrivateMode) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  _gridTogglePill(cs, settings),
-                  const SizedBox(width: 6),
-                  _sortActionPill(cs),
-                ],
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _filterChip(
+                        cs,
+                        t.videosTab,
+                        _subFilter == _LibrarySubFilter.videos,
+                        () => _setSubFilter(_LibrarySubFilter.videos)),
+                    const SizedBox(width: 8),
+                    _filterChip(
+                        cs,
+                        t.seriesTab,
+                        _subFilter == _LibrarySubFilter.series,
+                        () => _setSubFilter(_LibrarySubFilter.series)),
+                    const SizedBox(width: 8),
+                    _filterChip(
+                        cs,
+                        'Recent',
+                        _subFilter == _LibrarySubFilter.recent,
+                        () => _setSubFilter(_LibrarySubFilter.recent)),
+                    const SizedBox(width: 8),
+                    _filterChip(
+                        cs,
+                        'Playlist',
+                        _subFilter == _LibrarySubFilter.playlist,
+                        () => _setSubFilter(_LibrarySubFilter.playlist)),
+                    const SizedBox(width: 8),
+                    _filterChip(
+                        cs,
+                        t.favoritesLabel,
+                        _subFilter == _LibrarySubFilter.favorites,
+                        () => _setSubFilter(_LibrarySubFilter.favorites)),
+                    const SizedBox(width: 8),
+                    _filterChip(
+                        cs,
+                        'Queue',
+                        _subFilter == _LibrarySubFilter.queue,
+                        () => _setSubFilter(_LibrarySubFilter.queue)),
+                    const SizedBox(width: 8),
+                    _filterChip(
+                        cs,
+                        t.privateFilesTitle,
+                        _subFilter == _LibrarySubFilter.privateFile &&
+                            _privateFilesUnlocked,
+                        _onPrivateChipTapped),
+                  ],
+                ),
               ),
             ],
             if (inPrivateMode) ...[
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _gridTogglePill(cs, settings),
-                  const SizedBox(width: 6),
-                  _sortActionPill(cs),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Row(
-                      children: [
-                        _filterChip(cs, t.privateFilesTitle, true,
-                            _onPrivateChipTapped),
-                      ],
-                    ),
-                  ),
+                  _filterChip(cs, t.privateFilesTitle, true,
+                      _onPrivateChipTapped),
                 ],
               ),
             ],
