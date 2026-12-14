@@ -1521,6 +1521,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _divider(),
                     _switchTile(
                         context,
+                        Symbols.subtitles_off_rounded,
+                        StreamStrings.of(context).externalSubtitlesOption,
+                        StreamStrings.of(context).externalSubtitlesHint,
+                        s.externalSubtitlesEnabled,
+                        s.setExternalSubtitlesEnabled),
+                    _divider(),
+                    _switchTile(
+                        context,
                         Symbols.link_rounded,
                         StreamStrings.of(context).actAutoPairTitle,
                         StreamStrings.of(context).actAutoPairHint,
@@ -1576,6 +1584,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         child: TextButton.icon(
                           onPressed: () {
                             s.setShowSubtitlesByDefault(true);
+                            s.setExternalSubtitlesEnabled(true);
                             s.updateSubtitleSettings(sub.copyWith(
                               scaleMode: SubtitleScaleMode.smart,
                               autoShow: true,

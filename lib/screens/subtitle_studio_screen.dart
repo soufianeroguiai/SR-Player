@@ -146,6 +146,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
   Future<void> _autoAttach() async {
     final st = _settings;
     final prematched = widget.prematchedSubtitles ?? const <String, String>{};
+    final enabled = st.externalSubtitlesEnabled;
 
     for (final job in _jobs) {
       final explicitPath = prematched[job.video.path];
@@ -161,6 +162,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
           continue;
         }
       }
+
+      if (!enabled) continue;
 
       final found = SubtitleService.findSrt(job.video.path,
           extraFolder: st.subtitleFolder);
@@ -182,7 +185,6 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final st = _settings;
 
-    // ✅ تم إزالة allowMultiple للتوافق مع الإصدار 13.6.3
     final picked = await FilePicker.pickFiles(
       type: FileType.any,
     );
@@ -283,13 +285,12 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     final s = StudioStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final st = _settings;
-    
-    // ✅ تم إزالة allowMultiple للتوافق مع الإصدار 13.6.3
+
     final result = await FilePicker.pickFiles(
       type: FileType.any,
     );
     if (result == null || result.isEmpty) return;
-    
+
     for (final f in result) {
       final path = f.path;
       if (path == null) continue;

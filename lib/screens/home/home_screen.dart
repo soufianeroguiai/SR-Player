@@ -50,7 +50,6 @@ class _HomeScreenState extends State<HomeScreen>
     with TickerProviderStateMixin {
   int _currentIndex = 0;
 
-  // المجلد المفتوح داخل تبويب المجلدات (يبقى الشريط العائم ظاهراً)
   ({String path, String name})? _openFolder;
   final GlobalKey<FolderFilesScreenState> _folderKey =
       GlobalKey<FolderFilesScreenState>();
@@ -245,8 +244,6 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  // ── PIN / Private files ──
-
   void _setSubFilter(_LibrarySubFilter filter) {
     if (filter == _LibrarySubFilter.privateFile) {
       _onPrivateChipTapped();
@@ -324,8 +321,6 @@ class _HomeScreenState extends State<HomeScreen>
     });
   }
 
-  // ── Search & Sort ──
-
   Future<void> _openSearch(LibraryProvider lib, AppLocalizations t) async {
     await _searchController.forward();
     await _searchController.reverse();
@@ -352,7 +347,6 @@ class _HomeScreenState extends State<HomeScreen>
     return s.sortDesc ? sorted.reversed.toList() : sorted;
   }
 
-  /// ترتيب قائمة المجلدات (تبويب الملفات).
   void _showFoldersSortSheet() {
     final cs = Theme.of(context).colorScheme;
     final st = StreamStrings.of(context);
@@ -523,8 +517,6 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     ).whenComplete(() => _tuneController.reverse());
   }
-
-  // ── Selection Mode & Batch/Smart Actions ──
 
   void _toggleSelection(VideoItem video) {
     setState(() {
@@ -890,7 +882,10 @@ class _HomeScreenState extends State<HomeScreen>
       }
       final fileName = v.name.isNotEmpty ? v.name : v.path.split('/').last;
       final destPath = '${destDir.path}/$fileName';
-      if (destPath == v.path) continue;
+      if (destPath == v.path) {
+        okCount++;
+        continue;
+      }
       if (await File(destPath).exists()) {
         failCount++;
         continue;
@@ -1114,7 +1109,6 @@ class _HomeScreenState extends State<HomeScreen>
                                 },
                                 onHorizontalDragUpdate: (d) {
                                   final dx = d.localPosition.dx;
-                                  // السحب خارج نهاية الشريط = نحو زر الإعدادات
                                   final beyond =
                                       rtl ? dx < -4 : dx > total + 4;
                                   if (beyond != _navDragToSettings) {
@@ -2499,8 +2493,6 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 }
-
-// ═══════════════════════════ حوارات PIN ═══════════════════════════
 
 class _SetPinDialog extends StatefulWidget {
   final AppLocalizations t;

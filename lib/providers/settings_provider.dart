@@ -331,6 +331,17 @@ class SettingsProvider extends ChangeNotifier {
   bool _showSubtitlesByDefault = true;
   bool get showSubtitlesByDefault => _showSubtitlesByDefault;
 
+  /// الترجمات الخارجية: ملفات .srt / .ass / .ssa المجاورة للفيديو أو داخل
+  /// `subtitleFolder`. عند التعطيل يتوقف التحميل التلقائي والربط التلقائي
+  /// والدمج الدفعي عن قراءة هذه الملفات.
+  bool _externalSubtitlesEnabled = true;
+  bool get externalSubtitlesEnabled => _externalSubtitlesEnabled;
+  void setExternalSubtitlesEnabled(bool v) {
+    _externalSubtitlesEnabled = v;
+    notifyListeners();
+    _save();
+  }
+
   /// ربط ملفات الترجمة بالفيديوهات تلقائياً عند فتح مجلد (يعيد تسمية الترجمة
   /// لتطابق اسم الفيديو). مفعّل افتراضياً.
   bool _autoPairSubtitles = true;
@@ -495,6 +506,7 @@ class SettingsProvider extends ChangeNotifier {
           eqList.map((e) => double.tryParse(e) ?? 0.0).toList();
     }
     _showSubtitlesByDefault = p.getBool('showSubtitles') ?? true;
+    _externalSubtitlesEnabled = p.getBool('externalSubtitlesEnabled') ?? true;
     _autoPairSubtitles = p.getBool('autoPairSubtitles') ?? true;
     _subtitleFolder = p.getString('subtitleFolder') ?? '';
     _subtitleEncoding = p.getString('subtitleEncoding') ?? 'UTF-8';
@@ -613,6 +625,7 @@ class SettingsProvider extends ChangeNotifier {
     await p.setStringList(
         'equalizerBands', _equalizerBands.map((e) => e.toString()).toList());
     await p.setBool('showSubtitles', _showSubtitlesByDefault);
+    await p.setBool('externalSubtitlesEnabled', _externalSubtitlesEnabled);
     await p.setBool('autoPairSubtitles', _autoPairSubtitles);
     await p.setString('subtitleFolder', _subtitleFolder);
     await p.setString('subtitleEncoding', _subtitleEncoding);
@@ -719,6 +732,7 @@ class SettingsProvider extends ChangeNotifier {
     _resetVolumePerVideo = true;
     _equalizerBands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     _showSubtitlesByDefault = true;
+    _externalSubtitlesEnabled = true;
     _autoPairSubtitles = true;
     _subtitleFolder = '';
     _subtitleEncoding = 'UTF-8';
@@ -814,6 +828,8 @@ class SettingsProvider extends ChangeNotifier {
       'resetVolumePerVideo': _resetVolumePerVideo,
       'equalizerBands': _equalizerBands,
       'showSubtitlesByDefault': _showSubtitlesByDefault,
+      'externalSubtitlesEnabled': _externalSubtitlesEnabled,
+      'autoPairSubtitles': _autoPairSubtitles,
       'subtitleFolder': _subtitleFolder,
       'subtitleEncoding': _subtitleEncoding,
       'preferredSubtitleLanguage': _preferredSubtitleLanguage,
@@ -933,6 +949,9 @@ class SettingsProvider extends ChangeNotifier {
     _equalizerBands = read<List<double>>('equalizerBands', _equalizerBands);
     _showSubtitlesByDefault =
         read('showSubtitlesByDefault', _showSubtitlesByDefault);
+    _externalSubtitlesEnabled =
+        read('externalSubtitlesEnabled', _externalSubtitlesEnabled);
+    _autoPairSubtitles = read('autoPairSubtitles', _autoPairSubtitles);
     _subtitleFolder = read('subtitleFolder', _subtitleFolder);
     _subtitleEncoding = read('subtitleEncoding', _subtitleEncoding);
     _preferredSubtitleLanguage =

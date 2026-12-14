@@ -133,10 +133,6 @@ class _PlayerScreenState extends State<PlayerScreen>
       canSkip: () => _state.playlistVideos.length > 1,
     );
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _setOrientations();
-    });
-
     _enterFullscreen();
     _initAll();
   }
@@ -204,7 +200,6 @@ class _PlayerScreenState extends State<PlayerScreen>
       _hiddenFromSession.length,
       _showPlaylistEditor,
       _state.hasExternalSubtitle,
-      // المسار الحالي للصوت والترجمة: بدونهما لا تُحدَّث اللوحة بعد الاختيار
       _player.state.track.audio.id,
       _player.state.track.subtitle.id,
     ]);
@@ -400,8 +395,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
-  void _setOrientations() {}
-
   void _showLockMessage() {
     final t = AppLocalizations.of(context)!;
     if (!mounted) return;
@@ -538,6 +531,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Future<void> _loadSubtitleFromAdjacentFile() async {
     if (!_settingsProvider.showSubtitlesByDefault) return;
+    if (!_settingsProvider.externalSubtitlesEnabled) return;
     if (_state.autoSubtitleSelected && _state.showSubtitles) return;
     final srtPath = SubtitleService.findSrt(_currentVideo.path,
         extraFolder: _settingsProvider.subtitleFolder);

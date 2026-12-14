@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// غلاف قائمة بشريط تمرير عادي قابل للسحب (للتمرير السريع فقط):
-/// يظهر عند التمرير ويختفي، وتسحب مقبضه فتتحرك القائمة. لا حروف ولا فقاعات.
-///
-/// بقي الاسم والواجهة كما هما كي لا تتغير استدعاءاته؛ و[titles] لم تعد مستعملة.
+/// غلاف قائمة بشريط تمرير عادي قابل للسحب للتمرير السريع فقط.
+/// لا يعرض حروفاً ولا يتبع أي أبجدية؛ مجرد شريط تمرير بسيط.
 class AlphabetIndexedScroll extends StatefulWidget {
   final List<String> titles;
+  final bool enabled;
   final Widget Function(BuildContext context, ScrollController controller,
       Key? Function(int) keyFor) builder;
   final double topInset;
@@ -13,7 +12,8 @@ class AlphabetIndexedScroll extends StatefulWidget {
 
   const AlphabetIndexedScroll({
     super.key,
-    required this.titles,
+    this.titles = const [],
+    this.enabled = true,
     required this.builder,
     this.topInset = 8,
     this.bottomInset = 100,
@@ -38,8 +38,8 @@ class _AlphabetIndexedScrollState extends State<AlphabetIndexedScroll> {
     final mq = MediaQuery.of(context);
     final list = widget.builder(context, _controller, (_) => null);
 
-    // الهوامش تُضبط عبر MediaQuery كي لا يمتد المقبض تحت الشريط العائم،
-    // ثم نعيد الـ MediaQuery الأصلي للقائمة نفسها.
+    if (!widget.enabled) return list;
+
     return MediaQuery(
       data: mq.copyWith(
         padding: mq.padding.copyWith(

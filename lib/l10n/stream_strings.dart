@@ -366,4 +366,12 @@ class StreamStrings {
       'وضع الصوت فقط — يمكنك قفل الشاشة',
       'Audio only — you can lock the screen',
       "Audio uniquement — vous pouvez verrouiller l'écran");
+
+  // ── الترجمات الخارجية ──
+  String get externalSubtitlesOption =>
+      _t('الترجمات الخارجية', 'External subtitles', 'Sous-titres externes');
+  String get externalSubtitlesHint => _t(
+      'تحميل ملفات .srt / .ass / .ssa المجاورة للفيديو تلقائياً، وربطها عند الدمج',
+      'Auto-load .srt / .ass / .ssa files next to the video, and pair them during merge',
+      'Charger automatiquement les fichiers .srt / .ass / .ssa à côté de la vidéo');
 }

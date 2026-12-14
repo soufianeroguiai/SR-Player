@@ -8,7 +8,6 @@ import '../services/subtitle_encodings.dart';
 import '../services/subtitle_merge_service.dart';
 import '../services/subtitle_service.dart';
 
-/// دمج ملف ترجمة مع فيديو وحفظ النتيجة في المعرض.
 class SubtitleMergeScreen extends StatefulWidget {
   final String path;
   final String name;
@@ -35,11 +34,13 @@ class _SubtitleMergeScreenState extends State<SubtitleMergeScreen> {
     super.initState();
     final st = context.read<SettingsProvider>();
     _encoding = st.subtitleEncoding;
-    final found =
-        SubtitleService.findSrt(widget.path, extraFolder: st.subtitleFolder);
-    if (found != null) {
-      _subPath = found;
-      _reload();
+    if (st.externalSubtitlesEnabled) {
+      final found = SubtitleService.findSrt(widget.path,
+          extraFolder: st.subtitleFolder);
+      if (found != null) {
+        _subPath = found;
+        _reload();
+      }
     }
   }
 
@@ -102,7 +103,6 @@ class _SubtitleMergeScreenState extends State<SubtitleMergeScreen> {
             ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
-                // الفيديو
                 Card(
                   margin: EdgeInsets.zero,
                   child: ListTile(
@@ -112,8 +112,6 @@ class _SubtitleMergeScreenState extends State<SubtitleMergeScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
-                // ملف الترجمة
                 Card(
                   margin: EdgeInsets.zero,
                   child: Padding(
@@ -190,8 +188,6 @@ class _SubtitleMergeScreenState extends State<SubtitleMergeScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
-                // التأخير
                 Card(
                   margin: EdgeInsets.zero,
                   child: Padding(
@@ -221,8 +217,6 @@ class _SubtitleMergeScreenState extends State<SubtitleMergeScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
-                // النمط
                 SegmentedButton<bool>(
                   showSelectedIcon: false,
                   segments: [

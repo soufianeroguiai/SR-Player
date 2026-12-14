@@ -42,8 +42,6 @@ class PlayerControlService {
   Timer? _rewindTimer;
   List<VideoItem>? _preShuffleQueue;
 
-  /// قائمة تشغيل مخصّصة (مثل الفيديوهات المحددة في شاشة المجلد). تُضبط قبل
-  /// openVideo وتُلتقط عند أول بناء للطابور.
   static List<VideoItem>? pendingQueue;
   List<VideoItem>? _customQueue;
   final List<StreamSubscription> _playerSubscriptions = [];
@@ -59,6 +57,19 @@ class PlayerControlService {
     required this.context,
     this.onVideoChanged,
   });
+
+  /// hash ثابت (djb2) — نتجنب String.hashCode لأنه غير مضمون الاستقرار
+  /// عبر إصدارات Dart؛ فقدان مفاتيح حجم الصوت لكل فيديو بعد التحديث.
+  String _stableHash(String s) {
+    var h = 5381;
+    for (final c in s.codeUnits) {
+      h = ((h << 5) + h + c) & 0x7FFFFFFF;
+    }
+    return h.toRadixString(16).padLeft(8, '0');
+  }
+
+  String _volumeKeyFor(VideoItem v) =>
+      'player_volume_${_stableHash(v.path)}';
 
   void disposeTimers() {
     _saveTimer?.cancel();
@@ -377,8 +388,6 @@ class PlayerControlService {
 
   double get maxSpeed => settingsProvider.allowSpeedUpTo4x ? 4.0 : 2.0;
 
-  String _volumeKeyFor(VideoItem v) => 'player_volume_${v.path.hashCode}';
-
   Future<void> _applyVolumeForVideo(VideoItem v) async {
     if (!settingsProvider.rememberVolumePerVideo) return;
     _prefs ??= await SharedPreferences.getInstance();
@@ -509,7 +518,6 @@ class PlayerControlService {
         applyPreferredAudioLanguage();
       }));
 
-      // اختيار مسار صوت/ترجمة جديد: نُعلم الواجهة لتحديث اللوحة
       _playerSubscriptions.add(player.stream.track.listen((_) {
         state.notifyListeners();
       }));
@@ -634,7 +642,10 @@ class PlayerControlService {
         }
       }
 
-      if (s.stopAfterVideo) return;
+      if (s.stopAfterVideo) {
+        await player.pause();
+        return;
+      }
 
       final queue = state.playlistVideos;
       if (queue.isEmpty) return;

@@ -25,7 +25,6 @@ String _fixBidiLines(String text) {
   }).join('\n');
 }
 
-// ✅ دالة جديدة لنقل النقاط من بداية السطر إلى نهايته
 String _fixLeadingPunctuation(String text) {
   return text.split('\n').map((line) {
     final trimmed = line.trim();
@@ -83,7 +82,6 @@ class _SubtitleRendererState extends State<SubtitleRenderer> {
 
   @override
   Widget build(BuildContext context) {
-    // ✅ إصلاح العلامات قبل العرض
     final rawText = widget.currentEntry?.text ?? '';
     final displayText = _fixLeadingPunctuation(rawText);
 
@@ -138,10 +136,13 @@ class _SubtitleRendererState extends State<SubtitleRenderer> {
       textWidget = Container(
         padding: EdgeInsets.all(widget.settings.bgPadding),
         decoration: BoxDecoration(
-          color: widget.settings.bgColor.withValues(alpha: widget.settings.bgOpacity),
+          color: widget.settings.bgColor
+              .withValues(alpha: widget.settings.bgOpacity),
           borderRadius: BorderRadius.circular(radius),
           border: widget.settings.bgBorderWidth > 0
-              ? Border.all(color: widget.settings.bgBorderColor, width: widget.settings.bgBorderWidth)
+              ? Border.all(
+                  color: widget.settings.bgBorderColor,
+                  width: widget.settings.bgBorderWidth)
               : null,
         ),
         child: textWidget,
