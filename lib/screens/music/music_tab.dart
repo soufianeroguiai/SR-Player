@@ -1,11 +1,16 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/music_strings.dart';
 import '../../models/audio_item.dart';
+import '../../l10n/stream_strings.dart';
 import '../../providers/music_provider.dart';
+import '../../services/media_delete.dart';
 import '../../widgets/alphabet_scroll_bar.dart';
 import 'music_group_screen.dart';
 import 'music_widgets.dart';
@@ -17,13 +22,32 @@ enum _GroupKind { artists, albums, folders }
 /// تبويب الموسيقى: بحث، رقائق (الأغاني / المفضلة / القوائم / الفنانون /
 /// الألبومات / المجلدات)، ترتيب، تشغيل الكل والعشوائي، بنمط Material 3.
 class MusicTab extends StatefulWidget {
-  const MusicTab({super.key});
+  /// يُخبر الشاشة الرئيسية بوجود تحديد لإخفاء الشريط العائم.
+  final ValueNotifier<bool>? selectionNotifier;
+  const MusicTab({super.key, this.selectionNotifier});
 
   @override
-  State<MusicTab> createState() => _MusicTabState();
+  State<MusicTab> createState() => MusicTabState();
 }
 
-class _MusicTabState extends State<MusicTab> {
+class MusicTabState extends State<MusicTab> {
+  final Set<String> _selected = <String>{};
+
+  bool get hasSelection => _selected.isNotEmpty;
+
+  void clearSelection() {
+    if (_selected.isNotEmpty) setState(() => _selected.clear());
+  }
+
+  void _toggle(String path) {
+    setState(() {
+      if (!_selected.add(path)) _selected.remove(path);
+    });
+  }
+
+  List<AudioItem> _selectedSongs(MusicProvider music) =>
+      music.songs.where((s) => _selected.contains(s.path)).toList();
+
   final TextEditingController _search = TextEditingController();
   String _query = '';
   _MusicFilter _filter = _MusicFilter.all;
@@ -39,6 +63,8 @@ class _MusicTabState extends State<MusicTab> {
   @override
   void dispose() {
     _search.dispose();
+    final n = widget.selectionNotifier;
+    WidgetsBinding.instance.addPostFrameCallback((_) => n?.value = false);
     super.dispose();
   }
 
@@ -99,6 +125,13 @@ class _MusicTabState extends State<MusicTab> {
     final s = MusicStrings.of(context);
     final music = context.watch<MusicProvider>();
     final list = _songView ? _songsList(music) : const <AudioItem>[];
+    final selecting = _selected.isNotEmpty;
+    final notifier = widget.selectionNotifier;
+    if (notifier != null && notifier.value != selecting) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) notifier.value = selecting;
+      });
+    }
 
     final chips = <(_MusicFilter, String)>[
       (_MusicFilter.all, t.allSongsChip),
@@ -109,8 +142,15 @@ class _MusicTabState extends State<MusicTab> {
       (_MusicFilter.folders, t.foldersChip),
     ];
 
-    return Column(
+    return PopScope(
+      canPop: !selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) clearSelection();
+      },
+      child: Column(
       children: [
+        if (selecting) _buildSelectionHeader(cs, list, music),
+        if (!selecting)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Column(
@@ -258,8 +298,9 @@ class _MusicTabState extends State<MusicTab> {
           ),
         ),
         Expanded(child: _buildBody(context, cs, t, s, music, list)),
+        if (selecting) _buildSelectionBar(cs, music),
       ],
-    );
+    ));
   }
 
   Widget _emptyState(ColorScheme cs, IconData icon, String text,
@@ -357,7 +398,12 @@ class _MusicTabState extends State<MusicTab> {
             isFirst: i == 0,
             isLast: i == list.length - 1,
             isFavorite: music.isFavorite(song.path),
-            onTap: () => music.playQueue(list, i),
+            selected: _selected.contains(song.path),
+            selectionMode: _selected.isNotEmpty,
+            onLongPress: () => _toggle(song.path),
+            onTap: _selected.isNotEmpty
+                ? () => _toggle(song.path)
+                : () => music.playQueue(list, i),
             onPlayNext: () => music.playNextItem(song),
             onEnqueue: () => music.enqueue(song),
             onToggleFavorite: () => music.toggleFavorite(song.path),
@@ -367,6 +413,213 @@ class _MusicTabState extends State<MusicTab> {
         },
       )),
     );
+  }
+
+  // ───────────── التحديد ─────────────
+
+  Widget _buildSelectionHeader(
+      ColorScheme cs, List<AudioItem> list, MusicProvider music) {
+    final st = StreamStrings.of(context);
+    final all = list.isNotEmpty && list.every((e) => _selected.contains(e.path));
+    return Material(
+      color: cs.primaryContainer,
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      child: SafeArea(
+        bottom: false,
+        child: SizedBox(
+          height: 60,
+          child: Row(children: [
+            IconButton(
+              icon: Icon(Icons.close_rounded, color: cs.onPrimaryContainer),
+              onPressed: clearSelection,
+            ),
+            Expanded(
+              child: Text(
+                st.batchSelectedCount(_selected.length, music.songs.length),
+                style: TextStyle(
+                    color: cs.onPrimaryContainer,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600),
+              ),
+            ),
+            IconButton(
+              icon: Icon(
+                  all ? Icons.deselect_rounded : Icons.select_all_rounded,
+                  color: cs.onPrimaryContainer),
+              onPressed: () => setState(() {
+                if (all) {
+                  _selected.clear();
+                } else {
+                  _selected.addAll(list.map((e) => e.path));
+                }
+              }),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSelectionBar(ColorScheme cs, MusicProvider music) {
+    Widget item(IconData icon, String label, VoidCallback onTap,
+        {bool active = false}) {
+      final fg = active ? cs.primary : cs.onSurface;
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, color: fg, size: 22),
+              const SizedBox(height: 3),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: fg,
+                      fontSize: 11.5,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    final songs = _selectedSongs(music);
+    final allFav = songs.isNotEmpty && songs.every((e) => music.isFavorite(e.path));
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+        child: Material(
+          color: cs.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(28),
+          elevation: 3,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+              item(Symbols.play_arrow_rounded, 'Play', () {
+                if (songs.isEmpty) return;
+                clearSelection();
+                music.playQueue(songs, 0);
+              }),
+              item(Symbols.playlist_add_rounded, 'Playlist', () {
+                final paths = songs.map((e) => e.path).toList();
+                clearSelection();
+                showAddToPlaylistSheet(context, paths);
+              }),
+              item(
+                  allFav
+                      ? Symbols.favorite_rounded
+                      : Symbols.favorite_border_rounded,
+                  'Favorites', () async {
+                final makeFav = !allFav;
+                clearSelection();
+                for (final e in songs) {
+                  if (makeFav != music.isFavorite(e.path)) {
+                    await music.toggleFavorite(e.path);
+                  }
+                }
+              }, active: allFav),
+              item(Symbols.share_rounded, 'Share', () {
+                final files = songs.map((e) => XFile(e.path)).toList();
+                clearSelection();
+                Share.shareXFiles(files);
+              }),
+              item(Symbols.more_horiz_rounded, 'More',
+                  () => _showSelectionMore(cs, music, songs)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showSelectionMore(
+      ColorScheme cs, MusicProvider music, List<AudioItem> songs) {
+    Widget tile(IconData icon, String label, VoidCallback onTap,
+        {Color? color}) {
+      return ListTile(
+        leading: Icon(icon, color: color),
+        title: Text(label, style: TextStyle(color: color)),
+        onTap: () {
+          Navigator.pop(context);
+          onTap();
+        },
+      );
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: cs.surfaceContainer,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            tile(Symbols.queue_play_next_rounded, 'Play next', () async {
+              clearSelection();
+              for (final e in songs.reversed) {
+                await music.playNextItem(e);
+              }
+            }),
+            tile(Symbols.playlist_play_rounded, 'Add to queue', () async {
+              clearSelection();
+              for (final e in songs) {
+                await music.enqueue(e);
+              }
+            }),
+            tile(Symbols.delete_rounded, 'Delete', () => _deleteSongs(music, songs),
+                color: cs.error),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteSongs(MusicProvider music, List<AudioItem> songs) async {
+    final st = StreamStrings.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.delete_outline_rounded, color: cs.error),
+        title: Text(st.actDeleteConfirmTitle),
+        content: Text(songs.length == 1
+            ? songs.first.title
+            : st.actDeleteConfirmBody(songs.length)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false), child: Text(st.cancel)),
+          FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: cs.error, foregroundColor: cs.onError),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(st.actDelete)),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    clearSelection();
+
+    // مباشرةً أولاً، ثم نافذة تأكيد النظام لما لا يملك التطبيق صلاحية حذفه
+    for (final e in songs) {
+      try {
+        await File(e.path).delete();
+      } on FileSystemException {}
+    }
+    final left = songs.where((e) => File(e.path).existsSync()).toList();
+    if (left.isNotEmpty) {
+      await MediaDelete.request(left.map((e) => e.path).toList());
+    }
+    final removed = songs.where((e) => !File(e.path).existsSync()).length;
+    unawaited(music.scan());
+    messenger.showSnackBar(SnackBar(content: Text(st.actDeletedCount(removed))));
   }
 
   // ───────────── الفنانون / الألبومات / المجلدات ─────────────

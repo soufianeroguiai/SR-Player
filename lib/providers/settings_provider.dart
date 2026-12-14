@@ -26,6 +26,7 @@ class SettingsProvider extends ChangeNotifier {
   void setSortDesc(bool v) { _sortDesc = v; notifyListeners(); _save(); }
   void setLibraryGridView(bool v) { _libraryGridView = v; notifyListeners(); _save(); }
   void setFoldersGridView(bool v) { _foldersGridView = v; notifyListeners(); _save(); }
+  void setFoldersSort(String by, bool desc) { _foldersSortBy = by; _foldersSortDesc = desc; notifyListeners(); _save(); }
   void setRecentGridView(bool v) { _recentGridView = v; notifyListeners(); _save(); }
   void setHwDecoderMode(String v) { _hwDecoderMode = v; notifyListeners(); _save(); }
   void setColorFormat(String v) { _colorFormat = v; notifyListeners(); _save(); }
@@ -367,6 +368,12 @@ class SettingsProvider extends ChangeNotifier {
   bool _foldersGridView = false;
   bool get foldersGridView => _foldersGridView;
 
+  /// ترتيب قائمة المجلدات: name | count | size | date
+  String _foldersSortBy = 'name';
+  bool _foldersSortDesc = false;
+  String get foldersSortBy => _foldersSortBy;
+  bool get foldersSortDesc => _foldersSortDesc;
+
   bool _recentGridView = false;
   bool get recentGridView => _recentGridView;
 
@@ -499,6 +506,8 @@ class SettingsProvider extends ChangeNotifier {
     _sortDesc = p.getBool('sortDesc') ?? true;
     _libraryGridView = p.getBool('libraryGridView') ?? false;
     _foldersGridView = p.getBool('foldersGridView') ?? false;
+    _foldersSortBy = p.getString('foldersSortBy') ?? 'name';
+    _foldersSortDesc = p.getBool('foldersSortDesc') ?? false;
     _recentGridView = p.getBool('recentGridView') ?? false;
     _themeSeedColorValue = p.getInt('themeSeedColorValue') ?? 0xFF6750A4;
     _silentResume = p.getBool('silentResume') ?? false;
@@ -615,6 +624,8 @@ class SettingsProvider extends ChangeNotifier {
     await p.setBool('sortDesc', _sortDesc);
     await p.setBool('libraryGridView', _libraryGridView);
     await p.setBool('foldersGridView', _foldersGridView);
+    await p.setString('foldersSortBy', _foldersSortBy);
+    await p.setBool('foldersSortDesc', _foldersSortDesc);
     await p.setBool('recentGridView', _recentGridView);
     await p.setInt('themeSeedColorValue', _themeSeedColorValue);
     await p.setBool('silentResume', _silentResume);

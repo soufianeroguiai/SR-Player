@@ -225,6 +225,9 @@ class MusicSongTile extends StatelessWidget {
   final VoidCallback onAddToPlaylist;
   final VoidCallback? onRemoveFromList;
   final AppLocalizations t;
+  final bool selected;
+  final bool selectionMode;
+  final VoidCallback? onLongPress;
 
   const MusicSongTile({
     super.key,
@@ -241,6 +244,9 @@ class MusicSongTile extends StatelessWidget {
     required this.onAddToPlaylist,
     this.onRemoveFromList,
     required this.t,
+    this.selected = false,
+    this.selectionMode = false,
+    this.onLongPress,
   });
 
   (Color, Color) _artColors(ColorScheme cs) {
@@ -261,7 +267,9 @@ class MusicSongTile extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final s = MusicStrings.of(context);
     final (artBg, artFg) = _artColors(cs);
-    final bg = isCurrent ? cs.primaryContainer : cs.surfaceContainerHigh;
+    final bg = selected
+        ? cs.secondaryContainer
+        : (isCurrent ? cs.primaryContainer : cs.surfaceContainerHigh);
     final fg = isCurrent ? cs.onPrimaryContainer : cs.onSurface;
     final sub = isCurrent ? cs.primary : cs.onSurfaceVariant;
 
@@ -281,6 +289,7 @@ class MusicSongTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 62),
             child: Padding(
@@ -339,6 +348,18 @@ class MusicSongTile extends StatelessWidget {
                   if (isFavorite)
                     Icon(Symbols.favorite_rounded,
                         size: 18, fill: 1, color: cs.tertiary),
+                  if (selectionMode)
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Icon(
+                        selected
+                            ? Symbols.check_circle_rounded
+                            : Symbols.radio_button_unchecked_rounded,
+                        fill: selected ? 1 : 0,
+                        color: selected ? cs.primary : sub,
+                      ),
+                    )
+                  else
                   PopupMenuButton<SongAction>(
                     icon: Icon(Symbols.more_vert_rounded, color: sub),
                     onSelected: (a) {

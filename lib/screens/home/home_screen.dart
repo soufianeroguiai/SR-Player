@@ -55,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen>
   final GlobalKey<FolderFilesScreenState> _folderKey =
       GlobalKey<FolderFilesScreenState>();
   final ValueNotifier<bool> _folderSelecting = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _musicSelecting = ValueNotifier<bool>(false);
   bool _navDragToSettings = false;
 
   void _openFolderInTab(String path, String name) {
@@ -142,6 +143,7 @@ class _HomeScreenState extends State<HomeScreen>
     _searchController.dispose();
     _showFabTimer?.cancel();
     _folderSelecting.dispose();
+    _musicSelecting.dispose();
     super.dispose();
   }
 
@@ -348,6 +350,56 @@ class _HomeScreenState extends State<HomeScreen>
         sorted.sort((a, b) => a.modified.compareTo(b.modified));
     }
     return s.sortDesc ? sorted.reversed.toList() : sorted;
+  }
+
+  /// ترتيب قائمة المجلدات (تبويب الملفات).
+  void _showFoldersSortSheet() {
+    final cs = Theme.of(context).colorScheme;
+    final st = StreamStrings.of(context);
+    final settings = context.read<SettingsProvider>();
+
+    Widget opt(String key, IconData icon, String label) {
+      final active = settings.foldersSortBy == key;
+      return ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        leading: Icon(icon, color: active ? cs.primary : cs.onSurfaceVariant),
+        title: Text(label,
+            style: TextStyle(
+                fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+                color: active ? cs.primary : cs.onSurface)),
+        trailing: active
+            ? Icon(
+                settings.foldersSortDesc
+                    ? Icons.arrow_downward_rounded
+                    : Icons.arrow_upward_rounded,
+                color: cs.primary)
+            : null,
+        onTap: () {
+          Navigator.pop(context);
+          settings.setFoldersSort(
+              key, active ? !settings.foldersSortDesc : false);
+        },
+      );
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: cs.surfaceContainer,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            opt('name', Icons.sort_by_alpha_rounded, st.sortByName),
+            opt('count', Icons.video_library_rounded, st.sortByCount),
+            opt('size', Icons.data_usage_rounded, st.sortBySize),
+            opt('date', Icons.calendar_today_rounded, st.sortByDate),
+          ]),
+        ),
+      ),
+    );
   }
 
   void _onSortButtonPressed() {
@@ -1260,7 +1312,7 @@ class _HomeScreenState extends State<HomeScreen>
   Widget _sortActionPill(ColorScheme cs) {
     return InkWell(
       borderRadius: BorderRadius.circular(14),
-      onTap: _onSortButtonPressed,
+      onTap: _currentIndex == 1 ? _showFoldersSortSheet : _onSortButtonPressed,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
@@ -1483,6 +1535,16 @@ class _HomeScreenState extends State<HomeScreen>
                       ),
                     ),
                   ),
+                ],
+              ),
+            ],
+            if (_currentIndex == 1 && !inPrivateMode) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _gridTogglePill(cs, settings),
+                  const SizedBox(width: 6),
+                  _sortActionPill(cs),
                 ],
               ),
             ],
@@ -1772,7 +1834,12 @@ class _HomeScreenState extends State<HomeScreen>
         appBar: isSelectionMode ? _buildSelectionAppBar(lib.videos) : null,
         body: Column(children: [
           if (!isSelectionMode && !showingFolder)
-            _buildExpressiveHeader(cs, t, lib, settings),
+            ValueListenableBuilder<bool>(
+              valueListenable: _musicSelecting,
+              builder: (_, musicSel, __) => (musicSel && _currentIndex == 2)
+                  ? const SizedBox.shrink()
+                  : _buildExpressiveHeader(cs, t, lib, settings),
+            ),
           Expanded(
               child: Padding(
             padding: EdgeInsets.only(
@@ -1806,7 +1873,9 @@ class _HomeScreenState extends State<HomeScreen>
                               _transferVideosDialog(l, move: move),
                         )
                       : _buildFoldersTab(lib, settings, t),
-                  _musicVisited ? const MusicTab() : const SizedBox.shrink(),
+                  _musicVisited
+                      ? MusicTab(selectionNotifier: _musicSelecting)
+                      : const SizedBox.shrink(),
                 ],
               ),
             ),
@@ -1814,11 +1883,13 @@ class _HomeScreenState extends State<HomeScreen>
         ]),
         bottomNavigationBar: isSelectionMode
             ? _buildSelectionBottomBar()
-            : ValueListenableBuilder<bool>(
-                valueListenable: _folderSelecting,
-                builder: (_, selecting, __) => (selecting && showingFolder)
-                    ? const SizedBox.shrink()
-                    : _buildFloatingNavBar(),
+            : ListenableBuilder(
+                listenable: Listenable.merge([_folderSelecting, _musicSelecting]),
+                builder: (_, __) =>
+                    ((_folderSelecting.value && showingFolder) ||
+                            (_musicSelecting.value && _currentIndex == 2))
+                        ? const SizedBox.shrink()
+                        : _buildFloatingNavBar(),
               ),
       ),
     );
@@ -1831,6 +1902,8 @@ class _HomeScreenState extends State<HomeScreen>
         child: FoldersTab(
             byFolder: lib.byFolder,
             gridView: settings.foldersGridView,
+            sortBy: settings.foldersSortBy,
+            sortDesc: settings.foldersSortDesc,
             onTap: (folder) {
               final sample = lib.videos
                   .where((v) => v.folder == folder)

@@ -352,6 +352,9 @@ class StreamStrings {
   String get actSearch => _t('بحث', 'Search', 'Rechercher');
   String get actNoResults => _t('لا توجد نتائج', 'No results', 'Aucun résultat');
 
+  String actDeletedCount(int n) => _t('تم حذف $n', '$n deleted', '$n supprimé(s)');
+  String get sortByCount => _t('عدد الفيديوهات', 'Video count', 'Nombre de vidéos');
+
   // ── وضع الصوت فقط ──
   String get audioOnlyTitle =>
       _t('وضع الصوت فقط', 'Audio only', 'Audio uniquement');

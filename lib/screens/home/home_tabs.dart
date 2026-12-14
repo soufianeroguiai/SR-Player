@@ -573,6 +573,8 @@ class FoldersTab extends StatelessWidget {
   final void Function(String) onTap;
   final void Function(String folderName, List<VideoItem> videos)? onMore;
   final bool gridView;
+  final String sortBy; // name | count | size | date
+  final bool sortDesc;
   final AppLocalizations t;
 
   const FoldersTab({
@@ -581,13 +583,28 @@ class FoldersTab extends StatelessWidget {
     required this.onTap,
     this.onMore,
     this.gridView = false,
+    this.sortBy = 'name',
+    this.sortDesc = false,
     required this.t,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final keys = byFolder.keys.toList()..sort();
+    final keys = byFolder.keys.toList();
+    int sizeOf(List<VideoItem> l) => l.fold<int>(0, (a, v) => a + v.size);
+    DateTime newest(List<VideoItem> l) =>
+        l.map((v) => v.modified).reduce((x, y) => x.isAfter(y) ? x : y);
+    keys.sort((a, b) {
+      final va = byFolder[a]!, vb = byFolder[b]!;
+      final r = switch (sortBy) {
+        'count' => va.length.compareTo(vb.length),
+        'size' => sizeOf(va).compareTo(sizeOf(vb)),
+        'date' => newest(va).compareTo(newest(vb)),
+        _ => a.toLowerCase().compareTo(b.toLowerCase()),
+      };
+      return sortDesc ? -r : r;
+    });
     if (keys.isEmpty) {
       return EmptyState(t.noFoldersFound, Symbols.folder_off_rounded, t);
     }
