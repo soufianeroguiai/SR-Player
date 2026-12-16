@@ -196,4 +196,33 @@ class BatchRenameStrings {
       'نجح: $ok · فشل: $fail',
       'Succeeded: $ok · Failed: $fail',
       'Réussis : $ok · Échoués : $fail');
+
+  // ── أوراق الاختيار والحوارات ──
+  String get sheetPatternTitle =>
+      _t('اختر نمط التسمية', 'Select Rename Pattern', 'Choisir le modèle');
+  String get sheetSortTitle =>
+      _t('ترتيب الملفات', 'Sort Files', 'Trier les fichiers');
+  String get sheetFormatTitle =>
+      _t('صيغة الاسم', 'Name Format', 'Format du nom');
+  String get tagIncDesc => _t('رقم تسلسلي (01، 02، 03...)',
+      'Sequential number (01, 02, 03...)', 'Numéro séquentiel (01, 02, 03...)');
+  String get tagSeasonEpisodeDesc => _t('الموسم والحلقة (S01 - E01)',
+      'Season and Episode (S01 - E01)', 'Saison et épisode (S01 - E01)');
+  String get tagCustomTitle => _t('مخصص...', 'Custom...', 'Personnalisé...');
+  String get tagCustomDesc => _t('اكتب صيغتك الخاصة', 'Write your own format',
+      'Écrivez votre propre format');
+  String get customFormatDialogTitle =>
+      _t('صيغة مخصصة', 'Custom Format', 'Format personnalisé');
+  String get customFormatDialogHint =>
+      _t('مثال: S01E01', 'e.g., S01E01', 'ex : S01E01');
+  String get customFormatDialogHelp => _t(
+      'استخدم <Season> للموسم و<Episode> للحلقة و<Inc Nr> للتسلسل',
+      'Use <Season> for season, <Episode> for episode, <Inc Nr> for sequence',
+      'Utilisez <Season> pour la saison, <Episode> pour l\'épisode, <Inc Nr> pour la séquence');
+  String get showNameEnterHint => _t('اكتب اسم المسلسل هنا...',
+      'Enter show name here...', 'Saisissez le nom de la série...');
+  String get patternTooltip =>
+      _t('نمط التسمية', 'Rename Pattern', 'Modèle de nom');
+  String get undo => _t('تراجع', 'Undo', 'Annuler');
+  String get save => _t('حفظ', 'Save', 'Enregistrer');
 }

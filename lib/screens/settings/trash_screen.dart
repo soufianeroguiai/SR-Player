@@ -44,17 +44,19 @@ class _TrashScreenState extends State<TrashScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        icon: const Icon(Symbols.delete_forever_rounded),
         title: Text(t.trashDeleteForever),
         content: Text(t.trashDeleteForeverConfirm),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: Text(t.cancel)),
-          TextButton(
+          FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(t.delete,
-                  style: TextStyle(
-                      color: Theme.of(ctx).colorScheme.error))),
+              style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(ctx).colorScheme.error,
+                  foregroundColor: Theme.of(ctx).colorScheme.onError),
+              child: Text(t.delete)),
         ],
       ),
     );
@@ -71,17 +73,19 @@ class _TrashScreenState extends State<TrashScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        icon: const Icon(Symbols.delete_sweep_rounded),
         title: Text(t.trashEmptyTrash),
         content: Text(t.trashEmptyTrashConfirm(count)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: Text(t.cancel)),
-          TextButton(
+          FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(t.delete,
-                  style: TextStyle(
-                      color: Theme.of(ctx).colorScheme.error))),
+              style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(ctx).colorScheme.error,
+                  foregroundColor: Theme.of(ctx).colorScheme.onError),
+              child: Text(t.delete)),
         ],
       ),
     );
@@ -127,27 +131,42 @@ class _TrashScreenState extends State<TrashScreen> {
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                    child: Row(
-                      children: [
-                        Icon(Symbols.delete_rounded,
-                            size: 16, color: cs.onSurfaceVariant),
-                        const SizedBox(width: 6),
-                        Text(
-                          t.trashItemCount(items.length, sizeStr),
-                          style: TextStyle(
-                              color: cs.onSurfaceVariant,
-                              fontSize: 12),
+                    padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 12),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: cs.secondaryContainer,
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                      ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Symbols.delete_rounded,
+                                size: 18, color: cs.onSecondaryContainer),
+                            const SizedBox(width: 8),
+                            Text(
+                              t.trashItemCount(items.length, sizeStr),
+                              style: TextStyle(
+                                  color: cs.onSecondaryContainer,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                   Expanded(
                     child: ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
                       itemCount: items.length,
                       itemBuilder: (_, i) => _TrashTile(
                         item: items[i],
+                        first: i == 0,
+                        last: i == items.length - 1,
                         onRestore: () => _restore(items[i]),
                         onDeleteForever: () => _deleteForever(items[i]),
                       ),
@@ -210,11 +229,15 @@ class _EmptyTrashView extends StatelessWidget {
 
 class _TrashTile extends StatelessWidget {
   final TrashItem item;
+  final bool first;
+  final bool last;
   final VoidCallback onRestore;
   final VoidCallback onDeleteForever;
 
   const _TrashTile({
     required this.item,
+    required this.first,
+    required this.last,
     required this.onRestore,
     required this.onDeleteForever,
   });
@@ -224,78 +247,70 @@ class _TrashTile extends StatelessWidget {
     final t = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: EdgeInsets.only(bottom: last ? 0 : 3),
       child: Material(
         color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(first ? 28 : 8),
+          bottom: Radius.circular(last ? 28 : 8),
+        ),
         clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(Symbols.video_file_rounded,
-                    color: cs.onSurfaceVariant, size: 24),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      item.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: cs.onSurface,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${item.formattedSize}  •  ${item.formattedDate}',
-                      style: TextStyle(
-                          color: cs.onSurfaceVariant, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              PopupMenuButton<String>(
-                icon: Icon(Symbols.more_vert_rounded,
-                    color: cs.onSurfaceVariant),
-                onSelected: (v) {
-                  if (v == 'restore') onRestore();
-                  if (v == 'delete') onDeleteForever();
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'restore',
-                    child: Row(children: [
-                      const Icon(Symbols.restore_rounded, size: 20),
-                      const SizedBox(width: 12),
-                      Text(t.trashRestore),
-                    ]),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 72),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 10, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: cs.errorContainer.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(17),
                   ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Row(children: [
-                      Icon(Symbols.delete_forever_rounded,
-                          size: 20, color: cs.error),
-                      const SizedBox(width: 12),
-                      Text(t.trashDeleteForever,
-                          style: TextStyle(color: cs.error)),
-                    ]),
+                  child: Icon(Symbols.video_file_rounded,
+                      color: cs.onErrorContainer, size: 23),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: cs.onSurface,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${item.formattedSize}  •  ${item.formattedDate}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: cs.onSurfaceVariant, fontSize: 12.5),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(width: 4),
+                IconButton.filledTonal(
+                  tooltip: t.trashRestore,
+                  onPressed: onRestore,
+                  icon: const Icon(Symbols.restore_rounded, size: 22),
+                ),
+                IconButton(
+                  tooltip: t.trashDeleteForever,
+                  onPressed: onDeleteForever,
+                  color: cs.error,
+                  icon: const Icon(Symbols.delete_forever_rounded, size: 22),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import '../l10n/stream_strings.dart';
 import '../providers/settings_provider.dart';
 import '../services/subtitle_encodings.dart';
 import '../services/subtitle_merge_service.dart';
 import '../services/subtitle_service.dart';
+import '../widgets/expressive_header.dart';
 
 class SubtitleMergeScreen extends StatefulWidget {
   final String path;
@@ -87,173 +89,305 @@ class _SubtitleMergeScreenState extends State<SubtitleMergeScreen> {
         SnackBar(content: Text(ok ? s.mergeDone : s.mergeFailed)));
   }
 
+  Widget _card(ColorScheme cs, {required Widget child, EdgeInsets? padding}) {
+    return Container(
+      width: double.infinity,
+      padding: padding ?? const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _iconBox(IconData icon, Color bg, Color fg) {
+    return Container(
+      width: 46,
+      height: 46,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(17),
+      ),
+      child: Icon(icon, size: 23, color: fg),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = StreamStrings.of(context);
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final subName = _subPath?.split('/').last;
+    final canMerge = _entries.isNotEmpty && !_merging;
 
     return PopScope(
       canPop: !_merging,
       child: Scaffold(
-        appBar: AppBar(title: Text(s.menuMergeSubs)),
         body: Stack(
           children: [
-            ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            Column(
               children: [
-                Card(
-                  margin: EdgeInsets.zero,
-                  child: ListTile(
-                    leading: const Icon(Icons.movie_rounded),
-                    title: Text(widget.name,
-                        maxLines: 2, overflow: TextOverflow.ellipsis),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          const Icon(Icons.subtitles_rounded),
-                          const SizedBox(width: 12),
+                ExpressiveHeader(title: s.menuMergeSubs),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    children: [
+                      // الفيديو
+                      _card(
+                        cs,
+                        child: Row(children: [
+                          _iconBox(Symbols.movie_rounded,
+                              cs.tertiaryContainer, cs.onTertiaryContainer),
+                          const SizedBox(width: 14),
                           Expanded(
-                            child: Text(subName ?? s.noSubtitle,
+                            child: Text(widget.name,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: tt.bodyLarge),
+                                style: TextStyle(
+                                    color: cs.onSurface,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600)),
                           ),
-                          FilledButton.tonal(
-                              onPressed: _merging ? null : _pick,
-                              child: Text(s.pickSubtitle)),
                         ]),
-                        if (_subPath != null) ...[
-                          const SizedBox(height: 12),
-                          Row(children: [
-                            Text(s.encodingLabel),
-                            const SizedBox(width: 12),
-                            DropdownButton<String>(
-                              value: SubtitleEncodings.supportedNames
-                                      .contains(_encoding)
-                                  ? _encoding
-                                  : 'UTF-8',
-                              items: [
-                                for (final e in SubtitleEncodings.supportedNames)
-                                  DropdownMenuItem(value: e, child: Text(e)),
-                              ],
-                              onChanged: (v) {
-                                if (v == null) return;
-                                setState(() => _encoding = v);
-                                _reload();
-                              },
-                            ),
-                          ]),
-                          const SizedBox(height: 8),
-                          if (_loading)
-                            const LinearProgressIndicator()
-                          else if (_entries.isEmpty)
-                            Text(s.previewEmpty,
-                                style: tt.bodySmall?.copyWith(color: cs.error))
-                          else
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: cs.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  for (final e in _entries.take(3))
-                                    Padding(
-                                      padding:
-                                          const EdgeInsets.symmetric(vertical: 2),
-                                      child: Text(e.text.replaceAll('\n', ' '),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: tt.bodyMedium),
-                                    ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Row(children: [
-                      const Icon(Icons.timer_outlined),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text(s.delayLabel)),
-                      IconButton(
-                        icon: const Icon(Icons.remove_rounded),
-                        onPressed: () => setState(() => _offsetSec -= 0.5),
                       ),
-                      SizedBox(
-                        width: 64,
-                        child: Text(
-                          '${_offsetSec >= 0 ? '+' : ''}${_offsetSec.toStringAsFixed(1)}s',
-                          textAlign: TextAlign.center,
-                          style: tt.titleSmall,
+                      const SizedBox(height: 12),
+
+                      // الترجمة
+                      _card(
+                        cs,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              _iconBox(Symbols.subtitles_rounded,
+                                  cs.primaryContainer, cs.onPrimaryContainer),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Text(subName ?? s.noSubtitle,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        color: cs.onSurface, fontSize: 14.5)),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton.tonal(
+                                onPressed: _merging ? null : _pick,
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 18),
+                                  shape: const StadiumBorder(),
+                                ),
+                                child: Text(s.pickSubtitle),
+                              ),
+                            ]),
+                            if (_subPath != null) ...[
+                              const SizedBox(height: 14),
+                              Row(children: [
+                                Text(s.encodingLabel,
+                                    style: TextStyle(
+                                        color: cs.onSurfaceVariant,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600)),
+                                const SizedBox(width: 12),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16),
+                                  decoration: BoxDecoration(
+                                    color: cs.secondaryContainer,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: DropdownButtonHideUnderline(
+                                    child: DropdownButton<String>(
+                                      borderRadius: BorderRadius.circular(20),
+                                      dropdownColor: cs.surfaceContainerHigh,
+                                      style: TextStyle(
+                                          color: cs.onSecondaryContainer,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 14),
+                                      value: SubtitleEncodings.supportedNames
+                                              .contains(_encoding)
+                                          ? _encoding
+                                          : 'UTF-8',
+                                      items: [
+                                        for (final e
+                                            in SubtitleEncodings.supportedNames)
+                                          DropdownMenuItem(
+                                              value: e,
+                                              child: Text(e,
+                                                  style: TextStyle(
+                                                      color: cs.onSurface))),
+                                      ],
+                                      onChanged: (v) {
+                                        if (v == null) return;
+                                        setState(() => _encoding = v);
+                                        _reload();
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              ]),
+                              const SizedBox(height: 12),
+                              if (_loading)
+                                const ClipRRect(
+                                  borderRadius:
+                                      BorderRadius.all(Radius.circular(8)),
+                                  child: LinearProgressIndicator(minHeight: 6),
+                                )
+                              else if (_entries.isEmpty)
+                                Text(s.previewEmpty,
+                                    style: tt.bodySmall
+                                        ?.copyWith(color: cs.error))
+                              else
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: cs.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      for (final e in _entries.take(3))
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              vertical: 2),
+                                          child: Text(
+                                              e.text.replaceAll('\n', ' '),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: tt.bodyMedium),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ],
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.add_rounded),
-                        onPressed: () => setState(() => _offsetSec += 0.5),
+                      const SizedBox(height: 12),
+
+                      // التأخير
+                      _card(
+                        cs,
+                        padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+                        child: Row(children: [
+                          _iconBox(Symbols.timer_rounded,
+                              cs.secondaryContainer, cs.onSecondaryContainer),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(s.delayLabel,
+                                style: TextStyle(
+                                    color: cs.onSurface,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w600)),
+                          ),
+                          IconButton.filledTonal(
+                            icon: const Icon(Symbols.remove_rounded),
+                            onPressed: () => setState(() => _offsetSec -= 0.5),
+                          ),
+                          SizedBox(
+                            width: 68,
+                            child: Text(
+                              '${_offsetSec >= 0 ? '+' : ''}${_offsetSec.toStringAsFixed(1)}s',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  color: cs.primary,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          IconButton.filledTonal(
+                            icon: const Icon(Symbols.add_rounded),
+                            onPressed: () => setState(() => _offsetSec += 0.5),
+                          ),
+                        ]),
                       ),
-                    ]),
+                      const SizedBox(height: 12),
+
+                      // النمط واللغة
+                      _card(
+                        cs,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SegmentedButton<bool>(
+                              showSelectedIcon: false,
+                              segments: [
+                                ButtonSegment(
+                                    value: false, label: Text(s.modeSoft)),
+                                ButtonSegment(
+                                    value: true, label: Text(s.modeBurn)),
+                              ],
+                              selected: {_burn},
+                              onSelectionChanged: (v) =>
+                                  setState(() => _burn = v.first),
+                            ),
+                            const SizedBox(height: 10),
+                            Padding(
+                              padding:
+                                  const EdgeInsetsDirectional.only(start: 4),
+                              child: Text(_burn ? s.modeBurnHint : s.modeSoftHint,
+                                  style: tt.bodySmall
+                                      ?.copyWith(color: cs.onSurfaceVariant)),
+                            ),
+                            AnimatedSize(
+                              duration: const Duration(milliseconds: 260),
+                              curve: Curves.easeInOut,
+                              alignment: Alignment.topCenter,
+                              child: _burn
+                                  ? const SizedBox(width: double.infinity)
+                                  : Padding(
+                                      padding: const EdgeInsets.only(top: 14),
+                                      child: Row(children: [
+                                        Text(s.langLabel,
+                                            style: TextStyle(
+                                                color: cs.onSurfaceVariant,
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w600)),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: SegmentedButton<int>(
+                                            showSelectedIcon: false,
+                                            segments: [
+                                              ButtonSegment(
+                                                  value: 0,
+                                                  label: Text(s.langAr)),
+                                              const ButtonSegment(
+                                                  value: 1,
+                                                  label: Text('English')),
+                                              const ButtonSegment(
+                                                  value: 2,
+                                                  label: Text('Français')),
+                                            ],
+                                            selected: {_langIdx},
+                                            onSelectionChanged: (v) => setState(
+                                                () => _langIdx = v.first),
+                                          ),
+                                        ),
+                                      ]),
+                                    ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      FilledButton.icon(
+                        onPressed: canMerge ? _merge : null,
+                        icon: const Icon(Symbols.merge_type_rounded),
+                        label: Text(s.mergeAction),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(56),
+                          shape: const StadiumBorder(),
+                          textStyle: const TextStyle(
+                              fontSize: 15.5, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 12),
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(value: false, label: Text(s.modeSoft)),
-                    ButtonSegment(value: true, label: Text(s.modeBurn)),
-                  ],
-                  selected: {_burn},
-                  onSelectionChanged: (v) => setState(() => _burn = v.first),
-                ),
-                const SizedBox(height: 6),
-                Text(_burn ? s.modeBurnHint : s.modeSoftHint,
-                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                if (!_burn) ...[
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    Text(s.langLabel),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: SegmentedButton<int>(
-                        showSelectedIcon: false,
-                        segments: [
-                          ButtonSegment(value: 0, label: Text(s.langAr)),
-                          const ButtonSegment(value: 1, label: Text('English')),
-                          const ButtonSegment(value: 2, label: Text('Français')),
-                        ],
-                        selected: {_langIdx},
-                        onSelectionChanged: (v) =>
-                            setState(() => _langIdx = v.first),
-                      ),
-                    ),
-                  ]),
-                ],
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: (_entries.isNotEmpty && !_merging) ? _merge : null,
-                  icon: const Icon(Icons.merge_type_rounded),
-                  label: Text(s.mergeAction),
                 ),
               ],
             ),
@@ -262,16 +396,27 @@ class _SubtitleMergeScreenState extends State<SubtitleMergeScreen> {
                 child: ColoredBox(
                   color: Colors.black54,
                   child: Center(
-                    child: Card(
+                    child: Material(
+                      color: cs.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(28),
                       child: Padding(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(28),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const SizedBox(
-                                width: 160, child: LinearProgressIndicator()),
-                            const SizedBox(height: 16),
-                            Text(s.clipExporting),
+                              width: 160,
+                              child: ClipRRect(
+                                borderRadius:
+                                    BorderRadius.all(Radius.circular(8)),
+                                child: LinearProgressIndicator(minHeight: 6),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Text(s.clipExporting,
+                                style: TextStyle(
+                                    color: cs.onSurface,
+                                    fontWeight: FontWeight.w600)),
                           ],
                         ),
                       ),

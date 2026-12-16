@@ -2824,19 +2824,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fontSize: 12.5)),
           ),
         ]),
-        SliderTheme(
-          data: SliderTheme.of(ctx).copyWith(
-            trackHeight: 8,
-            thumbShape: const RoundSliderThumbShape(
-                enabledThumbRadius: 10, elevation: 0, pressedElevation: 0),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 22),
-            activeTrackColor: cs.primary,
-            inactiveTrackColor: cs.onSurface.withValues(alpha: 0.12),
-            thumbColor: cs.primary,
-          ),
-          child: Slider(
-              value: value, min: min, max: max, onChanged: onChanged),
-        ),
+        ExpressiveSlider(
+            value: value, min: min, max: max, onChanged: onChanged),
       ]),
     );
   }
