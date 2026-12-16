@@ -227,7 +227,8 @@ class MusicTabState extends State<MusicTab> {
           if (selecting) _buildSelectionHeader(cs, list, music),
           if (!selecting)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              padding: EdgeInsets.fromLTRB(
+                  16, MediaQuery.of(context).padding.top + 8, 16, 0),
               child: Column(
                 children: [
                   Row(
@@ -288,7 +289,19 @@ class MusicTabState extends State<MusicTab> {
                           onPressed: _closeSearch,
                         ),
                       ] else ...[
-                        const Spacer(),
+                        Expanded(
+                          child: Text(
+                            t.musicTab,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: cs.onSurface,
+                              fontSize: 30,
+                              fontWeight: FontWeight.w500,
+                              height: 1.1,
+                            ),
+                          ),
+                        ),
                         _topActionCapsule(cs, t, music),
                       ],
                     ],

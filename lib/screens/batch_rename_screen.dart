@@ -6,6 +6,8 @@ import '../l10n/batch_rename_strings.dart';
 import '../models/video_item.dart';
 import '../providers/library_provider.dart';
 import '../services/smart_rename_service.dart';
+import '../widgets/expressive_header.dart';
+import 'settings/settings_widgets.dart';
 
 class BatchRenameScreen extends StatefulWidget {
   final List<VideoItem> videos;
@@ -257,7 +259,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
           showCloseIcon: true, // يسمح للمستخدم بإغلاقه يدوياً
           content: Text(s.renameAll(execResult.renamedItems.length)),
           action: SnackBarAction(
-            label: 'Undo',
+            label: s.undo,
             onPressed: () => _undoRenamedItems(lib, execResult.renamedItems),
           ),
         ),
@@ -300,48 +302,35 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
 
     showModalBottomSheet<void>(
       context: context,
-      showDragHandle: true,
-      backgroundColor: cs.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('Select Rename Pattern',
-                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      )),
-            ),
-            for (final item in items)
-              ListTile(
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
-                leading: Icon(item.$2,
-                    color: _pattern == item.$1
-                        ? cs.primary
-                        : cs.onSurfaceVariant),
-                title: Text(item.$3,
-                    style: TextStyle(
-                        fontWeight: _pattern == item.$1
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: _pattern == item.$1
-                            ? cs.primary
-                            : cs.onSurface)),
-                subtitle: Text(item.$4,
-                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
-                trailing: _pattern == item.$1
-                    ? Icon(Symbols.check_circle_rounded, color: cs.primary)
-                    : null,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() => _pattern = item.$1);
-                },
+            SheetHeader(
+                title: s.sheetPatternTitle, icon: Symbols.drive_file_rename_outline_rounded),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                children: [
+                  for (var i = 0; i < items.length; i++)
+                    ExpressiveOptionTile(
+                      icon: items[i].$2,
+                      title: items[i].$3,
+                      subtitle: items[i].$4,
+                      selected: _pattern == items[i].$1,
+                      first: i == 0,
+                      last: i == items.length - 1,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        setState(() => _pattern = items[i].$1);
+                      },
+                    ),
+                ],
               ),
-            const SizedBox(height: 12),
+            ),
           ],
         ),
       ),
@@ -358,62 +347,57 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
 
     showModalBottomSheet<void>(
       context: context,
-      showDragHandle: true,
-      backgroundColor: cs.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('Sort Files',
-                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      )),
-            ),
-            for (final item in items)
-              ListTile(
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
-                title: Text(item.$2,
-                    style: TextStyle(
-                        fontWeight: _sortMode == item.$1
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: _sortMode == item.$1
-                            ? cs.primary
-                            : cs.onSurface)),
-                trailing: _sortMode == item.$1
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _sortAscending
-                                ? Symbols.arrow_upward_rounded
-                                : Symbols.arrow_downward_rounded,
-                            color: cs.primary,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Icon(Symbols.check_circle_rounded, color: cs.primary),
-                        ],
-                      )
-                    : null,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  if (_sortMode == item.$1) {
-                    setState(() => _sortAscending = !_sortAscending);
-                  } else {
-                    setState(() {
-                      _sortMode = item.$1;
-                      _sortAscending = true;
-                    });
-                  }
-                },
+            SheetHeader(title: s.sheetSortTitle, icon: Symbols.sort_rounded),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                children: [
+                  for (var i = 0; i < items.length; i++)
+                    ExpressiveOptionTile(
+                      icon: Symbols.sort_rounded,
+                      title: items[i].$2,
+                      selected: _sortMode == items[i].$1,
+                      first: i == 0,
+                      last: i == items.length - 1,
+                      trailing: _sortMode == items[i].$1
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _sortAscending
+                                      ? Symbols.arrow_upward_rounded
+                                      : Symbols.arrow_downward_rounded,
+                                  color: cs.onPrimaryContainer,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(Symbols.check_circle_rounded,
+                                    fill: 1, color: cs.onPrimaryContainer),
+                              ],
+                            )
+                          : null,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        if (_sortMode == items[i].$1) {
+                          setState(() => _sortAscending = !_sortAscending);
+                        } else {
+                          setState(() {
+                            _sortMode = items[i].$1;
+                            _sortAscending = true;
+                          });
+                        }
+                      },
+                    ),
+                ],
               ),
-            const SizedBox(height: 12),
+            ),
           ],
         ),
       ),
@@ -421,51 +405,58 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
   }
 
   void _showTagsSheet(ColorScheme cs) {
+    final s = BatchRenameStrings.of(context);
     showModalBottomSheet<void>(
       context: context,
-      showDragHandle: true,
-      backgroundColor: cs.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('Name Format',
-                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      )),
+            SheetHeader(title: s.sheetFormatTitle, icon: Symbols.tag_rounded),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                children: [
+                  ExpressiveOptionTile(
+                    icon: Symbols.format_list_numbered_rounded,
+                    title: '<Inc Nr>',
+                    monoTitle: true,
+                    subtitle: s.tagIncDesc,
+                    first: true,
+                    selected: _customFormatCtrl.text == '<Inc Nr>',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      setState(() => _customFormatCtrl.text = '<Inc Nr>');
+                    },
+                  ),
+                  ExpressiveOptionTile(
+                    icon: Symbols.live_tv_rounded,
+                    title: '<Season> - <Episode>',
+                    monoTitle: true,
+                    subtitle: s.tagSeasonEpisodeDesc,
+                    selected: _customFormatCtrl.text == '<Season> - <Episode>',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      setState(
+                          () => _customFormatCtrl.text = '<Season> - <Episode>');
+                    },
+                  ),
+                  ExpressiveOptionTile(
+                    icon: Symbols.code_rounded,
+                    title: s.tagCustomTitle,
+                    subtitle: s.tagCustomDesc,
+                    last: true,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _showCustomFormatDialog(cs);
+                    },
+                  ),
+                ],
+              ),
             ),
-            ListTile(
-              leading: Icon(Symbols.format_list_numbered_rounded, color: cs.primary),
-              title: const Text('<Inc Nr>', style: TextStyle(fontFamily: 'monospace')),
-              subtitle: const Text('Sequential number (01, 02, 03...)'),
-              onTap: () {
-                Navigator.pop(ctx);
-                setState(() => _customFormatCtrl.text = '<Inc Nr>');
-              },
-            ),
-            ListTile(
-              leading: Icon(Symbols.live_tv_rounded, color: cs.primary),
-              title: const Text('<Season> - <Episode>', style: TextStyle(fontFamily: 'monospace')),
-              subtitle: const Text('Season and Episode (S01 - E01)'),
-              onTap: () {
-                Navigator.pop(ctx);
-                setState(() => _customFormatCtrl.text = '<Season> - <Episode>');
-              },
-            ),
-            ListTile(
-              leading: Icon(Symbols.code_rounded, color: cs.primary),
-              title: const Text('Custom...'),
-              subtitle: const Text('Write your own format'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showCustomFormatDialog(cs);
-              },
-            ),
-            const SizedBox(height: 12),
           ],
         ),
       ),
@@ -473,35 +464,37 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
   }
 
   void _showCustomFormatDialog(ColorScheme cs) {
+    final s = BatchRenameStrings.of(context);
     final tempCtrl = TextEditingController(text: _customFormatCtrl.text);
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Custom Format'),
+        icon: const Icon(Symbols.code_rounded),
+        title: Text(s.customFormatDialogTitle),
         content: TextField(
           controller: tempCtrl,
           style: const TextStyle(fontFamily: 'monospace'),
-          decoration: const InputDecoration(
-            hintText: 'e.g., S01E01',
-            helperText: 'Use <Season> for season, <Episode> for episode, <Inc Nr> for sequence',
+          decoration: InputDecoration(
+            hintText: s.customFormatDialogHint,
+            helperText: s.customFormatDialogHelp,
             helperMaxLines: 2,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           FilledButton(
             onPressed: () {
               setState(() {
-                _customFormatCtrl.text = tempCtrl.text.trim().isEmpty 
-                  ? '<Inc Nr>' 
-                  : tempCtrl.text.trim();
+                _customFormatCtrl.text = tempCtrl.text.trim().isEmpty
+                    ? '<Inc Nr>'
+                    : tempCtrl.text.trim();
               });
               Navigator.pop(ctx);
             },
-            child: const Text('Save'),
+            child: Text(s.save),
           ),
         ],
       ),
@@ -530,43 +523,49 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
     return PopScope(
       canPop: !_executing,
       child: Scaffold(
-        appBar: AppBar(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(s.screenTitle,
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w700)),
-              Text(
-                '${includedVideos.length} / ${widget.videos.length} · ${s.fileCount(widget.videos.length)}',
-                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-              ),
-            ],
-          ),
-          actions: [
-            IconButton(
-              tooltip: 'Sort',
-              icon: Icon(
-                Symbols.sort_rounded,
-                color: _sortMode != _SortMode.auto || !_sortAscending
-                    ? cs.primary
-                    : null,
-              ),
-              onPressed: () => _showSortSheet(s, cs),
-            ),
-            IconButton(
-              tooltip: 'Rename Pattern',
-              icon: Icon(
-                Symbols.tune_rounded,
-                color: _pattern != _RenamePattern.tvSeries ? cs.primary : null,
-              ),
-              onPressed: () => _showPatternSheet(s, cs),
-            ),
-            const SizedBox(width: 4),
-          ],
-        ),
         body: Column(
           children: [
+            ExpressiveHeader(
+              title: s.screenTitle,
+              actions: [
+                ExpressiveRoundButton(
+                  icon: Symbols.sort_rounded,
+                  tooltip: s.sortLabel,
+                  background: (_sortMode != _SortMode.auto || !_sortAscending) ? cs.primary : null,
+                  foreground: (_sortMode != _SortMode.auto || !_sortAscending) ? cs.onPrimary : null,
+                  onTap: () => _showSortSheet(s, cs),
+                ),
+                ExpressiveRoundButton(
+                  icon: Symbols.tune_rounded,
+                  tooltip: s.patternTooltip,
+                  background: (_pattern != _RenamePattern.tvSeries) ? cs.primary : null,
+                  foreground: (_pattern != _RenamePattern.tvSeries) ? cs.onPrimary : null,
+                  onTap: () => _showPatternSheet(s, cs),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 4),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: cs.secondaryContainer,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${includedVideos.length} / ${widget.videos.length} · ${s.fileCount(widget.videos.length)}',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+              ),
+            ),
             if (_pattern == _RenamePattern.tvSeries)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
@@ -579,12 +578,11 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           labelText: s.showNameLabel,
-                          hintText: 'Enter show name here...',
-                          isDense: true,
+                          hintText: s.showNameEnterHint,
                           filled: true,
-                          fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+                          fillColor: cs.surfaceContainerHigh,
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(28),
                             borderSide: BorderSide.none,
                           ),
                         ),
@@ -593,12 +591,12 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
                     const SizedBox(width: 8),
                     Material(
                       color: cs.primaryContainer,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(20),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(20),
                         onTap: () => _showTagsSheet(cs),
                         child: Container(
-                          height: 48,
+                          height: 56,
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -647,11 +645,11 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
             child: Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
+                  child: TextButton(
                     onPressed:
                         _executing ? null : () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
                       shape: const StadiumBorder(),
                     ),
                     child: Text(s.cancel),
@@ -674,7 +672,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
                         : const Icon(Symbols.check_rounded),
                     label: Text(s.renameAll(readyCount)),
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
+                      minimumSize: const Size.fromHeight(52),
                       shape: const StadiumBorder(),
                     ),
                   ),
@@ -693,7 +691,7 @@ class _BatchRenameScreenState extends State<BatchRenameScreen> {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: cs.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(24),
         ),
         child: Row(
           children: [
@@ -986,8 +984,8 @@ class _StepperNumberTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(14),
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         children: [
@@ -1341,7 +1339,7 @@ class _PreviewTile extends StatelessWidget {
     }
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
       padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
       decoration: BoxDecoration(
         color: !included
@@ -1349,7 +1347,7 @@ class _PreviewTile extends StatelessWidget {
             : (isError
                 ? cs.errorContainer.withValues(alpha: 0.2)
                 : cs.surfaceContainerHigh),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: isError
               ? cs.error
@@ -1415,8 +1413,8 @@ class _PreviewTile extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(8),
+                  color: cs.secondaryContainer,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   'EP $detectedEpisode',

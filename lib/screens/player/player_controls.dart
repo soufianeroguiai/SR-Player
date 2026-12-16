@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -708,7 +707,7 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                             ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: WavySeekBar(
+                            child: ExpressiveSeekBar(
                               value: shown,
                               dragging: _isSliding,
                               isPlaying: widget.isPlaying,
@@ -942,7 +941,9 @@ class _PlayButton extends StatelessWidget {
   }
 }
 
-class WavySeekBar extends StatefulWidget {
+/// شريط وقت بنمط Material 3 Expressive: مسار سميك مدور + مقبض كبسولة عمودي،
+/// مع فراغ صغير بين المقبض والمسار. يضيق المقبض ويطول عند السحب.
+class ExpressiveSeekBar extends StatefulWidget {
   final double value;
   final bool dragging;
   final bool isPlaying;
@@ -954,7 +955,7 @@ class WavySeekBar extends StatefulWidget {
   final ValueChanged<double> onSeekUpdate;
   final ValueChanged<double> onSeekEnd;
 
-  const WavySeekBar({
+  const ExpressiveSeekBar({
     super.key,
     required this.value,
     required this.dragging,
@@ -969,47 +970,11 @@ class WavySeekBar extends StatefulWidget {
   });
 
   @override
-  State<WavySeekBar> createState() => _WavySeekBarState();
+  State<ExpressiveSeekBar> createState() => _ExpressiveSeekBarState();
 }
 
-class _WavySeekBarState extends State<WavySeekBar>
-    with TickerProviderStateMixin {
-  late final AnimationController _phase;
-  late final AnimationController _amp;
+class _ExpressiveSeekBarState extends State<ExpressiveSeekBar> {
   double _dragValue = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _phase = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1600));
-    _amp = AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 300),
-        value: widget.isPlaying ? 1 : 0);
-    if (widget.isPlaying) _phase.repeat();
-  }
-
-  @override
-  void didUpdateWidget(covariant WavySeekBar old) {
-    super.didUpdateWidget(old);
-    if (old.isPlaying != widget.isPlaying) {
-      if (widget.isPlaying) {
-        _amp.forward();
-        _phase.repeat();
-      } else {
-        _amp.reverse();
-        _phase.stop();
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _phase.dispose();
-    _amp.dispose();
-    super.dispose();
-  }
 
   double _ratio(double dx, double width) =>
       width <= 0 ? 0.0 : (dx / width).clamp(0.0, 1.0).toDouble();
@@ -1040,13 +1005,10 @@ class _WavySeekBarState extends State<WavySeekBar>
           },
           onHorizontalDragEnd: (_) => widget.onSeekEnd(_dragValue),
           child: SizedBox(
-            height: 32,
+            height: 40,
             width: double.infinity,
             child: CustomPaint(
-              painter: _WavePainter(
-                repaint: Listenable.merge([_phase, _amp]),
-                phase: _phase,
-                amp: _amp,
+              painter: _SeekBarPainter(
                 value: widget.value,
                 dragging: widget.dragging,
                 chapterRatios: widget.chapterRatios,
@@ -1062,9 +1024,7 @@ class _WavySeekBarState extends State<WavySeekBar>
   }
 }
 
-class _WavePainter extends CustomPainter {
-  final Animation<double> phase;
-  final Animation<double> amp;
+class _SeekBarPainter extends CustomPainter {
   final double value;
   final bool dragging;
   final List<double> chapterRatios;
@@ -1072,80 +1032,62 @@ class _WavePainter extends CustomPainter {
   final Color inactiveColor;
   final Color markColor;
 
-  _WavePainter({
-    required Listenable repaint,
-    required this.phase,
-    required this.amp,
+  _SeekBarPainter({
     required this.value,
     required this.dragging,
     required this.chapterRatios,
     required this.activeColor,
     required this.inactiveColor,
     required this.markColor,
-  }) : super(repaint: repaint);
+  });
 
-  static const double _stroke = 3.5;
-  static const double _wavelength = 24;
+  static const double _trackH = 16;
   static const double _gap = 6;
 
   @override
   void paint(Canvas canvas, Size size) {
     final cy = size.height / 2;
     final x = (value * size.width).clamp(0.0, size.width).toDouble();
-    final amplitude = 3.0 * amp.value * (dragging ? 0.5 : 1.0);
+    final thumbW = dragging ? 4.0 : 6.0;
+    final thumbH = dragging ? 40.0 : 36.0;
+    final half = thumbW / 2 + _gap;
 
-    final inactive = Paint()
-      ..color = inactiveColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _stroke
-      ..strokeCap = StrokeCap.round;
-    final active = Paint()
-      ..color = activeColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _stroke
-      ..strokeCap = StrokeCap.round;
+    RRect pill(double l, double r) => RRect.fromLTRBR(
+        l, cy - _trackH / 2, r, cy + _trackH / 2, const Radius.circular(_trackH / 2));
 
-    final restStart = x + _gap;
-    final restEnd = size.width - _stroke / 2;
-    if (restStart < restEnd) {
-      canvas.drawLine(Offset(restStart, cy), Offset(restEnd, cy), inactive);
+    final activeEnd = x - half;
+    final inactiveStart = x + half;
+
+    if (inactiveStart < size.width) {
+      canvas.drawRRect(
+          pill(inactiveStart, size.width), Paint()..color = inactiveColor);
     }
-
-    final waveEnd = x - _gap;
-    if (waveEnd > _stroke / 2) {
-      final path = Path()..moveTo(_stroke / 2, cy);
-      final shift = phase.value * 2 * math.pi;
-      for (double px = _stroke / 2; px <= waveEnd; px += 2) {
-        final y =
-            cy + amplitude * math.sin(2 * math.pi * px / _wavelength - shift);
-        path.lineTo(px, y);
-      }
-      canvas.drawPath(path, active);
+    if (activeEnd > 0) {
+      canvas.drawRRect(pill(0, activeEnd), Paint()..color = activeColor);
     }
 
     final dot = Paint()..color = markColor;
     for (final r in chapterRatios) {
       final px = r * size.width;
-      if ((px - x).abs() < 9) continue;
+      if ((px - x).abs() < half + 4) continue;
       canvas.drawCircle(Offset(px, cy), 2.2, dot);
     }
 
-    final w = dragging ? 6.0 : 4.0;
-    final h = dragging ? 24.0 : 18.0;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(x, cy), width: w, height: h),
-        const Radius.circular(3),
+        Rect.fromCenter(center: Offset(x, cy), width: thumbW, height: thumbH),
+        Radius.circular(thumbW / 2),
       ),
       Paint()..color = activeColor,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _WavePainter old) =>
+  bool shouldRepaint(covariant _SeekBarPainter old) =>
       old.value != value ||
       old.dragging != dragging ||
       old.activeColor != activeColor ||
       old.inactiveColor != inactiveColor ||
+      old.markColor != markColor ||
       old.chapterRatios != chapterRatios;
 }

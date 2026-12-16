@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../l10n/music_strings.dart';
 import '../../providers/music_provider.dart';
-import '../../widgets/wavy_progress.dart';
+import '../../widgets/expressive_progress.dart';
 import 'music_player_screen.dart';
 import 'music_widgets.dart';
 
@@ -377,12 +377,12 @@ class _MusicMiniPlayerState extends State<MusicMiniPlayer>
                                             .clamp(0.0, 1.0)
                                             .toDouble()
                                         : 0.0);
-                                return WavyProgress(
+                                return ExpressiveProgress(
                                   progress: progress,
                                   color: cs.primary,
                                   trackColor: cs.onSecondaryContainer
                                       .withValues(alpha: 0.25),
-                                  height: 10,
+                                  height: 16,
                                 );
                               },
                             ),

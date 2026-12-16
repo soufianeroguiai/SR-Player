@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/music_strings.dart';
 import '../../providers/music_provider.dart';
-import '../player/player_controls.dart' show WavySeekBar;
+import '../player/player_controls.dart' show ExpressiveSeekBar;
 import 'music_sheets.dart';
 import 'music_widgets.dart';
 
@@ -377,7 +377,7 @@ class _NowPlayingSeekState extends State<_NowPlayingSeek> {
             : pos;
         return Column(
           children: [
-            WavySeekBar(
+            ExpressiveSeekBar(
               value: shown,
               dragging: _dragging,
               isPlaying: music.isPlaying,

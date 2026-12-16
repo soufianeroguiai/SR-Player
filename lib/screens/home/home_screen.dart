@@ -1764,7 +1764,8 @@ class _HomeScreenState extends State<HomeScreen>
           if (!isSelectionMode && !showingFolder)
             ValueListenableBuilder<bool>(
               valueListenable: _musicSelecting,
-              builder: (_, musicSel, __) => (musicSel && _currentIndex == 2)
+              // تبويب الموسيقى يرسم عنوانه وكبسولته في صف واحد داخل MusicTab
+              builder: (_, musicSel, __) => _currentIndex == 2
                   ? const SizedBox.shrink()
                   : _buildExpressiveHeader(cs, t, lib, settings),
             ),

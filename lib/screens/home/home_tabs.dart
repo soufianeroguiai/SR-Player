@@ -9,7 +9,7 @@ import '../../providers/player_provider.dart';
 import '../../widgets/alphabet_scroll_bar.dart';
 import '../../widgets/video_card.dart';
 import '../../widgets/video_thumbnail_loader.dart';
-import '../../widgets/wavy_progress.dart';
+import '../../widgets/expressive_progress.dart';
 
 class LibraryTab extends StatelessWidget {
   final List<VideoItem> videos;
@@ -856,7 +856,7 @@ class _ContinueWatchingCard extends StatelessWidget {
                   ),
                   if (progress != null) ...[
                     const SizedBox(height: 10),
-                    WavyProgress(
+                    ExpressiveProgress(
                       progress: progress,
                       color: cs.tertiary,
                       trackColor:

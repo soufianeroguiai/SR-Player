@@ -2651,34 +2651,64 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// صف واحد داخل مجموعة متصلة: زوايا 28 للأطراف و8 بين الصفوف.
+  Widget _connectedRow(ColorScheme cs, Widget child, bool first, bool last) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : 3),
+      child: Material(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(first ? 28 : 8),
+          bottom: Radius.circular(last ? 28 : 8),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      ),
+    );
+  }
+
   Widget _card(BuildContext context, List<Widget> children) {
     final cs = Theme.of(context).colorScheme;
     final items = children.where((w) => w is! Divider).toList();
 
-    if (items.any((w) => w is AnimatedSize)) {
-      return Material(
-        color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(28),
-        clipBehavior: Clip.antiAlias,
-        child: Column(children: items),
+    final foldIdx = items.indexWhere((w) => w is AnimatedSize);
+    if (foldIdx >= 0) {
+      // قسم قابل للطي: الرأس + الصفوف الداخلية تُعرض بنفس نمط
+      // الصفوف المتصلة المستخدم في المكتبة والتخزين والنسخ الاحتياطي.
+      final anim = items[foldIdx] as AnimatedSize;
+      final body = anim.child;
+      List<Widget> inner;
+      if (body is Column) {
+        inner = body.children.where((w) => w is! Divider).toList();
+      } else if (body is SizedBox && (body.height ?? 1) == 0) {
+        inner = const [];
+      } else if (body != null) {
+        inner = [body];
+      } else {
+        inner = const [];
+      }
+      final rows = <Widget>[
+        ...items.sublist(0, foldIdx),
+        ...inner,
+        ...items.sublist(foldIdx + 1),
+      ];
+      return AnimatedSize(
+        duration: anim.duration,
+        curve: anim.curve,
+        alignment: Alignment.topCenter,
+        child: Column(
+          children: [
+            for (var i = 0; i < rows.length; i++)
+              _connectedRow(cs, rows[i], i == 0, i == rows.length - 1),
+          ],
+        ),
       );
     }
 
     return Column(
       children: [
         for (var i = 0; i < items.length; i++)
-          Padding(
-            padding: EdgeInsets.only(bottom: i == items.length - 1 ? 0 : 3),
-            child: Material(
-              color: cs.surfaceContainerHigh,
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(i == 0 ? 28 : 8),
-                bottom: Radius.circular(i == items.length - 1 ? 28 : 8),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: items[i],
-            ),
-          ),
+          _connectedRow(cs, items[i], i == 0, i == items.length - 1),
       ],
     );
   }
