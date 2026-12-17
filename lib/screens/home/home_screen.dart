@@ -57,17 +57,20 @@ class _HomeScreenState extends State<HomeScreen>
   final ValueNotifier<bool> _folderSelecting = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _musicSelecting = ValueNotifier<bool>(false);
   bool _navDragToSettings = false;
+  bool _addMenuOpen = false;
 
   void _openFolderInTab(String path, String name) {
     setState(() {
       _openFolder = (path: path, name: name);
       _currentIndex = 1;
+      _addMenuOpen = false;
     });
   }
 
   void _closeFolder() => setState(() => _openFolder = null);
 
   Future<void> _openSettings() async {
+    setState(() => _addMenuOpen = false);
     final tab = await Navigator.push<int>(
         context, MaterialPageRoute<int>(builder: (_) => const SettingsScreen()));
     if (tab != null && mounted) {
@@ -80,11 +83,8 @@ class _HomeScreenState extends State<HomeScreen>
 
   _LibrarySubFilter _subFilter = _LibrarySubFilter.videos;
   bool _musicVisited = false;
-  bool _compactSearch = false;
+  bool _headerCollapsed = false;
   bool _privateFilesUnlocked = false;
-
-  late AnimationController _tuneController;
-  late Animation<double> _tuneAnimation;
 
   late AnimationController _searchController;
   late Animation<double> _searchAnimation;
@@ -125,11 +125,6 @@ class _HomeScreenState extends State<HomeScreen>
       music.isVideoPlaying = () => videoProvider.player?.state.playing ?? false;
     });
 
-    _tuneController = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 300));
-    _tuneAnimation = Tween<double>(begin: 0, end: 0.25).animate(
-        CurvedAnimation(parent: _tuneController, curve: Curves.easeInOut));
-
     _searchController = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 200));
     _searchAnimation = Tween<double>(begin: 1.0, end: 0.85).animate(
@@ -140,7 +135,6 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
-    _tuneController.dispose();
     _searchController.dispose();
     _showFabTimer?.cancel();
     _folderSelecting.dispose();
@@ -217,46 +211,120 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
-  void _showAddMediaSheet() {
+  void _toggleAddMenu() {
+    setState(() => _addMenuOpen = !_addMenuOpen);
+  }
+
+  Widget _buildAddFloatingMenu() {
     final cs = Theme.of(context).colorScheme;
 
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: cs.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _sheetTile(
-                icon: Icons.folder_open_rounded,
-                title: 'Open File',
-                iconBg: cs.primaryContainer,
-                iconColor: cs.onPrimaryContainer,
-                onTap: () {
-                  Navigator.pop(sheetCtx);
-                  _openPickedFile();
-                },
+    Widget pillAction({
+      required String label,
+      required IconData icon,
+      required VoidCallback onTap,
+    }) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(
+            color: cs.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(14),
+            elevation: 2,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: onTap,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: cs.onSurface,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ),
-              const SizedBox(height: 6),
-              _sheetTile(
-                icon: Icons.link_rounded,
-                title: 'Open Link',
-                iconBg: cs.secondaryContainer,
-                iconColor: cs.onSecondaryContainer,
-                onTap: () {
-                  Navigator.pop(sheetCtx);
-                  _openStreamDialog();
-                },
-              ),
-            ],
+            ),
           ),
-        ),
+          const SizedBox(width: 10),
+          Material(
+            color: cs.secondaryContainer,
+            shape: const CircleBorder(),
+            elevation: 2,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Icon(icon, size: 22, color: cs.onSecondaryContainer),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Positioned.fill(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _addMenuOpen = false),
+              child: ColoredBox(
+                color: Colors.black.withValues(alpha: 0.28),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 19,
+            bottom: 86,
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  pillAction(
+                    label: 'Open File',
+                    icon: Icons.video_file_rounded,
+                    onTap: () {
+                      setState(() => _addMenuOpen = false);
+                      _openPickedFile();
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  pillAction(
+                    label: 'Open Link',
+                    icon: Icons.link_rounded,
+                    onTap: () {
+                      setState(() => _addMenuOpen = false);
+                      _openStreamDialog();
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  Material(
+                    color: cs.primary,
+                    shape: const CircleBorder(),
+                    elevation: 4,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => setState(() => _addMenuOpen = false),
+                      child: SizedBox(
+                        width: 54,
+                        height: 54,
+                        child: Icon(Icons.close_rounded,
+                            size: 26, color: cs.onPrimary),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -418,61 +486,199 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _showFoldersSortSheet() {
-    final cs = Theme.of(context).colorScheme;
-    final st = StreamStrings.of(context);
-    final settings = context.read<SettingsProvider>();
-
-    Widget opt(String key, IconData icon, String label) {
-      final active = settings.foldersSortBy == key;
-      return ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        leading: Icon(icon, color: active ? cs.primary : cs.onSurfaceVariant),
-        title: Text(label,
-            style: TextStyle(
-                fontWeight: active ? FontWeight.w700 : FontWeight.w400,
-                color: active ? cs.primary : cs.onSurface)),
-        trailing: active
-            ? Icon(
-                settings.foldersSortDesc
-                    ? Icons.arrow_downward_rounded
-                    : Icons.arrow_upward_rounded,
-                color: cs.primary)
-            : null,
-        onTap: () {
-          Navigator.pop(context);
-          settings.setFoldersSort(
-              key, active ? !settings.foldersSortDesc : false);
-        },
-      );
-    }
-
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: cs.surfaceContainer,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            opt('name', Icons.sort_by_alpha_rounded, st.sortByName),
-            opt('count', Icons.video_library_rounded, st.sortByCount),
-            opt('size', Icons.data_usage_rounded, st.sortBySize),
-            opt('date', Icons.calendar_today_rounded, st.sortByDate),
-          ]),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => Consumer<SettingsProvider>(
+        builder: (ctx, s, _) {
+          final cs = Theme.of(ctx).colorScheme;
+          final st = StreamStrings.of(ctx);
+          final isGrid = s.foldersGridView;
+
+          Widget fieldTile({
+            required String keyVal,
+            required String title,
+            required IconData icon,
+          }) {
+            final selected = s.foldersSortBy == keyVal;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: selected
+                    ? cs.primaryContainer
+                    : cs.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(18),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  leading: Icon(
+                    icon,
+                    color:
+                        selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                  ),
+                  title: Text(
+                    title,
+                    style: TextStyle(
+                      color: selected ? cs.onPrimaryContainer : cs.onSurface,
+                      fontWeight:
+                          selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                  trailing: Icon(
+                    selected
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color:
+                        selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                  ),
+                  onTap: () {
+                    s.setFoldersSort(keyVal, s.foldersSortDesc);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ),
+            );
+          }
+
+          return SafeArea(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Material(
+                            color: cs.primaryContainer,
+                            borderRadius: BorderRadius.circular(22),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () => s.setFoldersSort(
+                                  s.foldersSortBy, !s.foldersSortDesc),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: cs.primary,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        s.foldersSortDesc
+                                            ? Icons.arrow_downward_rounded
+                                            : Icons.arrow_upward_rounded,
+                                        color: cs.onPrimary,
+                                        size: 20,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Order',
+                                            style: TextStyle(
+                                              color: cs.onPrimaryContainer
+                                                  .withValues(alpha: 0.8),
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                          Text(
+                                            s.foldersSortDesc
+                                                ? 'Descending'
+                                                : 'Ascending',
+                                            style: TextStyle(
+                                              color: cs.onPrimaryContainer,
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Material(
+                          color: cs.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(22),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => s.setFoldersGridView(!isGrid),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 12),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isGrid
+                                        ? Icons.view_list_rounded
+                                        : Icons.grid_view_rounded,
+                                    color: cs.primary,
+                                    size: 24,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    isGrid ? 'List' : 'Grid',
+                                    style: TextStyle(
+                                      color: cs.onSurface,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    fieldTile(
+                      keyVal: 'name',
+                      title: st.sortByName,
+                      icon: Icons.sort_by_alpha_rounded,
+                    ),
+                    fieldTile(
+                      keyVal: 'count',
+                      title: st.sortByCount,
+                      icon: Icons.video_library_rounded,
+                    ),
+                    fieldTile(
+                      keyVal: 'size',
+                      title: st.sortBySize,
+                      icon: Icons.data_usage_rounded,
+                    ),
+                    fieldTile(
+                      keyVal: 'date',
+                      title: st.sortByDate,
+                      icon: Icons.calendar_today_rounded,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
-  }
-
-  void _onSortButtonPressed() {
-    if (_tuneController.isCompleted) {
-      _tuneController.reverse();
-    } else {
-      _tuneController.forward();
-    }
-    _showSortModal();
   }
 
   void _showSortModal() {
@@ -486,6 +692,7 @@ class _HomeScreenState extends State<HomeScreen>
       builder: (ctx) => Consumer<SettingsProvider>(
         builder: (ctx, s, _) {
           final cs = Theme.of(ctx).colorScheme;
+          final isGrid = s.libraryGridView;
 
           Widget sortOptionTile({
             required String title,
@@ -515,10 +722,13 @@ class _HomeScreenState extends State<HomeScreen>
                           selected ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
-                  trailing: selected
-                      ? Icon(Icons.check_rounded,
-                          color: cs.onPrimaryContainer)
-                      : null,
+                  trailing: Icon(
+                    selected
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color:
+                        selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                  ),
                   onTap: () {
                     onTap();
                     Navigator.pop(ctx);
@@ -531,11 +741,110 @@ class _HomeScreenState extends State<HomeScreen>
           return SafeArea(
             child: SingleChildScrollView(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Material(
+                            color: cs.primaryContainer,
+                            borderRadius: BorderRadius.circular(22),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () => s.setSortDesc(!s.sortDesc),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: cs.primary,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        s.sortDesc
+                                            ? Icons.arrow_downward_rounded
+                                            : Icons.arrow_upward_rounded,
+                                        color: cs.onPrimary,
+                                        size: 20,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Order',
+                                            style: TextStyle(
+                                              color: cs.onPrimaryContainer
+                                                  .withValues(alpha: 0.8),
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                          Text(
+                                            s.sortDesc
+                                                ? 'Descending'
+                                                : 'Ascending',
+                                            style: TextStyle(
+                                              color: cs.onPrimaryContainer,
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Material(
+                          color: cs.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(22),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => s.setLibraryGridView(!isGrid),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 12),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isGrid
+                                        ? Icons.view_list_rounded
+                                        : Icons.grid_view_rounded,
+                                    color: cs.primary,
+                                    size: 24,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    isGrid ? 'List' : 'Grid',
+                                    style: TextStyle(
+                                      color: cs.onSurface,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
                     sortOptionTile(
                       title: 'Name',
                       icon: Icons.sort_by_alpha_rounded,
@@ -560,24 +869,6 @@ class _HomeScreenState extends State<HomeScreen>
                       selected: s.sortBy == 'size',
                       onTap: () => s.setSortBy('size'),
                     ),
-                    sortOptionTile(
-                      title: 'Long to short',
-                      icon: Icons.south_rounded,
-                      selected: s.sortBy == 'duration' && s.sortDesc,
-                      onTap: () {
-                        s.setSortBy('duration');
-                        s.setSortDesc(true);
-                      },
-                    ),
-                    sortOptionTile(
-                      title: 'Short to long',
-                      icon: Icons.north_rounded,
-                      selected: s.sortBy == 'duration' && !s.sortDesc,
-                      onTap: () {
-                        s.setSortBy('duration');
-                        s.setSortDesc(false);
-                      },
-                    ),
                   ],
                 ),
               ),
@@ -585,7 +876,7 @@ class _HomeScreenState extends State<HomeScreen>
           );
         },
       ),
-    ).whenComplete(() => _tuneController.reverse());
+    );
   }
 
   void _toggleSelection(VideoItem video) {
@@ -1292,12 +1583,17 @@ class _HomeScreenState extends State<HomeScreen>
                             borderRadius: BorderRadius.circular(20),
                             clipBehavior: Clip.antiAlias,
                             child: InkWell(
-                              onTap: _showAddMediaSheet,
+                              onTap: _toggleAddMenu,
                               child: SizedBox(
                                 width: 54,
                                 height: 54,
-                                child: Icon(Icons.add_rounded,
-                                    size: 30, color: cs.onTertiary),
+                                child: Icon(
+                                  _addMenuOpen
+                                      ? Icons.close_rounded
+                                      : Icons.add_rounded,
+                                  size: 30,
+                                  color: cs.onTertiary,
+                                ),
                               ),
                             ),
                           ),
@@ -1359,7 +1655,6 @@ class _HomeScreenState extends State<HomeScreen>
       required VoidCallback onTap,
       required bool isFirst,
       required bool isLast,
-      Widget? childOverride,
     }) {
       const double outerR = 16;
       const double innerR = 7;
@@ -1380,8 +1675,7 @@ class _HomeScreenState extends State<HomeScreen>
               width: 44,
               height: 44,
               child: Center(
-                child: childOverride ??
-                    Icon(icon, size: 20, color: cs.onSurface),
+                child: Icon(icon, size: 20, color: cs.onSurface),
               ),
             ),
           ),
@@ -1401,32 +1695,21 @@ class _HomeScreenState extends State<HomeScreen>
         ),
         const SizedBox(width: 3),
         squircleTile(
-          icon: Icons.sort_rounded,
-          tooltip: 'Sort',
-          isFirst: false,
-          isLast: false,
-          onTap: _currentIndex == 1
-              ? _showFoldersSortSheet
-              : _onSortButtonPressed,
-          childOverride: AnimatedBuilder(
-            animation: _tuneAnimation,
-            builder: (context, child) => Transform.rotate(
-              angle: _tuneAnimation.value * 2 * math.pi,
-              child: Icon(
-                Icons.sort_rounded,
-                size: 20,
-                color: cs.onSurface,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 3),
-        squircleTile(
           icon: isGrid ? Icons.view_list_rounded : Icons.grid_view_rounded,
           tooltip: isGrid ? 'List view' : 'Grid view',
           isFirst: false,
-          isLast: true,
+          isLast: false,
           onTap: toggleGrid,
+        ),
+        const SizedBox(width: 3),
+        squircleTile(
+          icon: Icons.sort_rounded,
+          tooltip: 'Sort',
+          isFirst: false,
+          isLast: true,
+          onTap: _currentIndex == 1
+              ? _showFoldersSortSheet
+              : _showSortModal,
         ),
       ],
     );
@@ -1469,45 +1752,63 @@ class _HomeScreenState extends State<HomeScreen>
     final showChips = _currentIndex == 0;
     final inPrivateMode = _subFilter == _LibrarySubFilter.privateFile &&
         _privateFilesUnlocked;
+    final hideTopBar = _headerCollapsed && !inPrivateMode;
 
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        padding: EdgeInsets.fromLTRB(16, hideTopBar ? 4 : 8, 16, 4),
         child: Column(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: cs.onSurface,
-                      fontSize: 30,
-                      fontWeight: FontWeight.w500,
-                      height: 1.1,
-                    ),
-                  ),
-                ),
-                if (inPrivateMode)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: _headerRoundBtn(
-                      cs,
-                      Icons.lock_rounded,
-                      _lockPrivateFiles,
-                      tooltip: t.privateFilesTitle,
-                      active: true,
-                    ),
-                  ),
-                if (_currentIndex != 2 && !inPrivateMode)
-                  _topActionCapsule(cs, t, lib, settings),
-              ],
+            ClipRect(
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: hideTopBar
+                    ? const SizedBox(width: double.infinity, height: 0)
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 180),
+                          opacity: hideTopBar ? 0.0 : 1.0,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: cs.onSurface,
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w500,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ),
+                              if (inPrivateMode)
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                      end: 8),
+                                  child: _headerRoundBtn(
+                                    cs,
+                                    Icons.lock_rounded,
+                                    _lockPrivateFiles,
+                                    tooltip: t.privateFilesTitle,
+                                    active: true,
+                                  ),
+                                ),
+                              if (_currentIndex != 2 && !inPrivateMode)
+                                _topActionCapsule(cs, t, lib, settings),
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
             ),
             if (showChips && !inPrivateMode) ...[
-              const SizedBox(height: 12),
+              SizedBox(height: hideTopBar ? 2 : 10),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -1559,7 +1860,7 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ],
             if (inPrivateMode) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   _filterChip(cs, t.privateFilesTitle, true,
@@ -1786,20 +2087,23 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
-  void _onScrollUpdate(double delta) {
+  void _onScrollUpdate(Offset delta) {
     if (_selectedVideos.isNotEmpty) return;
-    if (delta < -3) {
-      if (_isFabVisible || !_compactSearch) {
+    if (delta.dx.abs() > delta.dy.abs() * 1.35) return;
+    final dy = delta.dy;
+    if (dy < -4) {
+      if (_isFabVisible || !_headerCollapsed || _addMenuOpen) {
         setState(() {
           _isFabVisible = false;
-          _compactSearch = true;
+          _headerCollapsed = true;
+          _addMenuOpen = false;
         });
       }
-    } else if (delta > 3) {
-      if (!_isFabVisible || _compactSearch) {
+    } else if (dy > 4) {
+      if (!_isFabVisible || _headerCollapsed) {
         setState(() {
           _isFabVisible = true;
-          _compactSearch = false;
+          _headerCollapsed = false;
         });
       }
     }
@@ -1816,10 +2120,12 @@ class _HomeScreenState extends State<HomeScreen>
 
     if (_currentIndex == 2) _musicVisited = true;
     return PopScope(
-      canPop: !isSelectionMode && !showingFolder,
+      canPop: !_addMenuOpen && !isSelectionMode && !showingFolder,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (isSelectionMode) {
+        if (_addMenuOpen) {
+          setState(() => _addMenuOpen = false);
+        } else if (isSelectionMode) {
           setState(() => _selectedVideos.clear());
         } else if (showingFolder) {
           if (_folderKey.currentState?.hasSelection ?? false) {
@@ -1832,55 +2138,61 @@ class _HomeScreenState extends State<HomeScreen>
       child: Scaffold(
         extendBody: true,
         appBar: isSelectionMode ? _buildSelectionAppBar(lib.videos) : null,
-        body: Column(children: [
-          if (!isSelectionMode && !showingFolder)
-            ValueListenableBuilder<bool>(
-              valueListenable: _musicSelecting,
-              builder: (_, musicSel, __) => _currentIndex == 2
-                  ? const SizedBox.shrink()
-                  : _buildExpressiveHeader(cs, t, lib, settings),
-            ),
-          Expanded(
-              child: Padding(
-            padding: EdgeInsets.only(
-                bottom:
-                    context.watch<MusicProvider>().current != null ? 88 : 0),
-            child: NotificationListener<ScrollUpdateNotification>(
-              onNotification: (notification) {
-                if (notification.dragDetails != null) {
-                  _onScrollUpdate(notification.dragDetails!.delta.dy);
-                }
-                return false;
-              },
-              child: IndexedStack(
-                index: _currentIndex,
-                children: [
-                  RefreshIndicator(
-                    onRefresh: _refreshLibrary,
-                    child: _buildSubFilterContent(lib, settings, t),
+        body: Stack(
+          children: [
+            Column(children: [
+              if (!isSelectionMode && !showingFolder)
+                ValueListenableBuilder<bool>(
+                  valueListenable: _musicSelecting,
+                  builder: (_, musicSel, __) => _currentIndex == 2
+                      ? const SizedBox.shrink()
+                      : _buildExpressiveHeader(cs, t, lib, settings),
+                ),
+              Expanded(
+                  child: Padding(
+                padding: EdgeInsets.only(
+                    bottom:
+                        context.watch<MusicProvider>().current != null ? 88 : 0),
+                child: NotificationListener<ScrollUpdateNotification>(
+                  onNotification: (notification) {
+                    if (notification.dragDetails != null) {
+                      _onScrollUpdate(notification.dragDetails!.delta);
+                    }
+                    return false;
+                  },
+                  child: IndexedStack(
+                    index: _currentIndex,
+                    children: [
+                      RefreshIndicator(
+                        onRefresh: _refreshLibrary,
+                        child: _buildSubFilterContent(lib, settings, t),
+                      ),
+                      _openFolder != null
+                          ? FolderFilesScreen(
+                              key: _folderKey,
+                              folderPath: _openFolder!.path,
+                              folderName: _openFolder!.name,
+                              selectionNotifier: _folderSelecting,
+                              onClose: _closeFolder,
+                              onVideoMore: _buildVideoOptionsSheet,
+                              onAddToPlaylist: (l) =>
+                                  _showAddManyToPlaylistSheet(l),
+                              onRename: (l) => _openBatchRenameScreen(l),
+                              onTransfer: (l, {required bool move}) =>
+                                  _transferVideosDialog(l, move: move),
+                            )
+                          : _buildFoldersTab(lib, settings, t),
+                      _musicVisited
+                          ? MusicTab(selectionNotifier: _musicSelecting)
+                          : const SizedBox.shrink(),
+                    ],
                   ),
-                  _openFolder != null
-                      ? FolderFilesScreen(
-                          key: _folderKey,
-                          folderPath: _openFolder!.path,
-                          folderName: _openFolder!.name,
-                          selectionNotifier: _folderSelecting,
-                          onClose: _closeFolder,
-                          onVideoMore: _buildVideoOptionsSheet,
-                          onAddToPlaylist: (l) => _showAddManyToPlaylistSheet(l),
-                          onRename: (l) => _openBatchRenameScreen(l),
-                          onTransfer: (l, {required bool move}) =>
-                              _transferVideosDialog(l, move: move),
-                        )
-                      : _buildFoldersTab(lib, settings, t),
-                  _musicVisited
-                      ? MusicTab(selectionNotifier: _musicSelecting)
-                      : const SizedBox.shrink(),
-                ],
-              ),
-            ),
-          )),
-        ]),
+                ),
+              )),
+            ]),
+            if (_addMenuOpen) _buildAddFloatingMenu(),
+          ],
+        ),
         bottomNavigationBar: isSelectionMode
             ? _buildSelectionBottomBar()
             : ListenableBuilder(
