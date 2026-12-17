@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:share_plus/share_plus.dart';
@@ -181,22 +182,89 @@ class _HomeScreenState extends State<HomeScreen>
         ));
   }
 
+  Future<void> _openPickedFile() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.video,
+        allowMultiple: false,
+      );
+      if (result == null || result.files.isEmpty || !mounted) return;
+      final path = result.files.single.path;
+      if (path == null || path.isEmpty) return;
+
+      final file = File(path);
+      if (file.existsSync()) {
+        await _openByPath(path);
+      } else {
+        await _openPlayer(
+          VideoItem(
+            id: path,
+            path: path,
+            name: result.files.single.name,
+            size: result.files.single.size,
+            modified: DateTime.now(),
+            folder: '',
+            duration: Duration.zero,
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.fileManagerError)),
+      );
+    }
+  }
+
+  void _showAddMediaSheet() {
+    final cs = Theme.of(context).colorScheme;
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: cs.surfaceContainer,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _sheetTile(
+                icon: Icons.folder_open_rounded,
+                title: 'Open File',
+                iconBg: cs.primaryContainer,
+                iconColor: cs.onPrimaryContainer,
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  _openPickedFile();
+                },
+              ),
+              const SizedBox(height: 6),
+              _sheetTile(
+                icon: Icons.link_rounded,
+                title: 'Open Link',
+                iconBg: cs.secondaryContainer,
+                iconColor: cs.onSecondaryContainer,
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  _openStreamDialog();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openByPath(String path) async {
     if (!File(path).existsSync()) return;
     final stat = File(path).statSync();
     await _openPlayer(VideoItem.fromPath(
         path: path, size: stat.size, modified: stat.modified));
-  }
-
-  void _playLastVideo() {
-    final t = AppLocalizations.of(context)!;
-    final lib = context.read<LibraryProvider>();
-    if (lib.recentPaths.isNotEmpty) {
-      _openByPath(lib.recentPaths.first);
-    } else {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(t.noPreviousVideo)));
-    }
   }
 
   void _handleDismissContinueWatching(VideoItem video) {
@@ -1223,11 +1291,11 @@ class _HomeScreenState extends State<HomeScreen>
                             borderRadius: BorderRadius.circular(20),
                             clipBehavior: Clip.antiAlias,
                             child: InkWell(
-                              onTap: _playLastVideo,
+                              onTap: _showAddMediaSheet,
                               child: SizedBox(
                                 width: 54,
                                 height: 54,
-                                child: Icon(Icons.play_arrow_rounded,
+                                child: Icon(Icons.add_rounded,
                                     size: 30, color: cs.onTertiary),
                               ),
                             ),
@@ -1764,7 +1832,6 @@ class _HomeScreenState extends State<HomeScreen>
           if (!isSelectionMode && !showingFolder)
             ValueListenableBuilder<bool>(
               valueListenable: _musicSelecting,
-              // تبويب الموسيقى يرسم عنوانه وكبسولته في صف واحد داخل MusicTab
               builder: (_, musicSel, __) => _currentIndex == 2
                   ? const SizedBox.shrink()
                   : _buildExpressiveHeader(cs, t, lib, settings),
