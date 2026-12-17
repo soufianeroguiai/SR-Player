@@ -184,12 +184,11 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _openPickedFile() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final picked = await FilePicker.pickFile(
         type: FileType.video,
-        allowMultiple: false,
       );
-      if (result == null || result.files.isEmpty || !mounted) return;
-      final path = result.files.single.path;
+      if (picked == null || !mounted) return;
+      final path = picked.path;
       if (path == null || path.isEmpty) return;
 
       final file = File(path);
@@ -200,8 +199,8 @@ class _HomeScreenState extends State<HomeScreen>
           VideoItem(
             id: path,
             path: path,
-            name: result.files.single.name,
-            size: result.files.single.size,
+            name: picked.name,
+            size: picked.size,
             modified: DateTime.now(),
             folder: '',
             duration: Duration.zero,
