@@ -1352,69 +1352,82 @@ class _HomeScreenState extends State<HomeScreen>
       }
     }
 
-    Widget capsuleIcon({
+    Widget squircleTile({
       required IconData icon,
       required String tooltip,
       required VoidCallback onTap,
+      required bool isFirst,
+      required bool isLast,
       Widget? childOverride,
     }) {
+      const double outerR = 16;
+      const double innerR = 7;
+      final radius = BorderRadius.horizontal(
+        left: Radius.circular(isFirst ? outerR : innerR),
+        right: Radius.circular(isLast ? outerR : innerR),
+      );
+
       return Tooltip(
         message: tooltip,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: onTap,
-          child: SizedBox(
-            width: 38,
-            height: 38,
-            child: Center(
-              child: childOverride ??
-                  Icon(icon, size: 20, color: cs.onSurfaceVariant),
+        child: Material(
+          color: cs.surfaceContainerHigh,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: childOverride ??
+                    Icon(icon, size: 20, color: cs.onSurface),
+              ),
             ),
           ),
         ),
       );
     }
 
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          capsuleIcon(
-            icon: Icons.search_rounded,
-            tooltip: t.searchVideosHint,
-            onTap: () => _openSearch(lib, t),
-          ),
-          capsuleIcon(
-            icon: Icons.sort_rounded,
-            tooltip: 'Sort',
-            onTap: _currentIndex == 1
-                ? _showFoldersSortSheet
-                : _onSortButtonPressed,
-            childOverride: AnimatedBuilder(
-              animation: _tuneAnimation,
-              builder: (context, child) => Transform.rotate(
-                angle: _tuneAnimation.value * 2 * math.pi,
-                child: Icon(
-                  Icons.sort_rounded,
-                  size: 20,
-                  color: cs.onSurfaceVariant,
-                ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        squircleTile(
+          icon: Icons.search_rounded,
+          tooltip: t.searchVideosHint,
+          isFirst: true,
+          isLast: false,
+          onTap: () => _openSearch(lib, t),
+        ),
+        const SizedBox(width: 3),
+        squircleTile(
+          icon: Icons.sort_rounded,
+          tooltip: 'Sort',
+          isFirst: false,
+          isLast: false,
+          onTap: _currentIndex == 1
+              ? _showFoldersSortSheet
+              : _onSortButtonPressed,
+          childOverride: AnimatedBuilder(
+            animation: _tuneAnimation,
+            builder: (context, child) => Transform.rotate(
+              angle: _tuneAnimation.value * 2 * math.pi,
+              child: Icon(
+                Icons.sort_rounded,
+                size: 20,
+                color: cs.onSurface,
               ),
             ),
           ),
-          capsuleIcon(
-            icon: isGrid ? Icons.view_list_rounded : Icons.grid_view_rounded,
-            tooltip: isGrid ? 'List view' : 'Grid view',
-            onTap: toggleGrid,
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 3),
+        squircleTile(
+          icon: isGrid ? Icons.view_list_rounded : Icons.grid_view_rounded,
+          tooltip: isGrid ? 'List view' : 'Grid view',
+          isFirst: false,
+          isLast: true,
+          onTap: toggleGrid,
+        ),
+      ],
     );
   }
 
@@ -1486,16 +1499,6 @@ class _HomeScreenState extends State<HomeScreen>
                       _lockPrivateFiles,
                       tooltip: t.privateFilesTitle,
                       active: true,
-                    ),
-                  ),
-                if (_currentIndex == 0 && !inPrivateMode)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: _headerRoundBtn(
-                      cs,
-                      Icons.link_rounded,
-                      _openStreamDialog,
-                      tooltip: StreamStrings.of(context).title,
                     ),
                   ),
                 if (_currentIndex != 2 && !inPrivateMode)
