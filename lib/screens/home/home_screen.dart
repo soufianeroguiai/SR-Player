@@ -195,12 +195,14 @@ class _HomeScreenState extends State<HomeScreen>
       if (file.existsSync()) {
         await _openByPath(path);
       } else {
+        final byteLength = picked.lengthSync() ?? (await picked.length()) ?? 0;
+        if (!mounted) return;
         await _openPlayer(
           VideoItem(
             id: path,
             path: path,
             name: picked.name,
-            size: picked.size,
+            size: byteLength,
             modified: DateTime.now(),
             folder: '',
             duration: Duration.zero,
