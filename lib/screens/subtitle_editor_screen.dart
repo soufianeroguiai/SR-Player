@@ -8,6 +8,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../models/subtitle_settings.dart';
 import '../services/subtitle_merge_service.dart';
+import '../services/subtitle_service.dart';
 
 final _arabic = RegExp(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]');
 
@@ -586,7 +587,7 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
               textDirection: _textDirection(overlay, context), textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white, fontSize: 19,
                 fontWeight: FontWeight.bold,
-                shadows: [Shadow(color: Colors.black, blurRadius: 5, offset: Offset(1, 2))]))),
+                shadows: [Shadow(color: Colors.black, blurRadius: 5, offset: Offset(1, 2))])))),
         Positioned(top: 8, right: 8, child: IconButton.filledTonal(
           onPressed: _togglePlay, icon: Icon(_playing ? Icons.pause : Icons.play_arrow))),
         Positioned(left: 4, right: 4, bottom: 0, child: Row(children: [
@@ -691,9 +692,11 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
   }
 
   Widget _buildTimeline() {
-    final totalMs = math.max(_duration.inMilliseconds,
-        _entries.isEmpty ? 10000 : _entries.map((e) => e.end.inMilliseconds).reduce(math.max));
-    final width = math.max(320.0, totalMs / 1000 * _pixelsPerSecond + 72);
+    final maxEndMs = _entries.isEmpty
+        ? 10000
+        : _entries.map((e) => e.end.inMilliseconds).reduce(math.max);
+    final totalMs = math.max<int>(_duration.inMilliseconds, maxEndMs);
+    final width = math.max<double>(320.0, totalMs / 1000 * _pixelsPerSecond + 72);
     // Blocks may extend a little past their actual duration to remain touchable.
     return Column(children: [
       SizedBox(height: 42, child: Row(children: [
