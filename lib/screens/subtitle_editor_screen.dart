@@ -56,6 +56,7 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
   bool _saving = false;
   bool _leaving = false;
   bool _videoError = false;
+  String? _videoErrorMessage;
   String? _loadError;
   Player? _player;
   VideoController? _videoController;
@@ -135,18 +136,42 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
       if (mounted && p != _position) setState(() => _position = p);
     }));
     _subscriptions.add(player.stream.duration.listen((d) {
-      if (mounted) setState(() => _duration = d);
+      if (!mounted) return;
+      setState(() {
+        _duration = d;
+        if (d > Duration.zero) _videoError = false;
+      });
     }));
     _subscriptions.add(player.stream.playing.listen((v) {
       if (mounted) setState(() => _playing = v);
     }));
     _subscriptions.add(player.stream.error.listen((message) {
-      if (mounted) setState(() => _videoError = true);
+      // أخطاء mpv غير القاتلة (مسار صوت أو ترجمة، تبديل فك الترميز...)
+      // تُسجَّل فقط ولا تُخفي فيديو يعمل.
+      if (mounted) setState(() => _videoErrorMessage = message);
     }));
     try {
       await player.open(Media(file.path), play: false);
-    } catch (_) {
-      if (mounted) setState(() => _videoError = true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _videoError = true;
+          _videoErrorMessage = '$e';
+        });
+      }
+      return;
+    }
+    // الفشل الحقيقي: لا مدة للفيديو بعد انتظار معقول (8 ثوانٍ).
+    for (var i = 0; i < 32 && mounted; i++) {
+      if (_duration > Duration.zero || player.state.duration > Duration.zero) {
+        return;
+      }
+      await Future.delayed(const Duration(milliseconds: 250));
+    }
+    if (mounted &&
+        _duration == Duration.zero &&
+        player.state.duration == Duration.zero) {
+      setState(() => _videoError = true);
     }
   }
 
@@ -565,8 +590,16 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
   Widget _buildVideo() {
     if (_videoController == null || _videoError) {
       return Container(height: 145, alignment: Alignment.center, color: Colors.black,
-        child: Text(_videoError ? 'Unable to play video' : 'Video not found',
-          style: const TextStyle(color: Colors.grey)));
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(_videoError ? 'Unable to play video' : 'Video not found',
+            style: const TextStyle(color: Colors.grey)),
+          if (_videoError && _videoErrorMessage != null)
+            Padding(padding: const EdgeInsets.only(top: 6),
+              child: Text(_videoErrorMessage!, maxLines: 3,
+                overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey, fontSize: 11))),
+        ]));
     }
     String overlay = '';
     for (final e in _entries) {
