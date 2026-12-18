@@ -57,7 +57,6 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
   bool _leaving = false;
   bool _videoError = false;
   String? _loadError;
-  File? _videoFile;
   Player? _player;
   VideoController? _videoController;
   Duration _position = Duration.zero;
@@ -129,7 +128,6 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
     final player = Player();
     final controller = VideoController(player);
     setState(() {
-      _videoFile = file;
       _player = player;
       _videoController = controller;
     });
@@ -714,59 +712,78 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
         child: Text('Drag a subtitle to move it. Drag white handles to resize.',
             style: TextStyle(color: Colors.grey, fontSize: 11)),
       ),
-      SizedBox(height: 87, child: SingleChildScrollView(
-        controller: _timelineController,
-        scrollDirection: Axis.horizontal,
-        child: SizedBox(width: width, child: Stack(children: [
-          ...List.generate(totalMs ~/ 10000 + 1, (i) {
-            final second = i * 10;
-            return Positioned(left: 12 + second * _pixelsPerSecond, top: 0,
-              child: Column(children: [
-                Text('${second}s', style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                Container(width: 1, height: 10, color: Colors.white24),
-              ]));
-          }),
-          ..._entries.asMap().entries.map((item) {
-            final i = item.key;
-            final e = item.value;
-            final left = 12 + e.start.inMilliseconds / 1000 * _pixelsPerSecond;
-            final exactWidth = (e.end - e.start).inMilliseconds / 1000 * _pixelsPerSecond;
-            final blockWidth = math.max(46.0, exactWidth);
-            final selected = _selectedIndex == i;
-            return Positioned(
-              left: left, top: 32, width: blockWidth, height: 38,
-              child: Stack(children: [
-                Positioned.fill(child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () { _select(i); _scrollToSelected(); },
-                  onHorizontalDragStart: (_) => _startTimelineDrag(i, 'move'),
-                  onHorizontalDragUpdate: _updateTimelineDrag,
-                  onHorizontalDragEnd: (_) => _endTimelineDrag(),
-                  onHorizontalDragCancel: _endTimelineDrag,
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: selected ? Colors.deepPurpleAccent
-                          : _overlap(i) ? Colors.red.shade700 : Colors.deepPurple.shade700,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.white38),
-                    ),
-                    child: Text('${i + 1}', style: const TextStyle(
-                        color: Colors.white, fontSize: 11)),
+      SizedBox(
+        height: 87,
+        child: SingleChildScrollView(
+          controller: _timelineController,
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: width,
+            child: Stack(
+              children: [
+                ...List.generate(totalMs ~/ 10000 + 1, (i) {
+                  final second = i * 10;
+                  return Positioned(
+                    left: 12 + second * _pixelsPerSecond,
+                    top: 0,
+                    child: Column(children: [
+                      Text('${second}s', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                      Container(width: 1, height: 10, color: Colors.white24),
+                    ]),
+                  );
+                }),
+                ..._entries.asMap().entries.map((item) {
+                  final i = item.key;
+                  final e = item.value;
+                  final left = 12 + e.start.inMilliseconds / 1000 * _pixelsPerSecond;
+                  final exactWidth = (e.end - e.start).inMilliseconds / 1000 * _pixelsPerSecond;
+                  final blockWidth = math.max(46.0, exactWidth);
+                  final selected = _selectedIndex == i;
+                  return Positioned(
+                    left: left,
+                    top: 32,
+                    width: blockWidth,
+                    height: 38,
+                    child: Stack(children: [
+                      Positioned.fill(child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () { _select(i); _scrollToSelected(); },
+                        onHorizontalDragStart: (_) => _startTimelineDrag(i, 'move'),
+                        onHorizontalDragUpdate: _updateTimelineDrag,
+                        onHorizontalDragEnd: (_) => _endTimelineDrag(),
+                        onHorizontalDragCancel: _endTimelineDrag,
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: selected ? Colors.deepPurpleAccent
+                                : _overlap(i) ? Colors.red.shade700 : Colors.deepPurple.shade700,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: Colors.white38),
+                          ),
+                          child: Text('${i + 1}', style: const TextStyle(
+                              color: Colors.white, fontSize: 11)),
+                        ),
+                      )),
+                      if (selected) ...[
+                        _timelineDragHandle(i, 'start', Alignment.centerLeft),
+                        _timelineDragHandle(i, 'end', Alignment.centerRight),
+                      ],
+                    ]),
+                  );
+                }),
+                Positioned(
+                  left: 12 + _position.inMilliseconds / 1000 * _pixelsPerSecond,
+                  top: 20,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: Container(width: 2, color: Colors.amber),
                   ),
-                )),
-                if (selected) ...[
-                  _timelineDragHandle(i, 'start', Alignment.centerLeft),
-                  _timelineDragHandle(i, 'end', Alignment.centerRight),
-                ],
-              ]),
-            );
-          }),
-          Positioned(left: 12 + _position.inMilliseconds / 1000 * _pixelsPerSecond,
-            top: 20, bottom: 0, child: IgnorePointer(
-              child: Container(width: 2, color: Colors.amber))),
-        ]))),
-      )),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     ]);
   }
 
