@@ -57,6 +57,8 @@ class _HomeScreenState extends State<HomeScreen>
   final ValueNotifier<bool> _folderSelecting = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _musicSelecting = ValueNotifier<bool>(false);
   bool _navDragToSettings = false;
+  double? _navDragFraction;
+  bool _triggeredSettingsOnDrag = false;
   bool _addMenuOpen = false;
 
   void _setAddMenuOpen(bool open) {
@@ -85,6 +87,7 @@ class _HomeScreenState extends State<HomeScreen>
     setState(() => _addMenuOpen = false);
     final tab = await Navigator.push<int>(
         context, MaterialPageRoute<int>(builder: (_) => const SettingsScreen()));
+    _triggeredSettingsOnDrag = false;
     if (tab != null && mounted) {
       setState(() {
         _currentIndex = tab;
@@ -1327,6 +1330,15 @@ class _HomeScreenState extends State<HomeScreen>
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final showFab =
         _isFabVisible && _selectedVideos.isEmpty && _currentIndex != 2;
+    final totalSlots = tabs.length + 1; // 3 تبويبات + خانة الإعدادات
+
+    void triggerSettingsImmediate() {
+      if (_triggeredSettingsOnDrag) return;
+      _triggeredSettingsOnDrag = true;
+      _navDragFraction = null;
+      _navDragToSettings = false;
+      _openSettings();
+    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1346,144 +1358,173 @@ class _HomeScreenState extends State<HomeScreen>
                       color: cs.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(32),
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final total = constraints.maxWidth;
-                              final selectedWidth =
-                                  math.max(total * 0.34, 92.0);
-                              final otherWidth =
-                                  (total - selectedWidth) / (tabs.length - 1);
-                              double widthOf(int i) =>
-                                  i == _currentIndex
-                                      ? selectedWidth
-                                      : otherWidth;
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final innerWidth = constraints.maxWidth;
+                        final isDragging = _navDragFraction != null;
+                        final activePos = (_navDragFraction ??
+                                _currentIndex.toDouble())
+                            .clamp(0.0, (totalSlots - 1).toDouble());
 
-                              int indexAt(double dx) {
-                                final x = rtl ? total - dx : dx;
-                                var acc = 0.0;
-                                for (var i = 0; i < tabs.length; i++) {
-                                  acc += widthOf(i);
-                                  if (x < acc) return i;
-                                }
-                                return tabs.length - 1;
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onHorizontalDragStart: (d) {
+                            if (innerWidth <= 0) return;
+                            _triggeredSettingsOnDrag = false;
+                            final norm = rtl
+                                ? (innerWidth - d.localPosition.dx) / innerWidth
+                                : d.localPosition.dx / innerWidth;
+                            final pos = (norm * totalSlots)
+                                .clamp(0.0, (totalSlots - 1).toDouble());
+                            setState(() => _navDragFraction = pos);
+                            if (pos.round() >= tabs.length) {
+                              triggerSettingsImmediate();
+                            }
+                          },
+                          onHorizontalDragUpdate: (d) {
+                            if (innerWidth <= 0 || _triggeredSettingsOnDrag) {
+                              return;
+                            }
+                            final norm = rtl
+                                ? (innerWidth - d.localPosition.dx) / innerWidth
+                                : d.localPosition.dx / innerWidth;
+                            final pos = (norm * totalSlots)
+                                .clamp(0.0, (totalSlots - 1).toDouble());
+                            final nearest = pos.round().clamp(0, totalSlots - 1);
+
+                            if (nearest >= tabs.length) {
+                              triggerSettingsImmediate();
+                              return;
+                            }
+
+                            setState(() {
+                              _navDragFraction = pos;
+                              _navDragToSettings = false;
+                              if (nearest != _currentIndex) {
+                                _currentIndex = nearest;
+                                _privateFilesUnlocked = false;
                               }
-
-                              return GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onHorizontalDragEnd: (_) {
-                                  if (_navDragToSettings) {
-                                    setState(() => _navDragToSettings = false);
-                                    _openSettings();
-                                  }
-                                },
-                                onHorizontalDragCancel: () {
-                                  if (_navDragToSettings) {
-                                    setState(() => _navDragToSettings = false);
-                                  }
-                                },
-                                onHorizontalDragUpdate: (d) {
-                                  final dx = d.localPosition.dx;
-                                  final beyond =
-                                      rtl ? dx < -4 : dx > total + 4;
-                                  if (beyond != _navDragToSettings) {
-                                    setState(() => _navDragToSettings = beyond);
-                                  }
-                                  if (beyond) return;
-                                  final i = indexAt(dx.clamp(0.0, total));
-                                  if (i != _currentIndex) {
-                                    setState(() {
-                                      _currentIndex = i;
-                                      _privateFilesUnlocked = false;
-                                    });
-                                  }
-                                },
-                                child: Row(
-                                  children:
-                                      List.generate(tabs.length, (index) {
-                                    final tab = tabs[index];
-                                    final active = _currentIndex == index;
-                                    return GestureDetector(
+                            });
+                          },
+                          onHorizontalDragEnd: (_) {
+                            _triggeredSettingsOnDrag = false;
+                            if (_navDragFraction != null || _navDragToSettings) {
+                              setState(() {
+                                _navDragFraction = null;
+                                _navDragToSettings = false;
+                              });
+                            }
+                          },
+                          onHorizontalDragCancel: () {
+                            _triggeredSettingsOnDrag = false;
+                            if (_navDragFraction != null || _navDragToSettings) {
+                              setState(() {
+                                _navDragFraction = null;
+                                _navDragToSettings = false;
+                              });
+                            }
+                          },
+                          child: Stack(
+                            alignment: AlignmentDirectional.centerStart,
+                            children: [
+                              Row(
+                                children: List.generate(totalSlots, (index) {
+                                  final isSettingsSlot = index == tabs.length;
+                                  final isSelected = !isSettingsSlot &&
+                                      _currentIndex == index &&
+                                      !_navDragToSettings;
+                                  return Expanded(
+                                    child: GestureDetector(
                                       behavior: HitTestBehavior.opaque,
-                                      onTap: () => setState(() {
-                                        if (index == 1 && _currentIndex == 1) {
-                                          _openFolder = null;
+                                      onTap: () {
+                                        if (isSettingsSlot) {
+                                          _openSettings();
+                                          return;
                                         }
-                                        _currentIndex = index;
-                                        _privateFilesUnlocked = false;
-                                      }),
-                                      child: AnimatedContainer(
-                                        duration: const Duration(
-                                            milliseconds: 260),
-                                        curve: Curves.easeOutCubic,
-                                        width: widthOf(index),
+                                        setState(() {
+                                          if (index == 1 && _currentIndex == 1) {
+                                            _openFolder = null;
+                                          }
+                                          _currentIndex = index;
+                                          _privateFilesUnlocked = false;
+                                        });
+                                      },
+                                      child: SizedBox(
                                         height: 48,
-                                        decoration: BoxDecoration(
-                                          color: active
-                                              ? cs.primary
-                                              : Colors.transparent,
-                                          borderRadius:
-                                              BorderRadius.circular(24),
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: active
-                                              ? Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Icon(tab.active,
-                                                        size: 21,
-                                                        color: cs.onPrimary),
-                                                    const SizedBox(width: 6),
-                                                    Text(
-                                                      tab.label,
-                                                      style: TextStyle(
-                                                        fontSize: 12.5,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        color: cs.onPrimary,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                )
-                                              : Icon(tab.inactive,
-                                                  size: 23,
-                                                  color: cs.onSurfaceVariant),
+                                        child: Center(
+                                          child: Icon(
+                                            isSettingsSlot
+                                                ? Icons.settings_rounded
+                                                : (isSelected
+                                                    ? tabs[index].active
+                                                    : tabs[index].inactive),
+                                            size: 22,
+                                            color: cs.onSurfaceVariant,
+                                          ),
                                         ),
                                       ),
-                                    );
-                                  }),
+                                    ),
+                                  );
+                                }),
+                              ),
+                              AnimatedAlign(
+                                duration: isDragging
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 220),
+                                curve: Curves.easeOutCubic,
+                                alignment: Alignment(
+                                  (rtl
+                                          ? (1.0 -
+                                              (activePos /
+                                                  (totalSlots - 1) *
+                                                  2.0))
+                                          : ((activePos /
+                                                  (totalSlots - 1) *
+                                                  2.0) -
+                                              1.0))
+                                      .clamp(-1.0, 1.0),
+                                  0,
                                 ),
-                              );
-                            },
+                                child: FractionallySizedBox(
+                                  widthFactor: 1 / totalSlots,
+                                  child: Container(
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: cs.primary,
+                                      borderRadius: BorderRadius.circular(24),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            tabs[_currentIndex].active,
+                                            size: 20,
+                                            color: cs.onPrimary,
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            tabs[_currentIndex].label,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: cs.onPrimary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(24),
-                          onTap: _openSettings,
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            width: 44,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: _navDragToSettings
-                                  ? cs.primaryContainer
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(24),
-                            ),
-                            child: Icon(Icons.settings_rounded,
-                                size: 22,
-                                color: _navDragToSettings
-                                    ? cs.onPrimaryContainer
-                                    : cs.onSurfaceVariant),
-                          ),
-                        ),
-                      ],
+                        );
+                      },
                     ),
                   ),
                 ),
