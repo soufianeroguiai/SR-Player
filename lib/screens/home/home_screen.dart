@@ -59,7 +59,18 @@ class _HomeScreenState extends State<HomeScreen>
   bool _navDragToSettings = false;
   bool _addMenuOpen = false;
 
+  void _setAddMenuOpen(bool open) {
+    if (_addMenuOpen == open) return;
+    setState(() => _addMenuOpen = open);
+    if (open) {
+      _addFabController.forward();
+    } else {
+      _addFabController.reverse();
+    }
+  }
+
   void _openFolderInTab(String path, String name) {
+    _addFabController.reverse();
     setState(() {
       _openFolder = (path: path, name: name);
       _currentIndex = 1;
@@ -70,6 +81,7 @@ class _HomeScreenState extends State<HomeScreen>
   void _closeFolder() => setState(() => _openFolder = null);
 
   Future<void> _openSettings() async {
+    _addFabController.reverse();
     setState(() => _addMenuOpen = false);
     final tab = await Navigator.push<int>(
         context, MaterialPageRoute<int>(builder: (_) => const SettingsScreen()));
@@ -88,6 +100,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   late AnimationController _searchController;
   late Animation<double> _searchAnimation;
+  late AnimationController _addFabController;
 
   bool _isFabVisible = true;
   Timer? _showFabTimer;
@@ -129,6 +142,8 @@ class _HomeScreenState extends State<HomeScreen>
         vsync: this, duration: const Duration(milliseconds: 200));
     _searchAnimation = Tween<double>(begin: 1.0, end: 0.85).animate(
         CurvedAnimation(parent: _searchController, curve: Curves.easeInOut));
+    _addFabController = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 240));
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _initLibrary());
   }
@@ -136,6 +151,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void dispose() {
     _searchController.dispose();
+    _addFabController.dispose();
     _showFabTimer?.cancel();
     _folderSelecting.dispose();
     _musicSelecting.dispose();
@@ -212,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _toggleAddMenu() {
-    setState(() => _addMenuOpen = !_addMenuOpen);
+    _setAddMenuOpen(!_addMenuOpen);
   }
 
   Widget _buildAddFloatingMenu() {
@@ -256,9 +272,9 @@ class _HomeScreenState extends State<HomeScreen>
             child: InkWell(
               onTap: onTap,
               child: SizedBox(
-                width: 48,
-                height: 48,
-                child: Icon(icon, size: 22, color: cs.onSecondaryContainer),
+                width: 46,
+                height: 46,
+                child: Icon(icon, size: 21, color: cs.onSecondaryContainer),
               ),
             ),
           ),
@@ -272,15 +288,15 @@ class _HomeScreenState extends State<HomeScreen>
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _addMenuOpen = false),
+              onTap: () => _setAddMenuOpen(false),
               child: ColoredBox(
                 color: Colors.black.withValues(alpha: 0.28),
               ),
             ),
           ),
           Positioned(
-            right: 19,
-            bottom: 86,
+            right: 20,
+            bottom: 84,
             child: SafeArea(
               top: false,
               child: Column(
@@ -291,34 +307,18 @@ class _HomeScreenState extends State<HomeScreen>
                     label: 'Open File',
                     icon: Icons.video_file_rounded,
                     onTap: () {
-                      setState(() => _addMenuOpen = false);
+                      _setAddMenuOpen(false);
                       _openPickedFile();
                     },
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   pillAction(
                     label: 'Open Link',
                     icon: Icons.link_rounded,
                     onTap: () {
-                      setState(() => _addMenuOpen = false);
+                      _setAddMenuOpen(false);
                       _openStreamDialog();
                     },
-                  ),
-                  const SizedBox(height: 14),
-                  Material(
-                    color: cs.primary,
-                    shape: const CircleBorder(),
-                    elevation: 4,
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => setState(() => _addMenuOpen = false),
-                      child: SizedBox(
-                        width: 54,
-                        height: 54,
-                        child: Icon(Icons.close_rounded,
-                            size: 26, color: cs.onPrimary),
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -497,7 +497,6 @@ class _HomeScreenState extends State<HomeScreen>
         builder: (ctx, s, _) {
           final cs = Theme.of(ctx).colorScheme;
           final st = StreamStrings.of(ctx);
-          final isGrid = s.foldersGridView;
 
           Widget fieldTile({
             required String keyVal,
@@ -551,104 +550,63 @@ class _HomeScreenState extends State<HomeScreen>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Material(
-                            color: cs.primaryContainer,
-                            borderRadius: BorderRadius.circular(22),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: () => s.setFoldersSort(
-                                  s.foldersSortBy, !s.foldersSortDesc),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 12),
-                                child: Row(
+                    Material(
+                      color: cs.primaryContainer,
+                      borderRadius: BorderRadius.circular(22),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => s.setFoldersSort(
+                            s.foldersSortBy, !s.foldersSortDesc),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: cs.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  s.foldersSortDesc
+                                      ? Icons.arrow_downward_rounded
+                                      : Icons.arrow_upward_rounded,
+                                  color: cs.onPrimary,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Container(
-                                      width: 40,
-                                      height: 40,
-                                      decoration: BoxDecoration(
-                                        color: cs.primary,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(
-                                        s.foldersSortDesc
-                                            ? Icons.arrow_downward_rounded
-                                            : Icons.arrow_upward_rounded,
-                                        color: cs.onPrimary,
-                                        size: 20,
+                                    Text(
+                                      'Order',
+                                      style: TextStyle(
+                                        color: cs.onPrimaryContainer
+                                            .withValues(alpha: 0.8),
+                                        fontSize: 12,
                                       ),
                                     ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Order',
-                                            style: TextStyle(
-                                              color: cs.onPrimaryContainer
-                                                  .withValues(alpha: 0.8),
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                          Text(
-                                            s.foldersSortDesc
-                                                ? 'Descending'
-                                                : 'Ascending',
-                                            style: TextStyle(
-                                              color: cs.onPrimaryContainer,
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ],
+                                    Text(
+                                      s.foldersSortDesc
+                                          ? 'Descending'
+                                          : 'Ascending',
+                                      style: TextStyle(
+                                        color: cs.onPrimaryContainer,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Material(
-                          color: cs.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(22),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => s.setFoldersGridView(!isGrid),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 12),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    isGrid
-                                        ? Icons.view_list_rounded
-                                        : Icons.grid_view_rounded,
-                                    color: cs.primary,
-                                    size: 24,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    isGrid ? 'List' : 'Grid',
-                                    style: TextStyle(
-                                      color: cs.onSurface,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                     const SizedBox(height: 14),
                     fieldTile(
@@ -692,7 +650,6 @@ class _HomeScreenState extends State<HomeScreen>
       builder: (ctx) => Consumer<SettingsProvider>(
         builder: (ctx, s, _) {
           final cs = Theme.of(ctx).colorScheme;
-          final isGrid = s.libraryGridView;
 
           Widget sortOptionTile({
             required String title,
@@ -746,103 +703,62 @@ class _HomeScreenState extends State<HomeScreen>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Material(
-                            color: cs.primaryContainer,
-                            borderRadius: BorderRadius.circular(22),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: () => s.setSortDesc(!s.sortDesc),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 12),
-                                child: Row(
+                    Material(
+                      color: cs.primaryContainer,
+                      borderRadius: BorderRadius.circular(22),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => s.setSortDesc(!s.sortDesc),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: cs.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  s.sortDesc
+                                      ? Icons.arrow_downward_rounded
+                                      : Icons.arrow_upward_rounded,
+                                  color: cs.onPrimary,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Container(
-                                      width: 40,
-                                      height: 40,
-                                      decoration: BoxDecoration(
-                                        color: cs.primary,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(
-                                        s.sortDesc
-                                            ? Icons.arrow_downward_rounded
-                                            : Icons.arrow_upward_rounded,
-                                        color: cs.onPrimary,
-                                        size: 20,
+                                    Text(
+                                      'Order',
+                                      style: TextStyle(
+                                        color: cs.onPrimaryContainer
+                                            .withValues(alpha: 0.8),
+                                        fontSize: 12,
                                       ),
                                     ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Order',
-                                            style: TextStyle(
-                                              color: cs.onPrimaryContainer
-                                                  .withValues(alpha: 0.8),
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                          Text(
-                                            s.sortDesc
-                                                ? 'Descending'
-                                                : 'Ascending',
-                                            style: TextStyle(
-                                              color: cs.onPrimaryContainer,
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ],
+                                    Text(
+                                      s.sortDesc
+                                          ? 'Descending'
+                                          : 'Ascending',
+                                      style: TextStyle(
+                                        color: cs.onPrimaryContainer,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Material(
-                          color: cs.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(22),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => s.setLibraryGridView(!isGrid),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 12),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    isGrid
-                                        ? Icons.view_list_rounded
-                                        : Icons.grid_view_rounded,
-                                    color: cs.primary,
-                                    size: 24,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    isGrid ? 'List' : 'Grid',
-                                    style: TextStyle(
-                                      color: cs.onSurface,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                     const SizedBox(height: 14),
                     sortOptionTile(
@@ -1579,20 +1495,32 @@ class _HomeScreenState extends State<HomeScreen>
                           padding:
                               const EdgeInsetsDirectional.only(start: 8),
                           child: Material(
-                            color: cs.tertiary,
+                            color: _addMenuOpen ? cs.primary : cs.tertiary,
                             borderRadius: BorderRadius.circular(20),
+                            elevation: _addMenuOpen ? 4 : 1,
                             clipBehavior: Clip.antiAlias,
                             child: InkWell(
                               onTap: _toggleAddMenu,
                               child: SizedBox(
                                 width: 54,
                                 height: 54,
-                                child: Icon(
-                                  _addMenuOpen
-                                      ? Icons.close_rounded
-                                      : Icons.add_rounded,
-                                  size: 30,
-                                  color: cs.onTertiary,
+                                child: AnimatedBuilder(
+                                  animation: _addFabController,
+                                  builder: (_, __) {
+                                    final v = _addFabController.value;
+                                    return Transform.rotate(
+                                      angle: v * math.pi,
+                                      child: Icon(
+                                        v >= 0.5
+                                            ? Icons.close_rounded
+                                            : Icons.add_rounded,
+                                        size: 28,
+                                        color: _addMenuOpen
+                                            ? cs.onPrimary
+                                            : cs.onTertiary,
+                                      ),
+                                    );
+                                  },
                                 ),
                               ),
                             ),
@@ -2093,6 +2021,7 @@ class _HomeScreenState extends State<HomeScreen>
     final dy = delta.dy;
     if (dy < -4) {
       if (_isFabVisible || !_headerCollapsed || _addMenuOpen) {
+        _addFabController.reverse();
         setState(() {
           _isFabVisible = false;
           _headerCollapsed = true;
@@ -2124,7 +2053,7 @@ class _HomeScreenState extends State<HomeScreen>
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (_addMenuOpen) {
-          setState(() => _addMenuOpen = false);
+          _setAddMenuOpen(false);
         } else if (isSelectionMode) {
           setState(() => _selectedVideos.clear());
         } else if (showingFolder) {

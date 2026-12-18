@@ -4,11 +4,21 @@ import '../services/subtitle_service.dart';
 import '../screens/player/subtitle_style_builder.dart';
 import '../services/subtitle_layout_engine.dart';
 
+final RegExp _arabicRegExp =
+    RegExp(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]');
 final RegExp _rtlRegExp = RegExp(r'[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]');
 final RegExp _ltrRegExp =
     RegExp(r'[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF]');
 
 bool? _firstStrongIsRtl(String text) {
+  if (_arabicRegExp.hasMatch(text)) {
+    for (final rune in text.runes) {
+      final ch = String.fromCharCode(rune);
+      if (_rtlRegExp.hasMatch(ch)) return true;
+      if (_ltrRegExp.hasMatch(ch)) return false;
+    }
+    return true;
+  }
   for (final rune in text.runes) {
     final ch = String.fromCharCode(rune);
     if (_rtlRegExp.hasMatch(ch)) return true;
@@ -17,22 +27,29 @@ bool? _firstStrongIsRtl(String text) {
   return null;
 }
 
+String _fixLeadingPunctuation(String text) {
+  return text.split('\n').map((line) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty) return line;
+    final match =
+        RegExp(r'^([\.?!,;،؛…]+)\s*(.+)$').firstMatch(trimmed);
+    if (match != null) {
+      final punct = match.group(1)!;
+      final body = match.group(2)!;
+      if (_arabicRegExp.hasMatch(body)) {
+        return '$body$punct';
+      }
+    }
+    return line;
+  }).join('\n');
+}
+
 String _fixBidiLines(String text) {
   const rlm = '\u200F';
   return text.split('\n').map((line) {
     if (line.trim().isEmpty) return line;
-    return _firstStrongIsRtl(line) == true ? '$rlm$line$rlm' : line;
-  }).join('\n');
-}
-
-String _fixLeadingPunctuation(String text) {
-  return text.split('\n').map((line) {
-    final trimmed = line.trim();
-    final match = RegExp(r'^([\.\?!,;،؛]+)\s*(.*)$').firstMatch(trimmed);
-    if (match != null) {
-      return '${match.group(2)}${match.group(1)}';
-    }
-    return line;
+    final clean = line.replaceAll(rlm, '');
+    return _firstStrongIsRtl(clean) == true ? '$rlm$clean$rlm' : clean;
   }).join('\n');
 }
 

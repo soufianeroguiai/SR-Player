@@ -46,6 +46,14 @@ class SubtitleStudioScreen extends StatefulWidget {
 }
 
 class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
+  static final RegExp _arabicRegex =
+      RegExp(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]');
+
+  TextDirection _textDirFor(String text, BuildContext context) {
+    if (_arabicRegex.hasMatch(text)) return TextDirection.rtl;
+    return Directionality.of(context);
+  }
+
   late List<_Job> _jobs;
   final StudioOptions _opt = StudioOptions();
   final TextEditingController _nameCtrl = TextEditingController();
@@ -402,13 +410,19 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
                   decoration: BoxDecoration(
                       color: cs.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(12)),
-                  child: Text(
-                    t.entries
-                        .take(3)
-                        .map((e) => e.text.replaceAll('\n', ' '))
-                        .join('\n'),
-                    maxLines: 6,
-                    overflow: TextOverflow.ellipsis,
+                  child: Builder(
+                    builder: (innerCtx) {
+                      final sampleText = t.entries
+                          .take(3)
+                          .map((e) => e.text.replaceAll('\n', ' '))
+                          .join('\n');
+                      return Text(
+                        sampleText,
+                        maxLines: 6,
+                        overflow: TextOverflow.ellipsis,
+                        textDirection: _textDirFor(sampleText, innerCtx),
+                      );
+                    },
                   ),
                 ),
                 SwitchListTile(
@@ -1170,6 +1184,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
         final textColor = Color(st.colorValue);
         final style = TextStyle(
             fontSize: fontPx, height: 1.2, fontWeight: FontWeight.w600);
+        final sampleDir = _textDirFor(s.previewSample, context);
         return ClipRRect(
           borderRadius: BorderRadius.circular(14),
           child: Stack(fit: StackFit.expand, children: [
@@ -1195,6 +1210,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
                     if (st.outline > 0 && !st.box)
                       Text(s.previewSample,
                           textAlign: TextAlign.center,
+                          textDirection: sampleDir,
                           style: style.copyWith(
                               foreground: Paint()
                                 ..style = PaintingStyle.stroke
@@ -1202,6 +1218,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
                                 ..color = Colors.black)),
                     Text(s.previewSample,
                         textAlign: TextAlign.center,
+                        textDirection: sampleDir,
                         style: style.copyWith(color: textColor, shadows: [
                           if (st.shadow)
                             Shadow(

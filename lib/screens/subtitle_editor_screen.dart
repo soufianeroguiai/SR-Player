@@ -7,6 +7,25 @@ import '../models/subtitle_settings.dart';
 import '../services/subtitle_merge_service.dart';
 import '../services/subtitle_service.dart';
 
+final RegExp _editorArabicRegExp =
+    RegExp(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]');
+
+TextDirection _resolveSubtitleDirection(String text, BuildContext context) {
+  if (_editorArabicRegExp.hasMatch(text)) {
+    return TextDirection.rtl;
+  }
+  return Directionality.of(context);
+}
+
+String _wrapArabicBidi(String text) {
+  const rlm = '\u200F';
+  return text.split('\n').map((line) {
+    final clean = line.replaceAll(rlm, '');
+    if (clean.trim().isEmpty) return clean;
+    return _editorArabicRegExp.hasMatch(clean) ? '$rlm$clean$rlm' : clean;
+  }).join('\n');
+}
+
 class SubtitleEditorScreen extends StatefulWidget {
   final String filePath;
   final String fileName;
@@ -166,11 +185,14 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
         buffer.writeln('PlayResX: 384');
         buffer.writeln('PlayResY: 288');
         buffer.writeln('\n[V4+ Styles]');
-        buffer.writeln('Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding');
-        buffer.writeln('Style: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,10,1');
+        buffer.writeln(
+            'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding');
+        buffer.writeln(
+            'Style: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,10,1');
         buffer.writeln('\n[Events]');
-        buffer.writeln('Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text');
-        
+        buffer.writeln(
+            'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text');
+
         String formatAssTime(Duration d) {
           final h = d.inHours;
           final m = d.inMinutes % 60;
@@ -188,9 +210,10 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
         content = buffer.toString();
       }
 
-      final newPath = widget.filePath.replaceAll(RegExp(r'\.[^.]+$'), '.$extension');
+      final newPath =
+          widget.filePath.replaceAll(RegExp(r'\.[^.]+$'), '.$extension');
       await File(newPath).writeAsString(content, flush: true);
-      
+
       if (mounted) {
         if (extension == 'srt' && newPath == widget.filePath) {
           setState(() => _isModified = false);
@@ -380,26 +403,22 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
     );
   }
 
-  // ✅ تم تحديث دالة الإصلاح لعلاج مشكلة العلامات في بداية السطر
   void _autoFix() {
     _pushUndo();
     final cleaned = <SubtitleEntry>[];
     for (var i = 0; i < _entries.length; i++) {
       var e = _entries[i];
 
-      // Remove HTML tags
       var text = e.text.replaceAll(RegExp(r'<[^>]*>'), '').trim();
-      
-      // 1. Move leading punctuation to the end
       text = _fixLeadingPunctuation(text);
-
-      // 2. Fix Arabic punctuation
-      text = text.replaceAll('?', '؟').replaceAll(',', '،').replaceAll(';', '؛');
+      text = text
+          .replaceAll('?', '؟')
+          .replaceAll(',', '،')
+          .replaceAll(';', '؛');
 
       if (text.isEmpty) continue;
 
       var end = e.end;
-      // Fix overlaps
       if (i < _entries.length - 1) {
         if (end > _entries[i + 1].start) {
           end = _entries[i + 1].start;
@@ -418,13 +437,17 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
         const SnackBar(content: Text('Auto-fixed successfully')));
   }
 
-  // دالة مساعدة لنقل النقاط من البداية إلى النهاية
   String _fixLeadingPunctuation(String text) {
     return text.split('\n').map((line) {
       final trimmed = line.trim();
-      final match = RegExp(r'^([\.\?!,;،؛]+)\s*(.*)$').firstMatch(trimmed);
+      final match =
+          RegExp(r'^([\.?!,;،؛…]+)\s*(.+)$').firstMatch(trimmed);
       if (match != null) {
-        return '${match.group(2)}${match.group(1)}';
+        final punct = match.group(1)!;
+        final body = match.group(2)!;
+        if (_editorArabicRegExp.hasMatch(body)) {
+          return '$body$punct';
+        }
       }
       return line;
     }).join('\n');
@@ -441,16 +464,20 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.save_alt_rounded, color: Colors.white),
-              title: const Text('Export as SRT', style: TextStyle(color: Colors.white)),
+              leading:
+                  const Icon(Icons.save_alt_rounded, color: Colors.white),
+              title: const Text('Export as SRT',
+                  style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(ctx);
                 _save(extension: 'srt');
               },
             ),
             ListTile(
-              leading: const Icon(Icons.subtitles_rounded, color: Colors.white),
-              title: const Text('Export as ASS', style: TextStyle(color: Colors.white)),
+              leading:
+                  const Icon(Icons.subtitles_rounded, color: Colors.white),
+              title: const Text('Export as ASS',
+                  style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(ctx);
                 _save(extension: 'ass');
@@ -458,11 +485,13 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.code_rounded, color: Colors.white),
-              title: const Text('Convert Encoding to UTF-8', style: TextStyle(color: Colors.white)),
+              title: const Text('Convert Encoding to UTF-8',
+                  style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('File is already in UTF-8 format internally.')));
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content:
+                        Text('File is already in UTF-8 format internally.')));
               },
             ),
           ],
@@ -545,7 +574,6 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
         alignment: Alignment.center,
         children: [
           Video(controller: _vc!, controls: NoVideoControls),
-
           if (!_isPlaying)
             GestureDetector(
               onTap: _togglePlay,
@@ -559,15 +587,16 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
                     color: Colors.white, size: 40),
               ),
             ),
-
           if (currentEntry.text.isNotEmpty)
             Positioned(
               bottom: 16,
               left: 16,
               right: 16,
               child: Text(
-                currentEntry.text,
+                _wrapArabicBidi(currentEntry.text),
                 textAlign: TextAlign.center,
+                textDirection:
+                    _resolveSubtitleDirection(currentEntry.text, context),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 20,
@@ -581,7 +610,6 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
                 ),
               ),
             ),
-
           Positioned(
             bottom: 0,
             left: 0,
@@ -672,6 +700,7 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
         final isOverlap =
             i < _entries.length - 1 && e.end > _entries[i + 1].start;
         final isCurrent = _currentPos >= e.start && _currentPos <= e.end;
+        final lineDir = _resolveSubtitleDirection(e.text, context);
 
         return Container(
           decoration: BoxDecoration(
@@ -686,10 +715,15 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
                 leading: Text('${i + 1}',
                     style: TextStyle(
                         color: isSelected ? Colors.white : Colors.grey)),
-                title: Text(e.text,
-                    style: const TextStyle(color: Colors.white),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis),
+                title: Text(
+                  _wrapArabicBidi(e.text),
+                  textDirection: lineDir,
+                  textAlign:
+                      lineDir == TextDirection.rtl ? TextAlign.right : TextAlign.left,
+                  style: const TextStyle(color: Colors.white),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 subtitle: Text('${_fmt(e.start)} - ${_fmt(e.end)}',
                     style: const TextStyle(color: Colors.grey, fontSize: 11)),
                 trailing: isOverlap
@@ -865,6 +899,7 @@ class _SubtitleEditPanelState extends State<_SubtitleEditPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final fieldDir = _resolveSubtitleDirection(_textCtrl.text, context);
     return Container(
       padding: const EdgeInsets.all(16),
       color: Colors.black38,
@@ -874,8 +909,12 @@ class _SubtitleEditPanelState extends State<_SubtitleEditPanel> {
           TextField(
             controller: _textCtrl,
             maxLines: 3,
+            textDirection: fieldDir,
+            textAlign:
+                fieldDir == TextDirection.rtl ? TextAlign.right : TextAlign.left,
             style: const TextStyle(color: Colors.white, fontSize: 14),
             onChanged: (v) {
+              setState(() {});
               widget.onChanged(SubtitleEntry(
                   start: widget.entry.start,
                   end: widget.entry.end,
