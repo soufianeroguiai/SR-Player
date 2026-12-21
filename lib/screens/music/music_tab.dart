@@ -10,6 +10,9 @@ import '../../l10n/music_strings.dart';
 import '../../models/audio_item.dart';
 import '../../l10n/stream_strings.dart';
 import '../../providers/music_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../l10n/view_strings.dart';
+import '../../widgets/view_options_sheet.dart';
 import '../../services/media_delete.dart';
 import '../../widgets/alphabet_scroll_bar.dart';
 import 'music_group_screen.dart';
@@ -24,7 +27,14 @@ enum _GroupKind { artists, albums, folders }
 class MusicTab extends StatefulWidget {
   /// يُخبر الشاشة الرئيسية بوجود تحديد لإخفاء الشريط العائم.
   final ValueNotifier<bool>? selectionNotifier;
-  const MusicTab({super.key, this.selectionNotifier});
+
+  /// عند التمرير للأسفل تُطوى صف العنوان والكبسولة كما في بقية التبويبات.
+  final bool headerCollapsed;
+  const MusicTab({
+    super.key,
+    this.selectionNotifier,
+    this.headerCollapsed = false,
+  });
 
   @override
   State<MusicTab> createState() => MusicTabState();
@@ -137,8 +147,42 @@ class MusicTabState extends State<MusicTab> {
     return list;
   }
 
-  Widget _topActionCapsule(
-      ColorScheme cs, AppLocalizations t, MusicProvider music) {
+  void _showSortSheet(MusicProvider music) {
+    final v = ViewStrings.of(context);
+    showSortSheet(
+      context,
+      title: v.sortTitle,
+      fields: [
+        SortField('title', v.fieldName, Symbols.sort_by_alpha_rounded),
+        SortField('artist', v.fieldArtist, Symbols.person_rounded),
+        SortField('album', v.fieldAlbum, Symbols.album_rounded),
+        SortField('date', v.fieldDate, Symbols.calendar_today_rounded),
+        SortField('duration', v.fieldDuration, Symbols.timelapse_rounded),
+        SortField('folder', v.fieldFolder, Symbols.folder_rounded),
+      ],
+      current: music.sort.name,
+      desc: music.sortDesc,
+      onChanged: (by, desc) =>
+          music.setSortOrder(MusicSort.values.byName(by), desc),
+    );
+  }
+
+  void _showViewSheet(SettingsProvider settings) {
+    showViewSheet(
+      context,
+      title: ViewStrings.of(context).viewTitle,
+      grid: settings.musicGridView,
+      columns: settings.musicGridColumns,
+      showColumns: true,
+      onChanged: (grid, cols) {
+        settings.setMusicGridView(grid);
+        settings.setMusicGridColumns(cols);
+      },
+    );
+  }
+
+  Widget _topActionCapsule(ColorScheme cs, AppLocalizations t,
+      MusicProvider music, SettingsProvider settings) {
     return Container(
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -164,24 +208,39 @@ class MusicTabState extends State<MusicTab> {
               ),
             ),
           ),
-          PopupMenuButton<MusicSort>(
-            tooltip: t.sortByTitle,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20)),
-            icon: Icon(Symbols.sort_rounded,
-                size: 20, color: cs.onSurfaceVariant),
-            initialValue: music.sort,
-            onSelected: music.setSort,
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                  value: MusicSort.title, child: Text(t.sortByName)),
-              PopupMenuItem(
-                  value: MusicSort.date, child: Text(t.sortByDate)),
-              PopupMenuItem(
-                  value: MusicSort.duration, child: Text(t.sortByDuration)),
-            ],
+          Tooltip(
+            message: ViewStrings.of(context).viewTitle,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => _showViewSheet(settings),
+              child: SizedBox(
+                width: 38,
+                height: 38,
+                child: Center(
+                  child: Icon(
+                      settings.musicGridView
+                          ? Symbols.grid_view_rounded
+                          : Symbols.view_list_rounded,
+                      size: 20,
+                      color: cs.onSurfaceVariant),
+                ),
+              ),
+            ),
+          ),
+          Tooltip(
+            message: ViewStrings.of(context).sortTitle,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => _showSortSheet(music),
+              child: SizedBox(
+                width: 38,
+                height: 38,
+                child: Center(
+                  child: Icon(Symbols.sort_rounded,
+                      size: 20, color: cs.onSurfaceVariant),
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -194,6 +253,7 @@ class MusicTabState extends State<MusicTab> {
     final t = AppLocalizations.of(context)!;
     final s = MusicStrings.of(context);
     final music = context.watch<MusicProvider>();
+    final settings = context.watch<SettingsProvider>();
     final list = _songView ? _songsList(music) : const <AudioItem>[];
     final selecting = _selected.isNotEmpty;
     final notifier = widget.selectionNotifier;
@@ -228,10 +288,21 @@ class MusicTabState extends State<MusicTab> {
           if (!selecting)
             Padding(
               padding: EdgeInsets.fromLTRB(
-                  16, MediaQuery.of(context).padding.top + 8, 16, 0),
+                  16,
+                  MediaQuery.of(context).padding.top +
+                      ((widget.headerCollapsed && !_searching) ? 4 : 8),
+                  16,
+                  0),
               child: Column(
                 children: [
-                  Row(
+                  ClipRect(
+                    child: AnimatedSize(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: (widget.headerCollapsed && !_searching)
+                          ? const SizedBox(width: double.infinity, height: 0)
+                          : Row(
                     children: [
                       if (_searching) ...[
                         Expanded(
@@ -302,9 +373,11 @@ class MusicTabState extends State<MusicTab> {
                             ),
                           ),
                         ),
-                        _topActionCapsule(cs, t, music),
+                        _topActionCapsule(cs, t, music, settings),
                       ],
                     ],
+                  ),
+                    ),
                   ),
                   const SizedBox(height: 10),
                   // الرقائق
@@ -468,6 +541,46 @@ class MusicTabState extends State<MusicTab> {
     if (list.isEmpty) {
       return _emptyState(
           cs, Symbols.music_note_rounded, t.noSongsFound, music.scan);
+    }
+    final settings = context.watch<SettingsProvider>();
+    if (settings.musicGridView) {
+      final cols = settings.musicGridColumns;
+      return RefreshIndicator(
+        onRefresh: music.scan,
+        child: GridView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 90),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            childAspectRatio: cols >= 3 ? 0.68 : 0.8,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+          ),
+          itemCount: list.length,
+          itemBuilder: (_, i) {
+            final song = list[i];
+            final isCurrent = music.current == song;
+            return MusicSongGridCard(
+              song: song,
+              isCurrent: isCurrent,
+              isPlaying: isCurrent && music.isPlaying,
+              isFavorite: music.isFavorite(song.path),
+              selected: _selected.contains(song.path),
+              selectionMode: _selected.isNotEmpty,
+              onLongPress: () => _toggle(song.path),
+              onTap: _selected.isNotEmpty
+                  ? () => _toggle(song.path)
+                  : () => music.playQueue(list, i),
+              onPlayNext: () => music.playNextItem(song),
+              onEnqueue: () => music.enqueue(song),
+              onToggleFavorite: () => music.toggleFavorite(song.path),
+              onAddToPlaylist: () =>
+                  showAddToPlaylistSheet(context, [song.path]),
+              t: t,
+            );
+          },
+        ),
+      );
     }
     return RefreshIndicator(
       onRefresh: music.scan,

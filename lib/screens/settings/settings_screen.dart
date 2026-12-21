@@ -9,6 +9,7 @@ import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../providers/settings_provider.dart';
 import '../../models/subtitle_settings.dart';
+import '../../services/nav_drag_relay.dart';
 import '../../services/thumbnail_service.dart';
 import '../../services/trash_service.dart';
 import '../../l10n/app_localizations.dart';
@@ -29,6 +30,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   int? _cacheSizeBytes;
   bool _leaving = false;
   int? _dragTargetTab;
+  int? _navPointer;
 
   @override
   void initState() {
@@ -531,13 +533,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 return items.length - 1;
               }
 
-              return GestureDetector(
+              return Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (e) => _navPointer = e.pointer,
+                child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onHorizontalDragStart: (d) {
                   _dragTargetTab = indexAt(d.localPosition.dx);
                 },
                 onHorizontalDragUpdate: (d) {
                   final i = indexAt(d.localPosition.dx);
+                  // عبور الإصبع إلى تبويب آخر: نغادر فوراً (دون انتظار الرفع)
+                  // ونسلّم السحب لشريط الرئيسية ليكمل التبديل الحي.
+                  if (i != selected && !_leaving && _navPointer != null) {
+                    _leaving = true;
+                    _dragTargetTab = null;
+                    NavDragRelay.begin(_navPointer!, d.globalPosition);
+                    Navigator.pop(context, i);
+                    return;
+                  }
                   if (i != _dragTargetTab) {
                     setState(() => _dragTargetTab = i);
                   }
@@ -601,6 +615,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     );
                   }),
+                ),
                 ),
               );
             },

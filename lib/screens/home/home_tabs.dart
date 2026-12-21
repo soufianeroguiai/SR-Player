@@ -1,3 +1,4 @@
+import '../../widgets/view_options_sheet.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -14,6 +15,7 @@ import '../../widgets/expressive_progress.dart';
 class LibraryTab extends StatelessWidget {
   final List<VideoItem> videos;
   final bool gridView;
+  final int gridColumns;
   final void Function(VideoItem) onOpen;
   final void Function(VideoItem) onMore;
   final void Function(VideoItem)? onDismiss;
@@ -33,6 +35,7 @@ class LibraryTab extends StatelessWidget {
     super.key,
     required this.videos,
     required this.gridView,
+    this.gridColumns = 2,
     required this.onOpen,
     required this.onMore,
     this.onDismiss,
@@ -212,9 +215,9 @@ class LibraryTab extends StatelessWidget {
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 110),
               sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 0.72,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: gridColumns,
+                    childAspectRatio: gridAspect(gridColumns),
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 10),
                 delegate: SliverChildBuilderDelegate(
@@ -223,6 +226,7 @@ class LibraryTab extends StatelessWidget {
                     return KeyedSubtree(
                         key: keyFor(i),
                         child: VideoGridCard(
+                    compact: gridColumns > 2,
                           video: v,
                           isSelected: selectedVideos.contains(v),
                           selectionMode: selectionMode,
@@ -458,6 +462,7 @@ class RecentTab extends StatelessWidget {
   final List<String> paths;
   final List<VideoItem> all;
   final bool gridView;
+  final int gridColumns;
   final void Function(String) onOpen;
   final VoidCallback onClear;
   final Set<VideoItem> selectedVideos;
@@ -469,6 +474,7 @@ class RecentTab extends StatelessWidget {
     required this.paths,
     required this.all,
     required this.gridView,
+    this.gridColumns = 2,
     required this.onOpen,
     required this.onClear,
     this.selectedVideos = const {},
@@ -528,15 +534,16 @@ class RecentTab extends StatelessWidget {
         child: gridView
             ? GridView.builder(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 110),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 0.72,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: gridColumns,
+                    childAspectRatio: gridAspect(gridColumns),
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 10),
                 itemCount: items.length,
                 itemBuilder: (_, i) {
                   final v = items[i];
                   return VideoGridCard(
+                    compact: gridColumns > 2,
                     video: v,
                     isSelected: selectedVideos.contains(v),
                     selectionMode: selectionMode,

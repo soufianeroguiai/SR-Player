@@ -23,6 +23,9 @@ class SettingsProvider extends ChangeNotifier {
   void setDefaultSpeed(double v) { _defaultSpeed = v; notifyListeners(); _save(); }
   void setPreferredAudioLanguage(String v) { _preferredAudioLanguage = v; notifyListeners(); _save(); }
   void setSortBy(String v) { _sortBy = v; notifyListeners(); _save(); }
+  void setMusicGridView(bool v) { _musicGridView = v; notifyListeners(); _save(); }
+  void setMusicGridColumns(int v) { _musicGridColumns = v.clamp(2, 3).toInt(); notifyListeners(); _save(); }
+  void setGridColumns(int v) { _gridColumns = v.clamp(2, 3).toInt(); notifyListeners(); _save(); }
   void setSortDesc(bool v) { _sortDesc = v; notifyListeners(); _save(); }
   void setLibraryGridView(bool v) { _libraryGridView = v; notifyListeners(); _save(); }
   void setFoldersGridView(bool v) { _foldersGridView = v; notifyListeners(); _save(); }
@@ -388,6 +391,16 @@ class SettingsProvider extends ChangeNotifier {
   bool _recentGridView = false;
   bool get recentGridView => _recentGridView;
 
+  /// عدد أعمدة شبكة الفيديو: 2 (عادي) أو 3 (مضغوط).
+  int _gridColumns = 2;
+  int get gridColumns => _gridColumns;
+
+  /// شبكة الأغاني (مستقلة عن شبكة الفيديو).
+  bool _musicGridView = false;
+  bool get musicGridView => _musicGridView;
+  int _musicGridColumns = 2;
+  int get musicGridColumns => _musicGridColumns;
+
   int _themeSeedColorValue = 0xFF6750A4;
   Color get themeSeedColor => Color(_themeSeedColorValue);
 
@@ -521,6 +534,9 @@ class SettingsProvider extends ChangeNotifier {
     _foldersSortBy = p.getString('foldersSortBy') ?? 'name';
     _foldersSortDesc = p.getBool('foldersSortDesc') ?? false;
     _recentGridView = p.getBool('recentGridView') ?? false;
+    _gridColumns = (p.getInt('gridColumns') ?? 2).clamp(2, 3).toInt();
+    _musicGridView = p.getBool('musicGridView') ?? false;
+    _musicGridColumns = (p.getInt('musicGridColumns') ?? 2).clamp(2, 3).toInt();
     _themeSeedColorValue = p.getInt('themeSeedColorValue') ?? 0xFF6750A4;
     _silentResume = p.getBool('silentResume') ?? false;
     _autoPipOnBackground = p.getBool('autoPipOnBackground') ?? false;
@@ -637,6 +653,9 @@ class SettingsProvider extends ChangeNotifier {
     await p.setBool('sortDesc', _sortDesc);
     await p.setBool('libraryGridView', _libraryGridView);
     await p.setBool('foldersGridView', _foldersGridView);
+    await p.setInt('gridColumns', _gridColumns);
+    await p.setBool('musicGridView', _musicGridView);
+    await p.setInt('musicGridColumns', _musicGridColumns);
     await p.setString('foldersSortBy', _foldersSortBy);
     await p.setBool('foldersSortDesc', _foldersSortDesc);
     await p.setBool('recentGridView', _recentGridView);
@@ -741,6 +760,9 @@ class SettingsProvider extends ChangeNotifier {
     _subtitleRTL = false;
     _sortBy = 'date';
     _sortDesc = true;
+    _gridColumns = 2;
+    _musicGridView = false;
+    _musicGridColumns = 2;
     _libraryGridView = false;
     _foldersGridView = false;
     _recentGridView = false;
@@ -838,6 +860,9 @@ class SettingsProvider extends ChangeNotifier {
       'subtitleRTL': _subtitleRTL,
       'sortBy': _sortBy,
       'sortDesc': _sortDesc,
+      'gridColumns': _gridColumns,
+      'musicGridView': _musicGridView,
+      'musicGridColumns': _musicGridColumns,
       'libraryGridView': _libraryGridView,
       'foldersGridView': _foldersGridView,
       'recentGridView': _recentGridView,
@@ -961,6 +986,9 @@ class SettingsProvider extends ChangeNotifier {
     _subtitleRTL = read('subtitleRTL', _subtitleRTL);
     _sortBy = read('sortBy', _sortBy);
     _sortDesc = read('sortDesc', _sortDesc);
+    _gridColumns = read('gridColumns', _gridColumns).clamp(2, 3).toInt();
+    _musicGridView = read('musicGridView', _musicGridView);
+    _musicGridColumns = read('musicGridColumns', _musicGridColumns).clamp(2, 3).toInt();
     _libraryGridView = read('libraryGridView', _libraryGridView);
     _foldersGridView = read('foldersGridView', _foldersGridView);
     _recentGridView = read('recentGridView', _recentGridView);

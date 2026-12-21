@@ -1,3 +1,5 @@
+import 'package:material_symbols_icons/symbols.dart';
+import '../widgets/expressive_header.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -553,24 +555,45 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
       },
       child: Scaffold(
         backgroundColor: const Color(0xFF121212),
-        appBar: AppBar(
-          backgroundColor: const Color(0xFF1E1E1E),
-          leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: _confirmExit),
-          title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.fileName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            Text('${_entries.length} lines${_dirty ? ' • Unsaved' : ''}',
-                style: const TextStyle(fontSize: 12, color: Colors.grey)),
-          ]),
-          actions: [
-            IconButton(icon: const Icon(Icons.save), tooltip: 'Save SRT',
-              onPressed: _saving || _loading || _loadError != null ? null : () => _save()),
-            IconButton(icon: const Icon(Icons.undo), tooltip: 'Undo',
-              onPressed: _undoStack.isEmpty ? null : _undo),
-            IconButton(icon: const Icon(Icons.redo), tooltip: 'Redo',
-              onPressed: _redoStack.isEmpty ? null : _redo),
-          ],
+        appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(64),
+        child: Theme(
+          // المحرر داكن دائماً بصرف النظر عن سمة التطبيق.
+          data: Theme.of(context).copyWith(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: Theme.of(context).colorScheme.primary,
+              brightness: Brightness.dark,
+            ),
+          ),
+          child: Builder(
+            builder: (ctx) => ExpressiveHeader(
+              title: widget.fileName,
+              subtitle:
+                  '${_entries.length} lines${_isModified ? " • Unsaved" : ""}',
+              actions: [
+                ActionCapsule(items: [
+                  ActionCapsuleItem(
+                    Symbols.save_rounded,
+                    'Save',
+                    _isModified ? () => _save(extension: 'srt') : null,
+                    color: _isModified ? Colors.greenAccent : null,
+                  ),
+                  ActionCapsuleItem(
+                    Symbols.undo_rounded,
+                    'Undo',
+                    _undoStack.isNotEmpty ? _undo : null,
+                  ),
+                  ActionCapsuleItem(
+                    Symbols.redo_rounded,
+                    'Redo',
+                    _redoStack.isNotEmpty ? _redo : null,
+                  ),
+                ]),
+              ],
+            ),
+          ),
         ),
+      ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _loadError != null

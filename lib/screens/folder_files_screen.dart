@@ -1,3 +1,4 @@
+import '../widgets/expressive_header.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -5,6 +6,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/stream_strings.dart';
+import '../l10n/view_strings.dart';
+import '../widgets/view_options_sheet.dart';
 import '../models/folder_file.dart';
 import '../models/video_item.dart';
 import '../providers/library_provider.dart';
@@ -119,6 +122,7 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
   final Map<String, VideoItem> _videoCache = {};
   String? _playingPath;
   bool _grid = false;
+  int _cols = 2;
 
   VideoItem _videoFor(FolderFile f) => _videoCache.putIfAbsent(
         f.path,
@@ -146,14 +150,34 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     _load();
     SharedPreferences.getInstance().then((p) {
       final g = p.getBool('folder_files_grid') ?? false;
-      if (mounted && g != _grid) setState(() => _grid = g);
+      final c = (p.getInt('folder_files_cols') ?? 2).clamp(2, 3).toInt();
+      if (mounted && (g != _grid || c != _cols)) {
+        setState(() {
+          _grid = g;
+          _cols = c;
+        });
+      }
     });
   }
 
-  Future<void> _toggleGrid() async {
-    setState(() => _grid = !_grid);
+  Future<void> _showViewSheet() async {
     final p = await SharedPreferences.getInstance();
-    await p.setBool('folder_files_grid', _grid);
+    if (!mounted) return;
+    showViewSheet(
+      context,
+      title: ViewStrings.of(context).viewTitle,
+      grid: _grid,
+      columns: _cols,
+      showColumns: true,
+      onChanged: (g, c) {
+        setState(() {
+          _grid = g;
+          _cols = c;
+        });
+        p.setBool('folder_files_grid', g);
+        p.setInt('folder_files_cols', c);
+      },
+    );
   }
 
   List<VideoItem> get _selectedVideoItems =>
@@ -221,26 +245,13 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
         sorted.sort((a, b) {
           final c = a.kind.index.compareTo(b.kind.index);
           if (c != 0) return c;
-          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          return naturalCompare(a.name, b.name);
         });
         break;
       default:
-        sorted.sort(
-            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        sorted.sort((a, b) => naturalCompare(a.name, b.name));
     }
     return _sortDesc ? sorted.reversed.toList() : sorted;
-  }
-
-  void _toggleSort(String by) {
-    setState(() {
-      if (_sortBy == by) {
-        _sortDesc = !_sortDesc;
-      } else {
-        _sortBy = by;
-        _sortDesc = false;
-      }
-      _files = _applySort(_files);
-    });
   }
 
   void _toggleSelect(FolderFile file) {
@@ -491,9 +502,9 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 100),
             sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                childAspectRatio: 0.72,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: _cols,
+                childAspectRatio: gridAspect(_cols),
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
               ),
@@ -555,25 +566,25 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
             onTap: _openSearch,
           ),
           capsuleIcon(
-            icon: Icons.sort_rounded,
-            tooltip: s.actSort,
-            onTap: () => _showSortSheet(s, cs),
+            icon: _grid ? Symbols.grid_view_rounded : Symbols.view_list_rounded,
+            tooltip: ViewStrings.of(context).viewTitle,
+            onTap: _showViewSheet,
           ),
           capsuleIcon(
-            icon: _grid ? Icons.view_list_rounded : Icons.grid_view_rounded,
-            tooltip: _grid ? s.actList : s.actGrid,
-            onTap: _toggleGrid,
+            icon: Symbols.sort_rounded,
+            tooltip: s.actSort,
+            onTap: () => _showSortSheet(s, cs),
           ),
         ],
       ),
     );
   }
 
-  AppBar _buildAppBar(StreamStrings s, ColorScheme cs) {
-    return AppBar(
-      leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded), onPressed: _back),
-      title: _searching
+  PreferredSizeWidget _buildAppBar(StreamStrings s, ColorScheme cs) {
+    return ExpressiveAppBar(
+      title: widget.folderName,
+      onBack: _back,
+      titleWidget: _searching
           ? Container(
               height: 44,
               padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -611,92 +622,71 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
                     ),
                 ],
               ),
-            )
-          : Text(widget.folderName,
-              maxLines: 1, overflow: TextOverflow.ellipsis),
+            ) : null,
       actions: _searching
           ? [
-              IconButton(
+              ExpressiveRoundButton(
+                icon: Symbols.close_rounded,
                 tooltip: s.cancel,
-                icon: const Icon(Icons.close_rounded),
-                onPressed: _closeSearch,
+                onTap: _closeSearch,
               ),
-              const SizedBox(width: 4),
             ]
-          : [
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 12),
-                child: _topActionCapsule(s, cs),
-              ),
-            ],
+          : [_topActionCapsule(s, cs)],
     );
   }
 
-  AppBar _buildSelectionAppBar(StreamStrings s, ColorScheme cs) {
+  PreferredSizeWidget _buildSelectionAppBar(StreamStrings s, ColorScheme cs) {
     final all = _selectedPaths.length == _files.length;
-    return AppBar(
-      backgroundColor: cs.primaryContainer,
-      foregroundColor: cs.onPrimaryContainer,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-      ),
-      title: Text(
-        s.batchSelectedCount(_selectedFiles.length, _files.length),
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
-      leading: IconButton(
-          icon: const Icon(Icons.close_rounded), onPressed: _deselectAll),
-      actions: [
-        IconButton(
-          icon: Icon(all ? Icons.deselect_rounded : Icons.select_all_rounded),
-          tooltip: all ? s.batchSelectNone : s.batchSelectAll,
-          onPressed: all ? _deselectAll : _selectAll,
+    return PreferredSize(
+      preferredSize: const Size.fromHeight(64),
+      child: Container(
+        decoration: BoxDecoration(
+          color: cs.primaryContainer,
+          borderRadius:
+              const BorderRadius.vertical(bottom: Radius.circular(28)),
         ),
-      ],
+        child: ExpressiveHeader(
+          title: s.batchSelectedCount(_selectedFiles.length, _files.length),
+          titleColor: cs.onPrimaryContainer,
+          showBack: false,
+          leading: ExpressiveRoundButton(
+            icon: Symbols.close_rounded,
+            onTap: _deselectAll,
+            background: cs.surface.withValues(alpha: 0.5),
+            foreground: cs.onPrimaryContainer,
+          ),
+          actions: [
+            ExpressiveRoundButton(
+              icon: all ? Symbols.deselect_rounded : Symbols.select_all_rounded,
+              tooltip: all ? s.batchSelectNone : s.batchSelectAll,
+              onTap: all ? _deselectAll : _selectAll,
+              background: cs.surface.withValues(alpha: 0.5),
+              foreground: cs.onPrimaryContainer,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   void _showSortSheet(StreamStrings s, ColorScheme cs) {
-    Widget opt(String key, IconData icon, String label) {
-      final active = _sortBy == key;
-      return ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        leading: Icon(icon, color: active ? cs.primary : cs.onSurfaceVariant),
-        title: Text(label,
-            style: TextStyle(
-                fontWeight: active ? FontWeight.w700 : FontWeight.w400,
-                color: active ? cs.primary : cs.onSurface)),
-        trailing: active
-            ? Icon(
-                _sortDesc
-                    ? Icons.arrow_downward_rounded
-                    : Icons.arrow_upward_rounded,
-                color: cs.primary)
-            : null,
-        onTap: () {
-          Navigator.pop(context);
-          _toggleSort(key);
-        },
-      );
-    }
-
-    showModalBottomSheet(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: cs.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            opt('name', Icons.sort_by_alpha_rounded, s.sortByName),
-            opt('date', Icons.calendar_today_rounded, s.sortByDate),
-            opt('size', Icons.data_usage_rounded, s.sortBySize),
-            opt('kind', Icons.category_rounded, s.sortByKind),
-          ]),
-        ),
-      ),
+    final v = ViewStrings.of(context);
+    showSortSheet(
+      context,
+      title: v.sortTitle,
+      fields: [
+        SortField('name', v.fieldName, Symbols.sort_by_alpha_rounded),
+        SortField('date', v.fieldDate, Symbols.calendar_today_rounded),
+        SortField('size', v.fieldSize, Symbols.data_usage_rounded),
+        SortField('kind', v.fieldType, Symbols.category_rounded),
+      ],
+      current: _sortBy,
+      desc: _sortDesc,
+      onChanged: (by, desc) => setState(() {
+        _sortBy = by;
+        _sortDesc = desc;
+        _files = _applySort(_files);
+      }),
     );
   }
 
@@ -730,6 +720,7 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     if (file.isVideo) {
       final v = _videoFor(file);
       return VideoGridCard(
+        compact: _cols > 2,
         video: v,
         isSelected: selected,
         selectionMode: selectionMode,
@@ -755,23 +746,24 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
     final iconBg = isSub ? cs.tertiaryContainer : cs.surfaceContainerHighest;
     final iconFg = isSub ? cs.onTertiaryContainer : cs.onSurfaceVariant;
     final meta = '${file.ext.toUpperCase()} · ${file.formattedSize}';
+    final dense = grid && _cols > 2;
 
     final body = grid
         ? Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 64,
-                height: 64,
+                width: dense ? 48 : 64,
+                height: dense ? 48 : 64,
                 decoration: BoxDecoration(
                     color: iconBg, borderRadius: BorderRadius.circular(20)),
-                child: Icon(icon, color: iconFg, size: 30),
+                child: Icon(icon, color: iconFg, size: dense ? 24 : 30),
               ),
               const SizedBox(height: 10),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Text(file.name,
-                    maxLines: 3,
+                    maxLines: dense ? 2 : 3,
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(

@@ -1,3 +1,4 @@
+import '../../widgets/expressive_header.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
@@ -48,14 +49,12 @@ class MusicGroupScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: cs.surface,
-      appBar: AppBar(
-        backgroundColor: cs.surface,
-        scrolledUnderElevation: 0,
-        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      appBar: ExpressiveAppBar(
+        title: name,
         actions: [
           if (pl != null)
             PopupMenuButton<String>(
-              icon: const Icon(Symbols.more_vert_rounded),
+              child: const ExpressiveRoundIcon(Symbols.more_vert_rounded),
               onSelected: (v) async {
                 if (v == 'rename') {
                   final n = await promptName(context,

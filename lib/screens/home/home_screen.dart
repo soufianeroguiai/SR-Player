@@ -16,6 +16,9 @@ import '../../services/pin_hasher.dart';
 import '../../services/trash_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/stream_strings.dart';
+import '../../services/nav_drag_relay.dart';
+import '../../widgets/view_options_sheet.dart';
+import '../../l10n/view_strings.dart';
 import '../../widgets/stream_url_dialog.dart';
 import '../clip_editor_screen.dart';
 import '../subtitle_studio_screen.dart';
@@ -57,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen>
   final ValueNotifier<bool> _folderSelecting = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _musicSelecting = ValueNotifier<bool>(false);
   bool _navDragToSettings = false;
+  final GlobalKey _navAreaKey = GlobalKey();
   double? _navDragFraction;
   bool _triggeredSettingsOnDrag = false;
   bool _addMenuOpen = false;
@@ -82,13 +86,43 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _closeFolder() => setState(() => _openFolder = null);
 
+  /// استقبال سحب مُسلَّم من شريط الإعدادات: نفس منطق السحب الحي هنا.
+  void _relayMove(Offset global) {
+    if (!mounted) return;
+    final box = _navAreaKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize || box.size.width <= 0) return;
+    final tabCount = _tabData(AppLocalizations.of(context)!).length;
+    final totalSlots = tabCount + 1;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final w = box.size.width;
+    final dx = box.globalToLocal(global).dx;
+    final norm = rtl ? (w - dx) / w : dx / w;
+    // خانة الإعدادات مستثناة: نبقى عند آخر تبويب.
+    final pos = (norm * totalSlots).clamp(0.0, (tabCount - 1).toDouble());
+    final nearest = pos.round().clamp(0, tabCount - 1);
+    setState(() {
+      _navDragFraction = pos;
+      _navDragToSettings = false;
+      if (nearest != _currentIndex) {
+        _currentIndex = nearest;
+        _privateFilesUnlocked = false;
+      }
+    });
+  }
+
+  void _relayEnd() {
+    if (!mounted) return;
+    setState(() => _navDragFraction = null);
+  }
+
   Future<void> _openSettings() async {
     _addFabController.reverse();
     setState(() => _addMenuOpen = false);
     final tab = await Navigator.push<int>(
         context, MaterialPageRoute<int>(builder: (_) => const SettingsScreen()));
     _triggeredSettingsOnDrag = false;
-    if (tab != null && mounted) {
+    // أثناء تسليم السحب من الإعدادات يتولى _relayMove اختيار التبويب.
+    if (tab != null && mounted && !NavDragRelay.active) {
       setState(() {
         _currentIndex = tab;
         _privateFilesUnlocked = false;
@@ -132,6 +166,8 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
+    NavDragRelay.onMove = _relayMove;
+    NavDragRelay.onEnd = _relayEnd;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -153,6 +189,10 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    if (NavDragRelay.onMove == _relayMove) {
+      NavDragRelay.onMove = null;
+      NavDragRelay.onEnd = null;
+    }
     _searchController.dispose();
     _addFabController.dispose();
     _showFabTimer?.cancel();
@@ -477,7 +517,12 @@ class _HomeScreenState extends State<HomeScreen>
     final sorted = List<VideoItem>.from(list);
     switch (s.sortBy) {
       case 'name':
-        sorted.sort((a, b) => a.name.compareTo(b.name));
+        sorted.sort((a, b) => naturalCompare(a.name, b.name));
+      case 'type':
+        sorted.sort((a, b) {
+          final r = a.extension.compareTo(b.extension);
+          return r != 0 ? r : naturalCompare(a.name, b.name);
+        });
       case 'size':
         sorted.sort((a, b) => a.size.compareTo(b.size));
       case 'duration':
@@ -489,312 +534,62 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _showFoldersSortSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => Consumer<SettingsProvider>(
-        builder: (ctx, s, _) {
-          final cs = Theme.of(ctx).colorScheme;
-          final st = StreamStrings.of(ctx);
-
-          Widget fieldTile({
-            required String keyVal,
-            required String title,
-            required IconData icon,
-          }) {
-            final selected = s.foldersSortBy == keyVal;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Material(
-                color: selected
-                    ? cs.primaryContainer
-                    : cs.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(18),
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  leading: Icon(
-                    icon,
-                    color:
-                        selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-                  ),
-                  title: Text(
-                    title,
-                    style: TextStyle(
-                      color: selected ? cs.onPrimaryContainer : cs.onSurface,
-                      fontWeight:
-                          selected ? FontWeight.w600 : FontWeight.w500,
-                    ),
-                  ),
-                  trailing: Icon(
-                    selected
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    color:
-                        selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-                  ),
-                  onTap: () {
-                    s.setFoldersSort(keyVal, s.foldersSortDesc);
-                    Navigator.pop(ctx);
-                  },
-                ),
-              ),
-            );
-          }
-
-          return SafeArea(
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Material(
-                      color: cs.primaryContainer,
-                      borderRadius: BorderRadius.circular(22),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => s.setFoldersSort(
-                            s.foldersSortBy, !s.foldersSortDesc),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 12),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  color: cs.primary,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  s.foldersSortDesc
-                                      ? Icons.arrow_downward_rounded
-                                      : Icons.arrow_upward_rounded,
-                                  color: cs.onPrimary,
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Order',
-                                      style: TextStyle(
-                                        color: cs.onPrimaryContainer
-                                            .withValues(alpha: 0.8),
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                    Text(
-                                      s.foldersSortDesc
-                                          ? 'Descending'
-                                          : 'Ascending',
-                                      style: TextStyle(
-                                        color: cs.onPrimaryContainer,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    fieldTile(
-                      keyVal: 'name',
-                      title: st.sortByName,
-                      icon: Icons.sort_by_alpha_rounded,
-                    ),
-                    fieldTile(
-                      keyVal: 'count',
-                      title: st.sortByCount,
-                      icon: Icons.video_library_rounded,
-                    ),
-                    fieldTile(
-                      keyVal: 'size',
-                      title: st.sortBySize,
-                      icon: Icons.data_usage_rounded,
-                    ),
-                    fieldTile(
-                      keyVal: 'date',
-                      title: st.sortByDate,
-                      icon: Icons.calendar_today_rounded,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+    final s = context.read<SettingsProvider>();
+    final v = ViewStrings.of(context);
+    showSortSheet(
+      context,
+      title: v.sortTitle,
+      fields: [
+        SortField('name', v.fieldName, Symbols.sort_by_alpha_rounded),
+        SortField('count', v.fieldCount, Symbols.video_library_rounded),
+        SortField('size', v.fieldSize, Symbols.data_usage_rounded),
+        SortField('date', v.fieldDate, Symbols.calendar_today_rounded),
+      ],
+      current: s.foldersSortBy,
+      desc: s.foldersSortDesc,
+      onChanged: s.setFoldersSort,
     );
   }
 
   void _showSortModal() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => Consumer<SettingsProvider>(
-        builder: (ctx, s, _) {
-          final cs = Theme.of(ctx).colorScheme;
+    final s = context.read<SettingsProvider>();
+    final v = ViewStrings.of(context);
+    showSortSheet(
+      context,
+      title: v.sortTitle,
+      fields: [
+        SortField('name', v.fieldName, Symbols.sort_by_alpha_rounded),
+        SortField('date', v.fieldDate, Symbols.calendar_today_rounded),
+        SortField('duration', v.fieldDuration, Symbols.timelapse_rounded),
+        SortField('size', v.fieldSize, Symbols.data_usage_rounded),
+        SortField('type', v.fieldType, Symbols.category_rounded),
+      ],
+      current: s.sortBy,
+      desc: s.sortDesc,
+      onChanged: (by, desc) {
+        s.setSortBy(by);
+        s.setSortDesc(desc);
+      },
+    );
+  }
 
-          Widget sortOptionTile({
-            required String title,
-            required IconData icon,
-            required bool selected,
-            required VoidCallback onTap,
-          }) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Material(
-                color: selected
-                    ? cs.primaryContainer
-                    : cs.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(18),
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  leading: Icon(
-                    icon,
-                    color:
-                        selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-                  ),
-                  title: Text(
-                    title,
-                    style: TextStyle(
-                      color: selected ? cs.onPrimaryContainer : cs.onSurface,
-                      fontWeight:
-                          selected ? FontWeight.w600 : FontWeight.w500,
-                    ),
-                  ),
-                  trailing: Icon(
-                    selected
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    color:
-                        selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-                  ),
-                  onTap: () {
-                    onTap();
-                    Navigator.pop(ctx);
-                  },
-                ),
-              ),
-            );
-          }
-
-          return SafeArea(
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Material(
-                      color: cs.primaryContainer,
-                      borderRadius: BorderRadius.circular(22),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => s.setSortDesc(!s.sortDesc),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 12),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  color: cs.primary,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  s.sortDesc
-                                      ? Icons.arrow_downward_rounded
-                                      : Icons.arrow_upward_rounded,
-                                  color: cs.onPrimary,
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Order',
-                                      style: TextStyle(
-                                        color: cs.onPrimaryContainer
-                                            .withValues(alpha: 0.8),
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                    Text(
-                                      s.sortDesc
-                                          ? 'Descending'
-                                          : 'Ascending',
-                                      style: TextStyle(
-                                        color: cs.onPrimaryContainer,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    sortOptionTile(
-                      title: 'Name',
-                      icon: Icons.sort_by_alpha_rounded,
-                      selected: s.sortBy == 'name',
-                      onTap: () => s.setSortBy('name'),
-                    ),
-                    sortOptionTile(
-                      title: 'Date',
-                      icon: Icons.calendar_today_rounded,
-                      selected: s.sortBy == 'date',
-                      onTap: () => s.setSortBy('date'),
-                    ),
-                    sortOptionTile(
-                      title: 'Length',
-                      icon: Icons.timelapse_rounded,
-                      selected: s.sortBy == 'duration',
-                      onTap: () => s.setSortBy('duration'),
-                    ),
-                    sortOptionTile(
-                      title: 'Size',
-                      icon: Icons.data_usage_rounded,
-                      selected: s.sortBy == 'size',
-                      onTap: () => s.setSortBy('size'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+  void _showViewSheet() {
+    final s = context.read<SettingsProvider>();
+    final folders = _currentIndex == 1;
+    showViewSheet(
+      context,
+      title: ViewStrings.of(context).viewTitle,
+      grid: folders ? s.foldersGridView : s.libraryGridView,
+      columns: s.gridColumns,
+      showColumns: !folders,
+      onChanged: (grid, cols) {
+        if (folders) {
+          s.setFoldersGridView(grid);
+        } else {
+          s.setLibraryGridView(grid);
+          s.setGridColumns(cols);
+        }
+      },
     );
   }
 
@@ -1367,6 +1162,7 @@ class _HomeScreenState extends State<HomeScreen>
                             .clamp(0.0, (totalSlots - 1).toDouble());
 
                         return GestureDetector(
+                          key: _navAreaKey,
                           behavior: HitTestBehavior.opaque,
                           onHorizontalDragStart: (d) {
                             if (innerWidth <= 0) return;
@@ -1610,14 +1406,6 @@ class _HomeScreenState extends State<HomeScreen>
         ? settings.libraryGridView
         : settings.foldersGridView;
 
-    void toggleGrid() {
-      if (_currentIndex == 0) {
-        settings.setLibraryGridView(!isGrid);
-      } else {
-        settings.setFoldersGridView(!isGrid);
-      }
-    }
-
     Widget squircleTile({
       required IconData icon,
       required String tooltip,
@@ -1664,16 +1452,18 @@ class _HomeScreenState extends State<HomeScreen>
         ),
         const SizedBox(width: 3),
         squircleTile(
-          icon: isGrid ? Icons.view_list_rounded : Icons.grid_view_rounded,
-          tooltip: isGrid ? 'List view' : 'Grid view',
+          icon: isGrid
+              ? Symbols.grid_view_rounded
+              : Symbols.view_list_rounded,
+          tooltip: ViewStrings.of(context).viewTitle,
           isFirst: false,
           isLast: false,
-          onTap: toggleGrid,
+          onTap: _showViewSheet,
         ),
         const SizedBox(width: 3),
         squircleTile(
-          icon: Icons.sort_rounded,
-          tooltip: 'Sort',
+          icon: Symbols.sort_rounded,
+          tooltip: ViewStrings.of(context).sortTitle,
           isFirst: false,
           isLast: true,
           onTap: _currentIndex == 1
@@ -1918,6 +1708,7 @@ class _HomeScreenState extends State<HomeScreen>
         return LibraryTab(
           videos: _sorted(hiddenVideos),
           gridView: settings.libraryGridView,
+          gridColumns: settings.gridColumns,
           onOpen: _openPlayer,
           onMore: _buildVideoOptionsSheet,
           loading: false,
@@ -1991,6 +1782,7 @@ class _HomeScreenState extends State<HomeScreen>
           paths: lib.recentPaths,
           all: lib.videos,
           gridView: settings.recentGridView,
+          gridColumns: settings.gridColumns,
           onOpen: _openByPath,
           onClear: lib.clearRecent,
           selectedVideos: _selectedVideos,
@@ -2014,6 +1806,7 @@ class _HomeScreenState extends State<HomeScreen>
         return LibraryTab(
           videos: queueVideos,
           gridView: settings.libraryGridView,
+          gridColumns: settings.gridColumns,
           onOpen: _openPlayer,
           onMore: _buildVideoOptionsSheet,
           onDismiss: _handleDismissVideo,
@@ -2035,6 +1828,7 @@ class _HomeScreenState extends State<HomeScreen>
         return LibraryTab(
           videos: _sorted(filteredVideos),
           gridView: settings.libraryGridView,
+          gridColumns: settings.gridColumns,
           onOpen: _openPlayer,
           onMore: _buildVideoOptionsSheet,
           onDismiss: _handleDismissVideo,
@@ -2153,7 +1947,10 @@ class _HomeScreenState extends State<HomeScreen>
                             )
                           : _buildFoldersTab(lib, settings, t),
                       _musicVisited
-                          ? MusicTab(selectionNotifier: _musicSelecting)
+                          ? MusicTab(
+                              selectionNotifier: _musicSelecting,
+                              headerCollapsed: _headerCollapsed,
+                            )
                           : const SizedBox.shrink(),
                     ],
                   ),

@@ -360,7 +360,60 @@ class MusicSongTile extends StatelessWidget {
                       ),
                     )
                   else
-                  PopupMenuButton<SongAction>(
+                  SongMenuButton(
+                    song: song,
+                    isFavorite: isFavorite,
+                    t: t,
+                    sub: sub,
+                    onPlayNext: onPlayNext,
+                    onEnqueue: onEnqueue,
+                    onToggleFavorite: onToggleFavorite,
+                    onAddToPlaylist: onAddToPlaylist,
+                    onRemoveFromList: onRemoveFromList,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// قائمة ⋮ للأغنية (مشتركة بين صف القائمة وبطاقة الشبكة).
+class SongMenuButton extends StatelessWidget {
+  final AudioItem song;
+  final bool isFavorite;
+  final AppLocalizations t;
+  final Color sub;
+  final VoidCallback onPlayNext;
+  final VoidCallback onEnqueue;
+  final VoidCallback onToggleFavorite;
+  final VoidCallback onAddToPlaylist;
+  final VoidCallback? onRemoveFromList;
+  final bool dense;
+
+  const SongMenuButton({
+    super.key,
+    required this.song,
+    required this.isFavorite,
+    required this.t,
+    required this.sub,
+    required this.onPlayNext,
+    required this.onEnqueue,
+    required this.onToggleFavorite,
+    required this.onAddToPlaylist,
+    this.onRemoveFromList,
+    this.dense = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = MusicStrings.of(context);
+    return PopupMenuButton<SongAction>(
+      padding: dense ? EdgeInsets.zero : const EdgeInsets.all(8.0),
+      constraints: dense ? const BoxConstraints(minWidth: 32, minHeight: 32) : null,
                     icon: Icon(Symbols.more_vert_rounded, color: sub),
                     onSelected: (a) {
                       switch (a) {
@@ -429,10 +482,170 @@ class MusicSongTile extends StatelessWidget {
                             value: SongAction.removeFromList,
                             child: Text(s.removeFromPlaylist)),
                     ],
-                  ),
-                ],
+                  );
+  }
+}
+
+/// بطاقة أغنية للشبكة: غلاف مربع + العنوان + الفنان.
+/// النقر يشغّل، والضغط المطول يبدأ التحديد.
+class MusicSongGridCard extends StatelessWidget {
+  final AudioItem song;
+  final bool isCurrent;
+  final bool isPlaying;
+  final bool isFavorite;
+  final bool selected;
+  final bool selectionMode;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final VoidCallback onPlayNext;
+  final VoidCallback onEnqueue;
+  final VoidCallback onToggleFavorite;
+  final VoidCallback onAddToPlaylist;
+  final AppLocalizations t;
+
+  const MusicSongGridCard({
+    super.key,
+    required this.song,
+    required this.isCurrent,
+    required this.isPlaying,
+    required this.isFavorite,
+    required this.selected,
+    required this.selectionMode,
+    required this.onTap,
+    required this.onLongPress,
+    required this.onPlayNext,
+    required this.onEnqueue,
+    required this.onToggleFavorite,
+    required this.onAddToPlaylist,
+    required this.t,
+  });
+
+  (Color, Color) _artColors(ColorScheme cs) {
+    switch (song.title.hashCode.abs() % 4) {
+      case 0:
+        return (cs.primaryContainer, cs.onPrimaryContainer);
+      case 1:
+        return (cs.tertiaryContainer, cs.onTertiaryContainer);
+      case 2:
+        return (cs.secondaryContainer, cs.onSecondaryContainer);
+      default:
+        return (const Color(0xFF324F34), const Color(0xFFCEEBCB));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final (artBg, artFg) = _artColors(cs);
+    final sub = isCurrent ? cs.primary : cs.onSurfaceVariant;
+    final subtitle =
+        song.subtitleOwner.isNotEmpty ? song.subtitleOwner : fmtDuration(song.duration);
+
+    return Material(
+      color: selected
+          ? cs.secondaryContainer
+          : (isCurrent ? cs.primaryContainer : cs.surfaceContainerHigh),
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LayoutBuilder(
+                builder: (context, c) => Stack(
+                  children: [
+                    SongArt(
+                      song: song,
+                      size: c.maxWidth,
+                      radius: isPlaying ? c.maxWidth / 2.6 : 18,
+                      bg: isCurrent ? cs.primary : artBg,
+                      fg: isCurrent ? cs.onPrimary : artFg,
+                      icon: isCurrent
+                          ? (isPlaying
+                              ? Symbols.equalizer_rounded
+                              : Symbols.pause_rounded)
+                          : Symbols.music_note_rounded,
+                      overlay: isCurrent
+                          ? Container(
+                              color: cs.primary.withValues(alpha: 0.72),
+                              child: Icon(
+                                isPlaying
+                                    ? Symbols.equalizer_rounded
+                                    : Symbols.pause_rounded,
+                                size: 30,
+                                color: cs.onPrimary,
+                              ),
+                            )
+                          : null,
+                    ),
+                    if (selectionMode)
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: Icon(
+                          selected
+                              ? Symbols.check_circle_rounded
+                              : Symbols.radio_button_unchecked_rounded,
+                          fill: selected ? 1 : 0,
+                          size: 24,
+                          color: selected ? cs.primary : Colors.white,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: isCurrent
+                                    ? cs.onPrimaryContainer
+                                    : cs.onSurface,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: sub, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isFavorite && selectionMode)
+                      Icon(Symbols.favorite_rounded,
+                          size: 16, fill: 1, color: cs.tertiary),
+                    if (!selectionMode)
+                      SongMenuButton(
+                        song: song,
+                        isFavorite: isFavorite,
+                        t: t,
+                        sub: sub,
+                        dense: true,
+                        onPlayNext: onPlayNext,
+                        onEnqueue: onEnqueue,
+                        onToggleFavorite: onToggleFavorite,
+                        onAddToPlaylist: onAddToPlaylist,
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

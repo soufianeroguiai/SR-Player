@@ -141,6 +141,8 @@ class VideoGridCard extends StatelessWidget {
   final bool isSelected;
   final bool selectionMode;
   final bool isPlaying;
+  /// نمط مضغوط لثلاثة أعمدة: خط أصغر وبلا زر ⋮ (الضغط المطول يفتح القائمة).
+  final bool compact;
 
   const VideoGridCard({
     super.key,
@@ -151,6 +153,7 @@ class VideoGridCard extends StatelessWidget {
     this.isSelected = false,
     this.selectionMode = false,
     this.isPlaying = false,
+    this.compact = false,
   });
 
   @override
@@ -241,7 +244,9 @@ class VideoGridCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 2, 4, 8),
+              padding: compact
+                  ? const EdgeInsets.fromLTRB(8, 2, 6, 6)
+                  : const EdgeInsets.fromLTRB(10, 2, 4, 8),
               child: Row(children: [
                 Expanded(
                     child: Column(
@@ -252,14 +257,14 @@ class VideoGridCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               color: cs.onSurface,
-                              fontSize: 12.5,
+                              fontSize: compact ? 11.5 : 12.5,
                               fontWeight: FontWeight.w500)),
                       const SizedBox(height: 3),
                       Text(video.formattedSize,
                           style: TextStyle(
                               color: cs.onSurfaceVariant, fontSize: 10.5)),
                     ])),
-                if (onMoreTap != null && !selectionMode)
+                if (onMoreTap != null && !selectionMode && !compact)
                   IconButton(
                     icon: Icon(Symbols.more_vert_rounded,
                         color: cs.onSurfaceVariant, size: 18),

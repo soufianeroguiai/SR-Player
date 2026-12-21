@@ -11,6 +11,7 @@ import 'package:media_kit/src/player/native/player/real.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/natural_sort.dart';
 import '../models/audio_item.dart';
 import '../services/background_playback_service.dart';
 import '../services/music_meta_service.dart';
@@ -19,7 +20,8 @@ import '../services/equalizer_service.dart';
 
 enum MusicRepeat { off, all, one }
 
-enum MusicSort { title, date, duration }
+/// القيم الجديدة تُضاف في النهاية حتى لا تتغير الفهارس المحفوظة.
+enum MusicSort { title, date, duration, artist, album, folder }
 
 typedef MusicProgress = ({int done, int total, bool meta});
 
@@ -60,6 +62,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
         ..addAll(p.getStringList('music_favorites') ?? const []);
       _sort = MusicSort.values[
           (p.getInt('music_sort') ?? 0).clamp(0, MusicSort.values.length - 1)];
+      _sortDesc = p.getBool('music_sort_desc') ?? (_sort != MusicSort.title);
       shuffle = p.getBool('music_shuffle') ?? false;
       repeat = MusicRepeat.values[(p.getInt('music_repeat') ?? 0)
           .clamp(0, MusicRepeat.values.length - 1)];
@@ -143,6 +146,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
   String? _error;
   final Set<String> _favorites = {};
   MusicSort _sort = MusicSort.title;
+  bool _sortDesc = false;
 
   final ValueNotifier<MusicProgress?> progress = ValueNotifier(null);
 
@@ -152,6 +156,7 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool get permissionDenied => _permissionDenied;
   String? get error => _error;
   MusicSort get sort => _sort;
+  bool get sortDesc => _sortDesc;
 
   void _libChanged() {
     _libVersion++;
@@ -399,28 +404,50 @@ class MusicProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _resort() {
     final l = List<AudioItem>.from(_songs);
-    switch (_sort) {
-      case MusicSort.title:
-        l.sort(
-            (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-        break;
-      case MusicSort.date:
-        l.sort((a, b) => b.modified.compareTo(a.modified));
-        break;
-      case MusicSort.duration:
-        l.sort((a, b) => b.duration.compareTo(a.duration));
-        break;
+    int cmp(AudioItem a, AudioItem b) {
+      int r;
+      if (_sort == MusicSort.title) {
+        r = naturalCompare(a.title, b.title);
+      } else if (_sort == MusicSort.date) {
+        r = a.modified.compareTo(b.modified);
+      } else if (_sort == MusicSort.duration) {
+        r = a.duration.compareTo(b.duration);
+      } else {
+        final x = _sort == MusicSort.artist
+            ? a.artist
+            : _sort == MusicSort.album
+                ? a.album
+                : a.folder;
+        final y = _sort == MusicSort.artist
+            ? b.artist
+            : _sort == MusicSort.album
+                ? b.album
+                : b.folder;
+        // الفارغ (فنان/ألبوم غير معروف) يبقى في النهاية دائماً.
+        if (x.isEmpty != y.isEmpty) return x.isEmpty ? 1 : -1;
+        r = naturalCompare(x, y);
+      }
+      if (r == 0 && _sort != MusicSort.title) {
+        r = naturalCompare(a.title, b.title);
+      }
+      return _sortDesc ? -r : r;
     }
+
+    l.sort(cmp);
     _view = l;
   }
 
-  Future<void> setSort(MusicSort s) async {
+  Future<void> setSortOrder(MusicSort s, bool desc) async {
     _sort = s;
+    _sortDesc = desc;
     _libChanged();
     notifyListeners();
     final p = await SharedPreferences.getInstance();
     await p.setInt('music_sort', s.index);
+    await p.setBool('music_sort_desc', desc);
   }
+
+  Future<void> setSort(MusicSort s) => setSortOrder(s, s != MusicSort.title);
 
   bool isFavorite(String path) => _favorites.contains(path);
 

@@ -1,3 +1,4 @@
+import '../widgets/expressive_header.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -314,7 +315,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     return PopScope(
       canPop: !_exporting,
       child: Scaffold(
-        appBar: AppBar(title: Text(_title(s))),
+        appBar: ExpressiveAppBar(title: _title(s)),
         body: Stack(
           children: [
             SafeArea(

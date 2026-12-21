@@ -1,3 +1,5 @@
+import 'package:material_symbols_icons/symbols.dart';
+import '../widgets/expressive_header.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -317,19 +319,20 @@ class _SubtitleBatchMergeScreenState extends State<SubtitleBatchMergeScreen> {
     return PopScope(
       canPop: !_running,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(s.batchMergeTitle),
+        appBar: ExpressiveAppBar(
+          title: s.batchMergeTitle,
+          showBack: !_running,
           leading: _running
-              ? IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: _cancel,
+              ? ExpressiveRoundButton(
+                  icon: Symbols.close_rounded,
+                  onTap: _cancel,
                 )
               : null,
           actions: [
             if (!_running && _withSub > 0)
               PopupMenuButton<String>(
-                icon: const Icon(Icons.checklist_rounded),
                 tooltip: 'Select',
+                child: const ExpressiveRoundIcon(Symbols.checklist_rounded),
                 onSelected: (v) {
                   if (v == 'all') _selectAll();
                   if (v == 'none') _deselectAll();
@@ -338,7 +341,7 @@ class _SubtitleBatchMergeScreenState extends State<SubtitleBatchMergeScreen> {
                   PopupMenuItem(
                     value: 'all',
                     child: Row(children: [
-                      const Icon(Icons.select_all_rounded, size: 20),
+                      const Icon(Symbols.select_all_rounded, size: 20),
                       const SizedBox(width: 12),
                       Text(s.batchSelectAll),
                     ]),
@@ -346,7 +349,7 @@ class _SubtitleBatchMergeScreenState extends State<SubtitleBatchMergeScreen> {
                   PopupMenuItem(
                     value: 'none',
                     child: Row(children: [
-                      const Icon(Icons.deselect_rounded, size: 20),
+                      const Icon(Symbols.deselect_rounded, size: 20),
                       const SizedBox(width: 12),
                       Text(s.batchSelectNone),
                     ]),
