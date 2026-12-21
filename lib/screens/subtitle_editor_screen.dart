@@ -12,7 +12,8 @@ import '../models/subtitle_settings.dart';
 import '../services/subtitle_merge_service.dart';
 import '../services/subtitle_service.dart' show SubtitleEntry;
 
-final _arabic = RegExp(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]');
+final _arabic = RegExp(
+    r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]');
 
 TextDirection _textDirection(String text, BuildContext context) =>
     _arabic.hasMatch(text) ? TextDirection.rtl : Directionality.of(context);
@@ -74,6 +75,8 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
   double _dragDistance = 0;
   bool _dragChanged = false;
 
+  bool get _isModified => _dirty;
+
   @override
   void initState() {
     super.initState();
@@ -94,7 +97,9 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
   Future<void> _load() async {
     try {
       final entries = await SubtitleMergeService.parse(
-        widget.filePath, 'UTF-8', SubtitleSettings(),
+        widget.filePath,
+        'UTF-8',
+        SubtitleSettings(),
       );
       if (!mounted) return;
       setState(() {
@@ -119,7 +124,16 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
     } else {
       final dir = File(widget.filePath).parent;
       final name = widget.fileName.replaceFirst(RegExp(r'\.[^.]+$'), '');
-      for (final ext in ['mp4', 'mkv', 'avi', 'webm', 'mov', 'ts', 'm4v', '3gp']) {
+      for (final ext in [
+        'mp4',
+        'mkv',
+        'avi',
+        'webm',
+        'mov',
+        'ts',
+        'm4v',
+        '3gp'
+      ]) {
         final candidate = File('${dir.path}/$name.$ext');
         if (await candidate.exists()) {
           file = candidate;
@@ -218,7 +232,9 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
   void _replaceEntry(int index, SubtitleEntry value, {bool typing = false}) {
     if (index < 0 || index >= _entries.length) return;
     final old = _entries[index];
-    if (old.text == value.text && old.start == value.start && old.end == value.end) return;
+    if (old.text == value.text &&
+        old.start == value.start &&
+        old.end == value.end) return;
     if (!typing || _typingIndex != index) {
       _checkpoint();
     }
@@ -265,13 +281,15 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
 
   void _split(int index) {
     final e = _entries[index];
-    final half = e.start + Duration(milliseconds: (e.end - e.start).inMilliseconds ~/ 2);
+    final half = e.start +
+        Duration(milliseconds: (e.end - e.start).inMilliseconds ~/ 2);
     if (half <= e.start || half >= e.end) return;
     _finishTyping();
     _checkpoint();
     setState(() {
       _entries[index] = SubtitleEntry(start: e.start, end: half, text: e.text);
-      _entries.insert(index + 1, SubtitleEntry(start: half, end: e.end, text: e.text));
+      _entries.insert(
+          index + 1, SubtitleEntry(start: half, end: e.end, text: e.text));
     });
   }
 
@@ -332,8 +350,11 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, int.tryParse(ctrl.text.trim())),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () =>
+                  Navigator.pop(ctx, int.tryParse(ctrl.text.trim())),
               child: const Text('Apply')),
         ],
       ),
@@ -364,12 +385,18 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Search & replace'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: find, decoration: const InputDecoration(labelText: 'Find')),
-          TextField(controller: replace, decoration: const InputDecoration(labelText: 'Replace with')),
+          TextField(
+              controller: find, decoration: const InputDecoration(labelText: 'Find')),
+          TextField(
+              controller: replace,
+              decoration: const InputDecoration(labelText: 'Replace with')),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, [find.text, replace.text]),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () =>
+                  Navigator.pop(ctx, [find.text, replace.text]),
               child: const Text('Replace all')),
         ],
       ),
@@ -381,18 +408,21 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
     _finishTyping();
     _checkpoint();
     setState(() {
-      _entries = _entries.map((e) => SubtitleEntry(
-        start: e.start, end: e.end,
-        text: e.text.replaceAll(result[0], result[1]),
-      )).toList();
+      _entries = _entries
+          .map((e) => SubtitleEntry(
+                start: e.start,
+                end: e.end,
+                text: e.text.replaceAll(result[0], result[1]),
+              ))
+          .toList();
     });
   }
 
   String _fixLeadingPunctuation(String text) => text.split('\n').map((line) {
-    final match = RegExp(r'^([.?!,;،؛…]+)\s*(.+)$').firstMatch(line.trim());
-    if (match == null || !_arabic.hasMatch(match.group(2)!)) return line;
-    return '${match.group(2)}${match.group(1)}';
-  }).join('\n');
+        final match = RegExp(r'^([.?!,;،؛…]+)\s*(.+)$').firstMatch(line.trim());
+        if (match == null || !_arabic.hasMatch(match.group(2)!)) return line;
+        return '${match.group(2)}${match.group(1)}';
+      }).join('\n');
 
   void _autoFix() {
     if (_entries.isEmpty) return;
@@ -403,7 +433,8 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
       var text = _fixLeadingPunctuation(e.text.trim());
       if (text.isEmpty) continue;
       var end = e.end;
-      if (i + 1 < sorted.length && end > sorted[i + 1].start &&
+      if (i + 1 < sorted.length &&
+          end > sorted[i + 1].start &&
           sorted[i + 1].start > e.start) {
         end = sorted[i + 1].start;
       }
@@ -420,7 +451,10 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
   }
 
   void _notice(String message) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   String _assTime(Duration d) {
@@ -440,15 +474,22 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
       ..writeln('PlayResY: 288')
       ..writeln()
       ..writeln('[V4+ Styles]')
-      ..writeln('Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding')
-      ..writeln('Style: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,10,1')
+      ..writeln(
+          'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding')
+      ..writeln(
+          'Style: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,10,1')
       ..writeln()
       ..writeln('[Events]')
-      ..writeln('Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text');
+      ..writeln(
+          'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text');
     for (final e in _sorted(_entries)) {
-      final text = e.text.replaceAll('\\', r'\\').replaceAll('{', r'\{')
-          .replaceAll('}', r'\}').replaceAll('\n', r'\N');
-      out.writeln('Dialogue: 0,${_assTime(e.start)},${_assTime(e.end)},Default,,0,0,0,,$text');
+      final text = e.text
+          .replaceAll('\\', r'\\')
+          .replaceAll('{', r'\{')
+          .replaceAll('}', r'\}')
+          .replaceAll('\n', r'\N');
+      out.writeln(
+          'Dialogue: 0,${_assTime(e.start)},${_assTime(e.end)},Default,,0,0,0,,$text');
     }
     return out.toString();
   }
@@ -456,7 +497,9 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
   Future<bool> _save({String extension = 'srt'}) async {
     if (_saving) return false;
     _finishTyping();
-    final invalid = _entries.where((e) => e.start < Duration.zero || e.end <= e.start).length;
+    final invalid = _entries
+        .where((e) => e.start < Duration.zero || e.end <= e.start)
+        .length;
     if (invalid > 0) {
       _notice('$invalid lines have invalid timing. Fix them before saving.');
       return false;
@@ -464,7 +507,8 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
     setState(() => _saving = true);
     try {
       final original = File(widget.filePath);
-      final newPath = widget.filePath.replaceFirst(RegExp(r'\.[^.]+$'), '.$extension');
+      final newPath =
+          widget.filePath.replaceFirst(RegExp(r'\.[^.]+$'), '.$extension');
       final target = File(newPath);
       final content = extension == 'srt'
           ? SubtitleMergeService.toSrt(_sorted(_entries), Duration.zero)
@@ -504,9 +548,15 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
           title: const Text('Unsaved changes'),
           content: const Text('Save your subtitles before leaving?'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: const Text('Cancel')),
-            TextButton(onPressed: () => Navigator.pop(ctx, 'discard'), child: const Text('Discard')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('Save')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, 'cancel'),
+                child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, 'discard'),
+                child: const Text('Discard')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, 'save'),
+                child: const Text('Save')),
           ],
         ),
       );
@@ -521,11 +571,22 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
   void _more() {
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        ListTile(leading: const Icon(Icons.save_alt), title: const Text('Export SRT'),
-          onTap: () { Navigator.pop(ctx); _save(extension: 'srt'); }),
-        ListTile(leading: const Icon(Icons.subtitles), title: const Text('Export ASS'),
-          onTap: () { Navigator.pop(ctx); _save(extension: 'ass'); }),
+      builder: (ctx) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+            leading: const Icon(Icons.save_alt),
+            title: const Text('Export SRT'),
+            onTap: () {
+              Navigator.pop(ctx);
+              _save(extension: 'srt');
+            }),
+        ListTile(
+            leading: const Icon(Icons.subtitles),
+            title: const Text('Export ASS'),
+            onTap: () {
+              Navigator.pop(ctx);
+              _save(extension: 'ass');
+            }),
       ])),
     );
   }
@@ -556,73 +617,84 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
       child: Scaffold(
         backgroundColor: const Color(0xFF121212),
         appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(64),
-        child: Theme(
-          // المحرر داكن دائماً بصرف النظر عن سمة التطبيق.
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Theme.of(context).colorScheme.primary,
-              brightness: Brightness.dark,
+          preferredSize: const Size.fromHeight(64),
+          child: Theme(
+            // المحرر داكن دائماً بصرف النظر عن سمة التطبيق.
+            data: Theme.of(context).copyWith(
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: Theme.of(context).colorScheme.primary,
+                brightness: Brightness.dark,
+              ),
             ),
-          ),
-          child: Builder(
-            builder: (ctx) => ExpressiveHeader(
-              title: widget.fileName,
-              subtitle:
-                  '${_entries.length} lines${_isModified ? " • Unsaved" : ""}',
-              actions: [
-                ActionCapsule(items: [
-                  ActionCapsuleItem(
-                    Symbols.save_rounded,
-                    'Save',
-                    _isModified ? () => _save(extension: 'srt') : null,
-                    color: _isModified ? Colors.greenAccent : null,
-                  ),
-                  ActionCapsuleItem(
-                    Symbols.undo_rounded,
-                    'Undo',
-                    _undoStack.isNotEmpty ? _undo : null,
-                  ),
-                  ActionCapsuleItem(
-                    Symbols.redo_rounded,
-                    'Redo',
-                    _redoStack.isNotEmpty ? _redo : null,
-                  ),
-                ]),
-              ],
+            child: Builder(
+              builder: (ctx) => ExpressiveHeader(
+                title: widget.fileName,
+                subtitle:
+                    '${_entries.length} lines${_isModified ? " • Unsaved" : ""}',
+                actions: [
+                  ActionCapsule(items: [
+                    ActionCapsuleItem(
+                      Symbols.save_rounded,
+                      'Save',
+                      _isModified ? () => _save(extension: 'srt') : null,
+                      color: _isModified ? Colors.greenAccent : null,
+                    ),
+                    ActionCapsuleItem(
+                      Symbols.undo_rounded,
+                      'Undo',
+                      _undoStack.isNotEmpty ? _undo : null,
+                    ),
+                    ActionCapsuleItem(
+                      Symbols.redo_rounded,
+                      'Redo',
+                      _redoStack.isNotEmpty ? _redo : null,
+                    ),
+                  ]),
+                ],
+              ),
             ),
           ),
         ),
-      ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _loadError != null
-                ? Center(child: Padding(padding: const EdgeInsets.all(16),
-                    child: Text('Unable to open subtitle file:\n$_loadError', textAlign: TextAlign.center)))
+                ? Center(
+                    child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                            'Unable to open subtitle file:\n$_loadError',
+                            textAlign: TextAlign.center)))
                 : Column(children: [
                     _buildVideo(),
                     _buildTimeline(),
                     const Divider(height: 1, color: Colors.white12),
                     Expanded(child: _buildList()),
                   ]),
-        bottomNavigationBar: _loading || _loadError != null ? null : _bottomBar(),
+        bottomNavigationBar:
+            _loading || _loadError != null ? null : _bottomBar(),
       ),
     );
   }
 
   Widget _buildVideo() {
     if (_videoController == null || _videoError) {
-      return Container(height: 145, alignment: Alignment.center, color: Colors.black,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(_videoError ? 'Unable to play video' : 'Video not found',
-            style: const TextStyle(color: Colors.grey)),
-          if (_videoError && _videoErrorMessage != null)
-            Padding(padding: const EdgeInsets.only(top: 6),
-              child: Text(_videoErrorMessage!, maxLines: 3,
-                overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.grey, fontSize: 11))),
-        ]));
+      return Container(
+          height: 145,
+          alignment: Alignment.center,
+          color: Colors.black,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(_videoError ? 'Unable to play video' : 'Video not found',
+                style: const TextStyle(color: Colors.grey)),
+            if (_videoError && _videoErrorMessage != null)
+              Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(_videoErrorMessage!,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.grey, fontSize: 11))),
+          ]));
     }
     String overlay = '';
     for (final e in _entries) {
@@ -632,30 +704,57 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
       }
     }
     final maxMs = math.max(1, _duration.inMilliseconds).toDouble();
-    return SizedBox(height: 224, child: ColoredBox(color: Colors.black,
-      child: Stack(children: [
-        Positioned.fill(child: Video(controller: _videoController!, controls: NoVideoControls)),
-        if (overlay.isNotEmpty)
-          Positioned(left: 12, right: 12, bottom: 52,
-            child: IgnorePointer(child: Text(_bidiText(overlay),
-              textDirection: _textDirection(overlay, context), textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 19,
-                fontWeight: FontWeight.bold,
-                shadows: [Shadow(color: Colors.black, blurRadius: 5, offset: Offset(1, 2))])))),
-        Positioned(top: 8, right: 8, child: IconButton.filledTonal(
-          onPressed: _togglePlay, icon: Icon(_playing ? Icons.pause : Icons.play_arrow))),
-        Positioned(left: 4, right: 4, bottom: 0, child: Row(children: [
-          Text(_fmt(_position), style: const TextStyle(fontSize: 11)),
-          Expanded(child: Slider(
-            value: _position.inMilliseconds.toDouble().clamp(0.0, maxMs),
-            max: maxMs,
-            onChanged: _duration == Duration.zero ? null
-                : (v) => _seek(Duration(milliseconds: v.round())),
-          )),
-          Text(_fmt(_duration), style: const TextStyle(fontSize: 11)),
-        ])),
-      ]),
-    ));
+    return SizedBox(
+        height: 224,
+        child: ColoredBox(
+          color: Colors.black,
+          child: Stack(children: [
+            Positioned.fill(
+                child: Video(
+                    controller: _videoController!, controls: NoVideoControls)),
+            if (overlay.isNotEmpty)
+              Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 52,
+                  child: IgnorePointer(
+                      child: Text(_bidiText(overlay),
+                          textDirection: _textDirection(overlay, context),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 19,
+                              fontWeight: FontWeight.bold,
+                              shadows: [
+                                Shadow(
+                                    color: Colors.black,
+                                    blurRadius: 5,
+                                    offset: Offset(1, 2))
+                              ])))),
+            Positioned(
+                top: 8,
+                right: 8,
+                child: IconButton.filledTonal(
+                    onPressed: _togglePlay,
+                    icon: Icon(_playing ? Icons.pause : Icons.play_arrow))),
+            Positioned(
+                left: 4,
+                right: 4,
+                bottom: 0,
+                child: Row(children: [
+                  Text(_fmt(_position), style: const TextStyle(fontSize: 11)),
+                  Expanded(
+                      child: Slider(
+                    value: _position.inMilliseconds.toDouble().clamp(0.0, maxMs),
+                    max: maxMs,
+                    onChanged: _duration == Duration.zero
+                        ? null
+                        : (v) => _seek(Duration(milliseconds: v.round())),
+                  )),
+                  Text(_fmt(_duration), style: const TextStyle(fontSize: 11)),
+                ])),
+          ]),
+        ));
   }
 
   void _startTimelineDrag(int index, String mode) {
@@ -727,22 +826,25 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
   }
 
   Widget _timelineDragHandle(int index, String mode, Alignment alignment) {
-    return Align(alignment: alignment, child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragStart: (_) => _startTimelineDrag(index, mode),
-      onHorizontalDragUpdate: _updateTimelineDrag,
-      onHorizontalDragEnd: (_) => _endTimelineDrag(),
-      onHorizontalDragCancel: _endTimelineDrag,
-      child: Container(
-        width: 13, height: 34,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.87),
-          borderRadius: BorderRadius.circular(5),
-        ),
-        child: Container(width: 2, height: 15, color: Colors.deepPurple),
-      ),
-    ));
+    return Align(
+        alignment: alignment,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragStart: (_) => _startTimelineDrag(index, mode),
+          onHorizontalDragUpdate: _updateTimelineDrag,
+          onHorizontalDragEnd: (_) => _endTimelineDrag(),
+          onHorizontalDragCancel: _endTimelineDrag,
+          child: Container(
+            width: 13,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.87),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Container(width: 2, height: 15, color: Colors.deepPurple),
+          ),
+        ));
   }
 
   Widget _buildTimeline() {
@@ -750,19 +852,29 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
         ? 10000
         : _entries.map((e) => e.end.inMilliseconds).reduce(math.max);
     final totalMs = math.max<int>(_duration.inMilliseconds, maxEndMs);
-    final width = math.max<double>(320.0, totalMs / 1000 * _pixelsPerSecond + 72);
+    final width =
+        math.max<double>(320.0, totalMs / 1000 * _pixelsPerSecond + 72);
     // Blocks may extend a little past their actual duration to remain touchable.
     return Column(children: [
-      SizedBox(height: 42, child: Row(children: [
-        const SizedBox(width: 8),
-        const Text('Timeline', style: TextStyle(fontSize: 12)),
-        const Spacer(),
-        IconButton(tooltip: 'Zoom out', icon: const Icon(Icons.remove, size: 18),
-          onPressed: () => setState(() => _pixelsPerSecond = math.max(4, _pixelsPerSecond / 1.5))),
-        Text('${_pixelsPerSecond.round()} px/s', style: const TextStyle(fontSize: 11)),
-        IconButton(tooltip: 'Zoom in', icon: const Icon(Icons.add, size: 18),
-          onPressed: () => setState(() => _pixelsPerSecond = math.min(80, _pixelsPerSecond * 1.5))),
-      ])),
+      SizedBox(
+          height: 42,
+          child: Row(children: [
+            const SizedBox(width: 8),
+            const Text('Timeline', style: TextStyle(fontSize: 12)),
+            const Spacer(),
+            IconButton(
+                tooltip: 'Zoom out',
+                icon: const Icon(Icons.remove, size: 18),
+                onPressed: () => setState(() =>
+                    _pixelsPerSecond = math.max(4, _pixelsPerSecond / 1.5))),
+            Text('${_pixelsPerSecond.round()} px/s',
+                style: const TextStyle(fontSize: 11)),
+            IconButton(
+                tooltip: 'Zoom in',
+                icon: const Icon(Icons.add, size: 18),
+                onPressed: () => setState(() =>
+                    _pixelsPerSecond = math.min(80, _pixelsPerSecond * 1.5))),
+          ])),
       const Padding(
         padding: EdgeInsets.only(bottom: 4),
         child: Text('Drag a subtitle to move it. Drag white handles to resize.',
@@ -783,7 +895,9 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
                     left: 12 + second * _pixelsPerSecond,
                     top: 0,
                     child: Column(children: [
-                      Text('${second}s', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                      Text('${second}s',
+                          style: const TextStyle(
+                              fontSize: 10, color: Colors.grey)),
                       Container(width: 1, height: 10, color: Colors.white24),
                     ]),
                   );
@@ -791,8 +905,10 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
                 ..._entries.asMap().entries.map((item) {
                   final i = item.key;
                   final e = item.value;
-                  final left = 12 + e.start.inMilliseconds / 1000 * _pixelsPerSecond;
-                  final exactWidth = (e.end - e.start).inMilliseconds / 1000 * _pixelsPerSecond;
+                  final left =
+                      12 + e.start.inMilliseconds / 1000 * _pixelsPerSecond;
+                  final exactWidth =
+                      (e.end - e.start).inMilliseconds / 1000 * _pixelsPerSecond;
                   final blockWidth = math.max(46.0, exactWidth);
                   final selected = _selectedIndex == i;
                   return Positioned(
@@ -801,23 +917,32 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
                     width: blockWidth,
                     height: 38,
                     child: Stack(children: [
-                      Positioned.fill(child: GestureDetector(
+                      Positioned.fill(
+                          child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () { _select(i); _scrollToSelected(); },
-                        onHorizontalDragStart: (_) => _startTimelineDrag(i, 'move'),
+                        onTap: () {
+                          _select(i);
+                          _scrollToSelected();
+                        },
+                        onHorizontalDragStart: (_) =>
+                            _startTimelineDrag(i, 'move'),
                         onHorizontalDragUpdate: _updateTimelineDrag,
                         onHorizontalDragEnd: (_) => _endTimelineDrag(),
                         onHorizontalDragCancel: _endTimelineDrag,
                         child: Container(
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: selected ? Colors.deepPurpleAccent
-                                : _overlap(i) ? Colors.red.shade700 : Colors.deepPurple.shade700,
+                            color: selected
+                                ? Colors.deepPurpleAccent
+                                : _overlap(i)
+                                    ? Colors.red.shade700
+                                    : Colors.deepPurple.shade700,
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(color: Colors.white38),
                           ),
-                          child: Text('${i + 1}', style: const TextStyle(
-                              color: Colors.white, fontSize: 11)),
+                          child: Text('${i + 1}',
+                              style: const TextStyle(
+                                  color: Colors.white, fontSize: 11)),
                         ),
                       )),
                       if (selected) ...[
@@ -844,64 +969,80 @@ class _SubtitleEditorScreenState extends State<SubtitleEditorScreen> {
   }
 
   Widget _buildList() => ListView.builder(
-    controller: _listController,
-    itemCount: _entries.length,
-    itemBuilder: (context, index) {
-      final e = _entries[index];
-      final selected = _selectedIndex == index;
-      final current = _position >= e.start && _position < e.end;
-      final direction = _textDirection(e.text, context);
-      return Container(
-        decoration: BoxDecoration(
-          color: selected ? Colors.deepPurple.withValues(alpha: .3)
-              : current ? Colors.white10 : Colors.transparent,
-          border: const Border(bottom: BorderSide(color: Colors.white12)),
-        ),
-        child: Column(children: [
-          ListTile(
-            leading: Text('${index + 1}', style: const TextStyle(color: Colors.grey)),
-            title: Text(_bidiText(e.text),
-                textDirection: direction,
-                textAlign: direction == TextDirection.rtl ? TextAlign.right : TextAlign.left,
-                maxLines: 2, overflow: TextOverflow.ellipsis),
-            subtitle: Text('${_fmt(e.start)} - ${_fmt(e.end)}',
-                style: const TextStyle(fontSize: 11, color: Colors.grey)),
-            trailing: _overlap(index) ? const Icon(Icons.warning_amber, color: Colors.orange) : null,
-            onTap: () => _select(index),
-          ),
-          if (selected)
-            _SubtitleEditPanel(
-              // Key by selection, not by changing entry objects.
-              key: ValueKey(index), entry: e, currentPos: _position,
-              onTextChanged: (value) => _replaceEntry(index, value, typing: true),
-              onTimingChanged: (value) => _replaceEntry(index, value),
-              onTextEditingFinished: _finishTyping,
-              onDelete: () => _delete(index),
-              onMerge: () => _merge(index),
-              onSplit: () => _split(index),
+        controller: _listController,
+        itemCount: _entries.length,
+        itemBuilder: (context, index) {
+          final e = _entries[index];
+          final selected = _selectedIndex == index;
+          final current = _position >= e.start && _position < e.end;
+          final direction = _textDirection(e.text, context);
+          return Container(
+            decoration: BoxDecoration(
+              color: selected
+                  ? Colors.deepPurple.withValues(alpha: .3)
+                  : current
+                      ? Colors.white10
+                      : Colors.transparent,
+              border: const Border(bottom: BorderSide(color: Colors.white12)),
             ),
-        ]),
+            child: Column(children: [
+              ListTile(
+                leading: Text('${index + 1}',
+                    style: const TextStyle(color: Colors.grey)),
+                title: Text(_bidiText(e.text),
+                    textDirection: direction,
+                    textAlign: direction == TextDirection.rtl
+                        ? TextAlign.right
+                        : TextAlign.left,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis),
+                subtitle: Text('${_fmt(e.start)} - ${_fmt(e.end)}',
+                    style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                trailing: _overlap(index)
+                    ? const Icon(Icons.warning_amber, color: Colors.orange)
+                    : null,
+                onTap: () => _select(index),
+              ),
+              if (selected)
+                _SubtitleEditPanel(
+                  // Key by selection, not by changing entry objects.
+                  key: ValueKey(index),
+                  entry: e,
+                  currentPos: _position,
+                  onTextChanged: (value) =>
+                      _replaceEntry(index, value, typing: true),
+                  onTimingChanged: (value) => _replaceEntry(index, value),
+                  onTextEditingFinished: _finishTyping,
+                  onDelete: () => _delete(index),
+                  onMerge: () => _merge(index),
+                  onSplit: () => _split(index),
+                ),
+            ]),
+          );
+        },
       );
-    },
-  );
 
-  Widget _bottomBar() => SafeArea(child: Padding(
-    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-    child: DecoratedBox(decoration: BoxDecoration(
-      color: const Color(0xFF2C2C2C), borderRadius: BorderRadius.circular(20)),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-        _tool(Icons.add, 'Line', _add),
-        _tool(Icons.swap_vert, 'Shift', _shiftDialog),
-        _tool(Icons.search, 'Replace', _searchDialog),
-        _tool(Icons.build, 'Fix', _autoFix),
-        _tool(Icons.more_horiz, 'More', _more),
-      ]),
-    ),
-  ));
+  Widget _bottomBar() => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+              color: const Color(0xFF2C2C2C),
+              borderRadius: BorderRadius.circular(20)),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            _tool(Icons.add, 'Line', _add),
+            _tool(Icons.swap_vert, 'Shift', _shiftDialog),
+            _tool(Icons.search, 'Replace', _searchDialog),
+            _tool(Icons.build, 'Fix', _autoFix),
+            _tool(Icons.more_horiz, 'More', _more),
+          ]),
+        ),
+      ));
 
-  Widget _tool(IconData icon, String label, VoidCallback action) =>
-    TextButton(onPressed: action, style: TextButton.styleFrom(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8)),
+  Widget _tool(IconData icon, String label, VoidCallback action) => TextButton(
+      onPressed: action,
+      style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8)),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 22, color: Colors.white70),
         Text(label, style: const TextStyle(fontSize: 10, color: Colors.white70)),
@@ -942,9 +1083,10 @@ class _SubtitleEditPanelState extends State<_SubtitleEditPanel> {
   void initState() {
     super.initState();
     _textController = TextEditingController(text: widget.entry.text);
-    _focus = FocusNode()..addListener(() {
-      if (!_focus.hasFocus) widget.onTextEditingFinished();
-    });
+    _focus = FocusNode()
+      ..addListener(() {
+        if (!_focus.hasFocus) widget.onTextEditingFinished();
+      });
   }
 
   @override
@@ -955,7 +1097,8 @@ class _SubtitleEditPanelState extends State<_SubtitleEditPanel> {
       _textController.value = TextEditingValue(
         text: widget.entry.text,
         selection: TextSelection.collapsed(
-            offset: previous.baseOffset.clamp(0, widget.entry.text.length).toInt()),
+            offset:
+                previous.baseOffset.clamp(0, widget.entry.text.length).toInt()),
       );
     }
   }
@@ -970,7 +1113,8 @@ class _SubtitleEditPanelState extends State<_SubtitleEditPanel> {
   void _setTimes(Duration start, Duration end) {
     if (start < Duration.zero) start = Duration.zero;
     if (end <= start) end = start + const Duration(milliseconds: 100);
-    widget.onTimingChanged(SubtitleEntry(start: start, end: end, text: _textController.text));
+    widget.onTimingChanged(
+        SubtitleEntry(start: start, end: end, text: _textController.text));
   }
 
   void _adjust(bool start, int delta) {
@@ -990,7 +1134,8 @@ class _SubtitleEditPanelState extends State<_SubtitleEditPanel> {
   void _setNow(bool start) {
     if (start) {
       if (widget.currentPos >= widget.entry.end) {
-        _setTimes(widget.currentPos, widget.currentPos + const Duration(seconds: 1));
+        _setTimes(
+            widget.currentPos, widget.currentPos + const Duration(seconds: 1));
       } else {
         _setTimes(widget.currentPos, widget.entry.end);
       }
@@ -998,9 +1143,13 @@ class _SubtitleEditPanelState extends State<_SubtitleEditPanel> {
       if (widget.currentPos <= widget.entry.start) {
         // Avoid negative start times at the beginning of the video.
         final newStart = widget.currentPos > const Duration(seconds: 1)
-            ? widget.currentPos - const Duration(seconds: 1) : Duration.zero;
-        _setTimes(newStart, widget.currentPos > newStart
-            ? widget.currentPos : newStart + const Duration(milliseconds: 100));
+            ? widget.currentPos - const Duration(seconds: 1)
+            : Duration.zero;
+        _setTimes(
+            newStart,
+            widget.currentPos > newStart
+                ? widget.currentPos
+                : newStart + const Duration(milliseconds: 100));
       } else {
         _setTimes(widget.entry.start, widget.currentPos);
       }
@@ -1019,46 +1168,63 @@ class _SubtitleEditPanelState extends State<_SubtitleEditPanel> {
       padding: const EdgeInsets.all(12),
       child: Column(children: [
         TextField(
-          controller: _textController, focusNode: _focus,
-          maxLines: 3, textDirection: direction,
-          textAlign: direction == TextDirection.rtl ? TextAlign.right : TextAlign.left,
+          controller: _textController,
+          focusNode: _focus,
+          maxLines: 3,
+          textDirection: direction,
+          textAlign:
+              direction == TextDirection.rtl ? TextAlign.right : TextAlign.left,
           onChanged: (text) {
             setState(() {});
             widget.onTextChanged(SubtitleEntry(
-              start: widget.entry.start, end: widget.entry.end, text: text));
+                start: widget.entry.start, end: widget.entry.end, text: text));
           },
-          decoration: const InputDecoration(labelText: 'Subtitle text',
-              filled: true, border: OutlineInputBorder()),
+          decoration: const InputDecoration(
+              labelText: 'Subtitle text',
+              filled: true,
+              border: OutlineInputBorder()),
         ),
         const SizedBox(height: 8),
         _timeRow('Start', widget.entry.start, true),
         _timeRow('End', widget.entry.end, false),
         const SizedBox(height: 8),
         Wrap(alignment: WrapAlignment.center, spacing: 12, children: [
-          TextButton.icon(onPressed: widget.onDelete,
+          TextButton.icon(
+              onPressed: widget.onDelete,
               icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
               label: const Text('Delete')),
-          TextButton.icon(onPressed: widget.onMerge,
-              icon: const Icon(Icons.merge_type), label: const Text('Merge next')),
-          TextButton.icon(onPressed: widget.onSplit,
-              icon: const Icon(Icons.call_split), label: const Text('Split')),
+          TextButton.icon(
+              onPressed: widget.onMerge,
+              icon: const Icon(Icons.merge_type),
+              label: const Text('Merge next')),
+          TextButton.icon(
+              onPressed: widget.onSplit,
+              icon: const Icon(Icons.call_split),
+              label: const Text('Split')),
         ]),
       ]),
     );
   }
 
-  Widget _timeRow(String label, Duration value, bool start) =>
-    Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 5, runSpacing: 5,
-      children: [
-        SizedBox(width: 46, child: Text(label, style: const TextStyle(fontSize: 12))),
-        Text(_fmt(value), style: const TextStyle(fontWeight: FontWeight.bold)),
-        _timeButton('-0.1', () => _adjust(start, -100)),
-        _timeButton('+0.1', () => _adjust(start, 100)),
-        _timeButton('Now', () => _setNow(start)),
-      ]);
+  Widget _timeRow(String label, Duration value, bool start) => Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 5,
+          runSpacing: 5,
+          children: [
+            SizedBox(
+                width: 46,
+                child: Text(label, style: const TextStyle(fontSize: 12))),
+            Text(_fmt(value),
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+            _timeButton('-0.1', () => _adjust(start, -100)),
+            _timeButton('+0.1', () => _adjust(start, 100)),
+            _timeButton('Now', () => _setNow(start)),
+          ]);
 
-  Widget _timeButton(String label, VoidCallback callback) =>
-    OutlinedButton(onPressed: callback,
-      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8),
-          minimumSize: const Size(42, 32)), child: Text(label, style: const TextStyle(fontSize: 11)));
+  Widget _timeButton(String label, VoidCallback callback) => OutlinedButton(
+      onPressed: callback,
+      style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(42, 32)),
+      child: Text(label, style: const TextStyle(fontSize: 11)));
 }
