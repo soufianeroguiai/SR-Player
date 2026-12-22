@@ -225,8 +225,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           customBorder: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(on ? 30 : 20)),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeOutBack,
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
             height: 96,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -717,16 +717,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               Expanded(
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 280),
+                  duration: const Duration(milliseconds: 220),
                   switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeIn,
+                  switchOutCurve: Curves.easeOut,
                   transitionBuilder: (child, anim) => FadeTransition(
                     opacity: anim,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                              begin: Offset(rtl ? -0.05 : 0.05, 0),
-                              end: Offset.zero)
-                          .animate(anim),
+                    child: ScaleTransition(
+                      scale: Tween<double>(begin: 0.985, end: 1.0).animate(anim),
                       child: child,
                     ),
                   ),
@@ -800,12 +797,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 100,
               () => setState(() =>
                   _openSection = _openSection == 100 ? -1 : 100)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 100
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 100,
+            builder: () => Column(children: [
                     _switchTile(context, Symbols.play_arrow_rounded,
                         t.autoPlayOption, '', s.autoPlay, s.setAutoPlay),
                     _divider(),
@@ -828,8 +822,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _switchTile(context, Symbols.picture_in_picture_rounded,
                         t.autoPipOption, '', s.autoPipOnBackground,
                         s.setAutoPipOnBackground),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -841,12 +834,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 101,
               () => setState(() =>
                   _openSection = _openSection == 101 ? -1 : 101)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 101
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 101,
+            builder: () => Column(children: [
                     _choiceTile(context, Symbols.speed_rounded,
                         t.defaultSpeedOption, '${s.defaultSpeed}x',
                         () => showSpeedPicker(context, s)),
@@ -862,8 +852,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _switchTile(context, Symbols.music_note_rounded,
                         t.pitchCorrectionOption, '', s.pitchCorrection,
                         s.setPitchCorrection),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -875,12 +864,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 102,
               () => setState(() =>
                   _openSection = _openSection == 102 ? -1 : 102)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 102
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 102,
+            builder: () => Column(children: [
                     _choiceTile(context, Symbols.aspect_ratio_rounded,
                         t.defaultVideoModeOption,
                         _videoModeName(s.defaultVideoMode, t),
@@ -904,8 +890,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         '',
                         s.keepScreenOn,
                         s.setKeepScreenOn),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -917,12 +902,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 103,
               () => setState(() =>
                   _openSection = _openSection == 103 ? -1 : 103)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 103
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 103,
+            builder: () => Column(children: [
                     _switchTile(context, Symbols.volume_up_rounded,
                         t.gestureVolumeOption, '', s.gestureVolume,
                         s.setGestureVolume),
@@ -950,8 +932,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _switchTile(context, Symbols.vibration_rounded,
                         t.vibrateOnEndOption, '', s.vibrateOnEnd,
                         s.setVibrateOnEnd),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -963,12 +944,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 104,
               () => setState(() =>
                   _openSection = _openSection == 104 ? -1 : 104)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 104
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 104,
+            builder: () => Column(children: [
                     _choiceTile(context, Symbols.timeline_rounded,
                         t.seekDurationOption,
                         '${s.doubleTapSeekSeconds} s',
@@ -981,8 +959,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _switchTile(context, Symbols.timer_rounded,
                         t.seekTimeOption, '', s.showSeekTime,
                         s.setShowSeekTime),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -994,12 +971,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 105,
               () => setState(() =>
                   _openSection = _openSection == 105 ? -1 : 105)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 105
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 105,
+            builder: () => Column(children: [
                     _switchTile(context, Symbols.visibility_off_rounded,
                         t.autoHideControlsOption, '', s.autoHideControls,
                         s.setAutoHideControls),
@@ -1028,8 +1002,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _divider(),
                     _switchTile(context, Symbols.schedule_rounded,
                         t.showClockOption, '', s.showClock, s.setShowClock),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -1041,12 +1014,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 106,
               () => setState(() =>
                   _openSection = _openSection == 106 ? -1 : 106)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 106
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 106,
+            builder: () => Column(children: [
                     _switchTile(context, Symbols.auto_mode_rounded,
                         t.continuousPlaybackOption, '', s.continuousPlayback,
                         s.setContinuousPlayback),
@@ -1067,8 +1037,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _switchTile(context, Symbols.shuffle_rounded,
                         t.shufflePlaylistOption, '', s.shufflePlaylist,
                         s.setShufflePlaylist),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -1080,12 +1049,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 107,
               () => setState(() =>
                   _openSection = _openSection == 107 ? -1 : 107)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 107
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 107,
+            builder: () => Column(children: [
                     _switchTile(
                         context,
                         Symbols.screen_lock_landscape_rounded,
@@ -1111,8 +1077,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ? t.sleepTimerDisabled
                             : t.sleepTimerMinutes(s.sleepTimerMinutes),
                         () => _showSleepTimerPicker(context, s)),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -1124,12 +1089,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 108,
               () => setState(() =>
                   _openSection = _openSection == 108 ? -1 : 108)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 108
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 108,
+            builder: () => Column(children: [
                     _switchTile(context, Symbols.volume_up_rounded,
                         t.volumeKeysSeekOption, '', s.volumeKeysSeek,
                         s.setVolumeKeysSeek),
@@ -1141,8 +1103,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _switchTile(context, Symbols.gamepad_rounded,
                         t.gamepadSupportOption, '', s.gamepadSupport,
                         s.setGamepadSupport),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -1154,12 +1115,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 109,
               () => setState(() =>
                   _openSection = _openSection == 109 ? -1 : 109)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 109
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 109,
+            builder: () => Column(children: [
                     _choiceTile(context, Symbols.memory_rounded,
                         t.decoderModeOption, hwDecoderName(s.hwDecoderMode, t),
                         () => _showDecoderPicker(context, s)),
@@ -1186,8 +1144,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _switchTile(context, Symbols.info_rounded,
                         t.showVideoInfoOption, '', s.showVideoInfo,
                         s.setShowVideoInfo),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
     ];
@@ -1203,12 +1160,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 4,
               () =>
                   setState(() => _openSection = _openSection == 4 ? -1 : 4)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 4
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 4,
+            builder: () => Column(children: [
                     _choiceTile(context, Symbols.volume_up_rounded,
                         t.audioBoostOption, '${s.defaultAudioBoost.round()}%',
                         () => showBoostDialog(context, s)),
@@ -1229,8 +1183,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _switchTile(context, Symbols.restart_alt_rounded,
                         t.resetVolumeOption, '', s.resetVolumePerVideo,
                         s.setResetVolumePerVideo),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -1242,18 +1195,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 5,
               () =>
                   setState(() => _openSection = _openSection == 5 ? -1 : 5)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 5
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 5,
+            builder: () => Column(children: [
                     _choiceTile(context, Symbols.speaker_rounded,
                         t.audioOutputModeOption,
                         audioModeName(s.audioOutputMode, t),
                         () => _showAudioModePicker(context, s)),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -1265,18 +1214,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 6,
               () =>
                   setState(() => _openSection = _openSection == 6 ? -1 : 6)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 6
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 6,
+            builder: () => Column(children: [
                     _choiceTile(context, Symbols.language_rounded,
                         t.preferredAudioLanguageOption,
                         langName(s.preferredAudioLanguage),
                         () => showAudioLanguagePicker(context, s)),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -1288,12 +1233,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 7,
               () =>
                   setState(() => _openSection = _openSection == 7 ? -1 : 7)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 7
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 7,
+            builder: () => Column(children: [
                     _switchTile(context, Symbols.equalizer_rounded,
                         t.equalizerEnabledOption, '', s.equalizerPreset != 'off',
                         (v) => s.setEqualizerPreset(v ? 'custom' : 'off')),
@@ -1303,8 +1245,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           t.openEqualizerOption, t.equalizerBandsSubtitle,
                           () => _showEqualizerDialog(context, s)),
                     ],
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -1316,12 +1257,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 8,
               () =>
                   setState(() => _openSection = _openSection == 8 ? -1 : 8)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 8
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 8,
+            builder: () => Column(children: [
                     _sliderRow(
                         context,
                         t.audioDelayOption,
@@ -1340,8 +1278,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             style: TextStyle(color: cs.primary)),
                       ),
                     ),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -1353,12 +1290,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 9,
               () =>
                   setState(() => _openSection = _openSection == 9 ? -1 : 9)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 9
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 9,
+            builder: () => Column(children: [
                     _switchTile(context, Symbols.surround_sound_rounded,
                         t.surroundSoundOption, t.surroundSoundSubtitle,
                         s.surroundSound, s.setSurroundSound),
@@ -1366,8 +1300,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _switchTile(context, Symbols.equalizer_rounded,
                         t.bassBoostOption, t.bassBoostSubtitle, s.bassBoost,
                         s.setBassBoost),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
     ];
@@ -1384,12 +1317,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 0,
               () =>
                   setState(() => _openSection = _openSection == 0 ? -1 : 0)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 0
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 0,
+            builder: () => Column(children: [
                     _fontSection(context, s, sub),
                     const SizedBox(height: 12),
                     _colorSection(context, s, sub),
@@ -1450,8 +1380,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -1463,12 +1392,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 1,
               () =>
                   setState(() => _openSection = _openSection == 1 ? -1 : 1)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 1
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 1,
+            builder: () => Column(children: [
                     _positionSection(context, s, sub),
                     const SizedBox(height: 12),
                     _switchTile(
@@ -1507,8 +1433,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -1520,12 +1445,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 2,
               () =>
                   setState(() => _openSection = _openSection == 2 ? -1 : 2)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 2
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 2,
+            builder: () => Column(children: [
                     _switchTile(
                         context,
                         Symbols.subtitles_rounded,
@@ -1615,8 +1537,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
         const SizedBox(height: 12),
@@ -1628,12 +1549,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _openSection == 3,
               () =>
                   setState(() => _openSection = _openSection == 3 ? -1 : 3)),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _openSection == 3
-                ? Column(children: [
+          _FoldBody(
+            open: _openSection == 3,
+            builder: () => Column(children: [
                     _renderingSection(context, s, sub),
                     const Divider(height: 1),
                     Padding(
@@ -1659,8 +1577,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
-                  ])
-                : const SizedBox(width: double.infinity, height: 0),
+                  ]),
           ),
         ]),
     ];
@@ -2624,10 +2541,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _sectionFoldHeader(BuildContext context, String title, IconData icon,
       bool isOpen, VoidCallback onTap) {
     final cs = Theme.of(context).colorScheme;
-    final c = _groupColors(cs, _group < 0 ? 0 : _group);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 240),
-      color: isOpen ? c.bg.withValues(alpha: 0.38) : Colors.transparent,
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return _FoldHeader(
+      title: title,
+      icon: icon,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -2650,12 +2567,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  AnimatedRotation(
-                    turns: isOpen ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 260),
-                    curve: Curves.easeOutCubic,
-                    child: Icon(Symbols.expand_more_rounded,
-                        color: cs.onSurfaceVariant),
+                  Icon(
+                    rtl
+                        ? Symbols.chevron_left_rounded
+                        : Symbols.chevron_right_rounded,
+                    color: cs.onSurfaceVariant,
                   ),
                 ],
               ),
@@ -2682,42 +2598,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// نافذة سفلية لقسم إعدادات؛ تُعاد بناؤها عند تغيّر الإعدادات لتبقى حية.
+  void _showSectionSheet(
+      String title, IconData icon, Widget Function() builder) {
+    final settings = context.read<SettingsProvider>();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetCtx) => SafeArea(
+        child: ListenableBuilder(
+          listenable: settings,
+          builder: (ctx, _) {
+            final cs = Theme.of(ctx).colorScheme;
+            final body = builder();
+            final rows = (body is Column
+                    ? body.children.where((w) => w is! Divider).toList()
+                    : <Widget>[body])
+                .toList();
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SheetHeader(title: title, icon: icon),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                    children: [
+                      for (var i = 0; i < rows.length; i++)
+                        _connectedRow(cs, rows[i], i == 0, i == rows.length - 1),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _card(BuildContext context, List<Widget> children) {
     final cs = Theme.of(context).colorScheme;
     final items = children.where((w) => w is! Divider).toList();
 
-    final foldIdx = items.indexWhere((w) => w is AnimatedSize);
-    if (foldIdx >= 0) {
-      // قسم قابل للطي: الرأس + الصفوف الداخلية تُعرض بنفس نمط
-      // الصفوف المتصلة المستخدم في المكتبة والتخزين والنسخ الاحتياطي.
-      final anim = items[foldIdx] as AnimatedSize;
-      final body = anim.child;
-      List<Widget> inner;
-      if (body is Column) {
-        inner = body.children.where((w) => w is! Divider).toList();
-      } else if (body is SizedBox && (body.height ?? 1) == 0) {
-        inner = const [];
-      } else if (body != null) {
-        inner = [body];
-      } else {
-        inner = const [];
+    final foldIdx = items.indexWhere((w) => w is _FoldBody);
+    if (foldIdx == 1 && items.length == 2 && items[0] is _FoldHeader) {
+      // القسم صف واحد؛ النقر (أو القفز من البحث) يفتحه في نافذة من الأسفل.
+      final header = items[0] as _FoldHeader;
+      final fold = items[1] as _FoldBody;
+      if (fold.open) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _openSection == -1) return;
+          setState(() => _openSection = -1);
+          _showSectionSheet(header.title, header.icon, fold.builder);
+        });
       }
-      final rows = <Widget>[
-        ...items.sublist(0, foldIdx),
-        ...inner,
-        ...items.sublist(foldIdx + 1),
-      ];
-      return AnimatedSize(
-        duration: anim.duration,
-        curve: anim.curve,
-        alignment: Alignment.topCenter,
-        child: Column(
-          children: [
-            for (var i = 0; i < rows.length; i++)
-              _connectedRow(cs, rows[i], i == 0, i == rows.length - 1),
-          ],
-        ),
-      );
+      return _connectedRow(cs, header, true, true);
     }
 
     return Column(
@@ -3178,4 +3115,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
+}
+
+/// حامل لمحتوى قسم قابل للفتح: `_card` يقرؤه ويعرضه في نافذة سفلية.
+/// [builder] يُستدعى عند كل إعادة بناء للنافذة فتبقى القيم حية.
+class _FoldBody extends StatelessWidget {
+  final bool open;
+  final Widget Function() builder;
+  const _FoldBody({required this.open, required this.builder});
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// رأس قسم: يحمل العنوان والأيقونة ليستعملهما `_card` في رأس النافذة.
+class _FoldHeader extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final Widget child;
+  const _FoldHeader(
+      {required this.title, required this.icon, required this.child});
+
+  @override
+  Widget build(BuildContext context) => child;
 }
