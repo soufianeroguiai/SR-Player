@@ -1806,16 +1806,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const JsonEncoder.withIndent('  ').convert(s.exportToJson());
       final bytes = Uint8List.fromList(utf8.encode(jsonStr));
 
-      final path = await FilePicker.saveFile(
+      final uri = await FilePicker.saveFile(
         dialogTitle: t.exportSettingsOption,
         fileName: 'sr_player_settings.json',
         bytes: bytes,
       );
-      if (path == null || path.isEmpty) return;
+      if (uri == null || uri.path.isEmpty) return;
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.exportSuccessMessage(path))),
+          SnackBar(content: Text(t.exportSuccessMessage(uri.path))),
         );
       }
     } catch (e) {
@@ -1833,8 +1833,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final result = await FilePicker.pickFiles(
           type: FileType.custom, allowedExtensions: ['json']);
-      if (result == null || result.files.isEmpty) return;
-      final path = result.files.first.path;
+      if (result.isEmpty) return;
+      final path = result.first.path;
       if (path == null) return;
 
       final content = await File(path).readAsString();
