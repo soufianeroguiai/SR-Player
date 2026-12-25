@@ -455,7 +455,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
 
         // 1. المظهر والتخصيص
-        _sectionLabel(cs, 'المظهر والتخصيص'),
+        _sectionLabel(cs, t.appearanceSection),
         ..._groupBody0(context, s, cs, t),
 
         // 2. المشغل والفيديو
@@ -865,17 +865,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   List<Widget> _groupBody1(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
     return [
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.playbackSection,
-            Symbols.play_arrow_rounded,
-            _openSection == 100,
-            () => setState(() =>
-                _openSection = _openSection == 100 ? -1 : 100)),
-        _FoldBody(
-          open: _openSection == 100,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.playbackSection,
+        icon: Symbols.play_arrow_rounded,
+        id: 100,
+        first: true,
+        last: false,
+        builder: () => Column(children: [
             _switchTile(context, Symbols.play_arrow_rounded,
                 t.autoPlayOption, '', s.autoPlay, s.setAutoPlay),
             _divider(),
@@ -899,20 +896,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 t.autoPipOption, '', s.autoPipOnBackground,
                 s.setAutoPipOnBackground),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.speedSection,
-            Symbols.speed_rounded,
-            _openSection == 101,
-            () => setState(() =>
-                _openSection = _openSection == 101 ? -1 : 101)),
-        _FoldBody(
-          open: _openSection == 101,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.speedSection,
+        icon: Symbols.speed_rounded,
+        id: 101,
+        first: false,
+        last: false,
+        builder: () => Column(children: [
             _choiceTile(context, Symbols.speed_rounded,
                 t.defaultSpeedOption, '${s.defaultSpeed}x',
                 () => showSpeedPicker(context, s)),
@@ -929,20 +924,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 t.pitchCorrectionOption, '', s.pitchCorrection,
                 s.setPitchCorrection),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.videoDisplaySection,
-            Symbols.aspect_ratio_rounded,
-            _openSection == 102,
-            () => setState(() =>
-                _openSection = _openSection == 102 ? -1 : 102)),
-        _FoldBody(
-          open: _openSection == 102,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.videoDisplaySection,
+        icon: Symbols.aspect_ratio_rounded,
+        id: 102,
+        first: false,
+        last: false,
+        builder: () => Column(children: [
             _choiceTile(context, Symbols.aspect_ratio_rounded,
                 t.defaultVideoModeOption,
                 _videoModeName(s.defaultVideoMode, t),
@@ -967,20 +960,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 s.keepScreenOn,
                 s.setKeepScreenOn),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.seekSection,
-            Symbols.fast_rewind_rounded,
-            _openSection == 104,
-            () => setState(() =>
-                _openSection = _openSection == 104 ? -1 : 104)),
-        _FoldBody(
-          open: _openSection == 104,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.seekSection,
+        icon: Symbols.fast_rewind_rounded,
+        id: 104,
+        first: false,
+        last: false,
+        builder: () => Column(children: [
             _choiceTile(context, Symbols.timeline_rounded,
                 t.seekDurationOption,
                 '${s.doubleTapSeekSeconds} s',
@@ -994,20 +985,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 t.seekTimeOption, '', s.showSeekTime,
                 s.setShowSeekTime),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.uiSection,
-            Symbols.layers_rounded,
-            _openSection == 105,
-            () => setState(() =>
-                _openSection = _openSection == 105 ? -1 : 105)),
-        _FoldBody(
-          open: _openSection == 105,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.uiSection,
+        icon: Symbols.layers_rounded,
+        id: 105,
+        first: false,
+        last: false,
+        builder: () => Column(children: [
             _switchTile(context, Symbols.visibility_off_rounded,
                 t.autoHideControlsOption, '', s.autoHideControls,
                 s.setAutoHideControls),
@@ -1037,20 +1026,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _switchTile(context, Symbols.schedule_rounded,
                 t.showClockOption, '', s.showClock, s.setShowClock),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.playlistSection,
-            Symbols.queue_music_rounded,
-            _openSection == 106,
-            () => setState(() =>
-                _openSection = _openSection == 106 ? -1 : 106)),
-        _FoldBody(
-          open: _openSection == 106,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.playlistSection,
+        icon: Symbols.queue_music_rounded,
+        id: 106,
+        first: false,
+        last: false,
+        builder: () => Column(children: [
             _switchTile(context, Symbols.auto_mode_rounded,
                 t.continuousPlaybackOption, '', s.continuousPlayback,
                 s.setContinuousPlayback),
@@ -1072,20 +1059,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 t.shufflePlaylistOption, '', s.shufflePlaylist,
                 s.setShufflePlaylist),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.energySection,
-            Symbols.battery_saver_rounded,
-            _openSection == 107,
-            () => setState(() =>
-                _openSection = _openSection == 107 ? -1 : 107)),
-        _FoldBody(
-          open: _openSection == 107,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.energySection,
+        icon: Symbols.battery_saver_rounded,
+        id: 107,
+        first: false,
+        last: false,
+        builder: () => Column(children: [
             _switchTile(
                 context,
                 Symbols.screen_lock_landscape_rounded,
@@ -1112,20 +1097,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     : t.sleepTimerMinutes(s.sleepTimerMinutes),
                 () => _showSleepTimerPicker(context, s)),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.controlSection,
-            Symbols.gamepad_rounded,
-            _openSection == 108,
-            () => setState(() =>
-                _openSection = _openSection == 108 ? -1 : 108)),
-        _FoldBody(
-          open: _openSection == 108,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.controlSection,
+        icon: Symbols.gamepad_rounded,
+        id: 108,
+        first: false,
+        last: false,
+        builder: () => Column(children: [
             _switchTile(context, Symbols.volume_up_rounded,
                 t.volumeKeysSeekOption, '', s.volumeKeysSeek,
                 s.setVolumeKeysSeek),
@@ -1138,20 +1121,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 t.gamepadSupportOption, '', s.gamepadSupport,
                 s.setGamepadSupport),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.advancedSection,
-            Symbols.settings_rounded,
-            _openSection == 109,
-            () => setState(() =>
-                _openSection = _openSection == 109 ? -1 : 109)),
-        _FoldBody(
-          open: _openSection == 109,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.advancedSection,
+        icon: Symbols.settings_rounded,
+        id: 109,
+        first: false,
+        last: true,
+        builder: () => Column(children: [
             _choiceTile(context, Symbols.memory_rounded,
                 t.decoderModeOption, hwDecoderName(s.hwDecoderMode, t),
                 () => _showDecoderPicker(context, s)),
@@ -1179,6 +1160,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 t.showVideoInfoOption, '', s.showVideoInfo,
                 s.setShowVideoInfo),
           ]),
+      ),
         ),
       ]),
     ];
@@ -1186,17 +1168,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   List<Widget> _groupBody2(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
     return [
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.audioGeneralSection,
-            Symbols.volume_up_rounded,
-            _openSection == 4,
-            () =>
-                setState(() => _openSection = _openSection == 4 ? -1 : 4)),
-        _FoldBody(
-          open: _openSection == 4,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.audioGeneralSection,
+        icon: Symbols.volume_up_rounded,
+        id: 4,
+        first: true,
+        last: false,
+        builder: () => Column(children: [
             _choiceTile(context, Symbols.volume_up_rounded,
                 t.audioBoostOption, '${s.defaultAudioBoost.round()}%',
                 () => showBoostDialog(context, s)),
@@ -1218,58 +1197,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 t.resetVolumeOption, '', s.resetVolumePerVideo,
                 s.setResetVolumePerVideo),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.audioOutputSection,
-            Symbols.speaker_rounded,
-            _openSection == 5,
-            () =>
-                setState(() => _openSection = _openSection == 5 ? -1 : 5)),
-        _FoldBody(
-          open: _openSection == 5,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.audioOutputSection,
+        icon: Symbols.speaker_rounded,
+        id: 5,
+        first: false,
+        last: false,
+        builder: () => Column(children: [
             _choiceTile(context, Symbols.speaker_rounded,
                 t.audioOutputModeOption,
                 audioModeName(s.audioOutputMode, t),
                 () => _showAudioModePicker(context, s)),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.audioTracksSection,
-            Symbols.playlist_play_rounded,
-            _openSection == 6,
-            () =>
-                setState(() => _openSection = _openSection == 6 ? -1 : 6)),
-        _FoldBody(
-          open: _openSection == 6,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.audioTracksSection,
+        icon: Symbols.playlist_play_rounded,
+        id: 6,
+        first: false,
+        last: false,
+        builder: () => Column(children: [
             _choiceTile(context, Symbols.language_rounded,
                 t.preferredAudioLanguageOption,
                 langName(s.preferredAudioLanguage),
                 () => showAudioLanguagePicker(context, s)),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.equalizerSection,
-            Symbols.equalizer_rounded,
-            _openSection == 7,
-            () =>
-                setState(() => _openSection = _openSection == 7 ? -1 : 7)),
-        _FoldBody(
-          open: _openSection == 7,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.equalizerSection,
+        icon: Symbols.equalizer_rounded,
+        id: 7,
+        first: false,
+        last: false,
+        builder: () => Column(children: [
             _switchTile(context, Symbols.equalizer_rounded,
                 t.equalizerEnabledOption, '', s.equalizerPreset != 'off',
                 (v) => s.setEqualizerPreset(v ? 'custom' : 'off')),
@@ -1280,20 +1253,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   () => _showEqualizerDialog(context, s)),
             ],
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.audioSyncSection,
-            Symbols.timeline_rounded,
-            _openSection == 8,
-            () =>
-                setState(() => _openSection = _openSection == 8 ? -1 : 8)),
-        _FoldBody(
-          open: _openSection == 8,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.audioSyncSection,
+        icon: Symbols.timeline_rounded,
+        id: 8,
+        first: false,
+        last: false,
+        builder: () => Column(children: [
             _sliderRow(
                 context,
                 t.audioDelayOption,
@@ -1313,20 +1284,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.audioProcessingSection,
-            Symbols.hearing_rounded,
-            _openSection == 9,
-            () =>
-                setState(() => _openSection = _openSection == 9 ? -1 : 9)),
-        _FoldBody(
-          open: _openSection == 9,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.audioProcessingSection,
+        icon: Symbols.hearing_rounded,
+        id: 9,
+        first: false,
+        last: true,
+        builder: () => Column(children: [
             _switchTile(context, Symbols.surround_sound_rounded,
                 t.surroundSoundOption, t.surroundSoundSubtitle,
                 s.surroundSound, s.setSurroundSound),
@@ -1335,6 +1304,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 t.bassBoostOption, t.bassBoostSubtitle, s.bassBoost,
                 s.setBassBoost),
           ]),
+      ),
         ),
       ]),
     ];
@@ -1343,17 +1313,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<Widget> _groupBody3(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
     final sub = s.subtitleSettings;
     return [
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.subAppearanceSection,
-            Symbols.palette_rounded,
-            _openSection == 0,
-            () =>
-                setState(() => _openSection = _openSection == 0 ? -1 : 0)),
-        _FoldBody(
-          open: _openSection == 0,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.subAppearanceSection,
+        icon: Symbols.palette_rounded,
+        id: 0,
+        first: true,
+        last: false,
+        builder: () => Column(children: [
             _fontSection(context, s, sub),
             const SizedBox(height: 12),
             _colorSection(context, s, sub),
@@ -1415,20 +1382,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.subPositionSection,
-            Symbols.open_with_rounded,
-            _openSection == 1,
-            () =>
-                setState(() => _openSection = _openSection == 1 ? -1 : 1)),
-        _FoldBody(
-          open: _openSection == 1,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.subPositionSection,
+        icon: Symbols.open_with_rounded,
+        id: 1,
+        first: false,
+        last: false,
+        builder: () => Column(children: [
             _positionSection(context, s, sub),
             const SizedBox(height: 12),
             _switchTile(
@@ -1468,20 +1433,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.subBehaviorSection,
-            Symbols.settings_rounded,
-            _openSection == 2,
-            () =>
-                setState(() => _openSection = _openSection == 2 ? -1 : 2)),
-        _FoldBody(
-          open: _openSection == 2,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.subBehaviorSection,
+        icon: Symbols.settings_rounded,
+        id: 2,
+        first: false,
+        last: false,
+        builder: () => Column(children: [
             _switchTile(
                 context,
                 Symbols.subtitles_rounded,
@@ -1572,20 +1535,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ]),
+      ),
         ),
       ]),
       const SizedBox(height: 4),
-      _card(context, [
-        _sectionFoldHeader(
-            context,
-            t.subCompatibilitySection,
-            Symbols.tune_rounded,
-            _openSection == 3,
-            () =>
-                setState(() => _openSection = _openSection == 3 ? -1 : 3)),
-        _FoldBody(
-          open: _openSection == 3,
-          builder: () => Column(children: [
+      _foldGroupRow(
+        context,
+        title: t.subCompatibilitySection,
+        icon: Symbols.tune_rounded,
+        id: 3,
+        first: false,
+        last: true,
+        builder: () => Column(children: [
             _renderingSection(context, s, sub),
             const Divider(height: 1),
             Padding(
@@ -1612,6 +1573,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ]),
+      ),
         ),
       ]),
     ];
@@ -2579,40 +2541,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return _FoldHeader(
       title: title,
       icon: icon,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 64),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                children: [
-                  _leading(context, icon, active: true),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        color: cs.onSurface,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    rtl
-                        ? Symbols.chevron_left_rounded
-                        : Symbols.chevron_right_rounded,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
+      child: ListTile(
+        leading: _leading(context, icon),
+        title: Text(
+          title,
+          style: TextStyle(
+            color: cs.onSurface,
+            fontSize: 15.5,
+            fontWeight: FontWeight.w600,
           ),
         ),
+        trailing: Icon(
+          rtl
+              ? Symbols.chevron_left_rounded
+              : Symbols.chevron_right_rounded,
+          color: cs.onSurfaceVariant,
+          size: 22,
+        ),
+        onTap: onTap,
       ),
+    );
+  }
+
+  Widget _foldGroupRow(
+    BuildContext context, {
+    required String title,
+    required IconData icon,
+    required int id,
+    required bool first,
+    required bool last,
+    required Widget Function() builder,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final isOpen = _openSection == id;
+    if (isOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _openSection == -1) return;
+        setState(() => _openSection = -1);
+        _showSectionSheet(title, icon, builder);
+      });
+    }
+    return _connectedRow(
+      cs,
+      _sectionFoldHeader(
+        context,
+        title,
+        icon,
+        isOpen,
+        () => setState(() => _openSection = _openSection == id ? -1 : id),
+      ),
+      first,
+      last,
     );
   }
 
