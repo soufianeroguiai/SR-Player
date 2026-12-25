@@ -215,6 +215,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _sectionLabel(ColorScheme cs, String title) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 12, 8),
+      child: Text(
+        title,
+        style: TextStyle(
+          color: cs.primary,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.2,
+        ),
+      ),
+    );
+  }
+
   Widget _quickTile(ColorScheme cs, IconData icon, String label, bool on,
       VoidCallback onTap) {
     return Expanded(
@@ -438,10 +453,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 () => s.setAutoPipOnBackground(!s.autoPipOnBackground)),
           ],
         ),
-        const SizedBox(height: 14),
-        for (var g = 0; g < _groupIcons.length; g++)
-          _groupRow(cs, g, _groupIcons.length, _groupTitle(g, t),
-              _groupSubtitle(g, s, t), () => setState(() => _group = g)),
+
+        // 1. المظهر والتخصيص
+        _sectionLabel(cs, 'المظهر والتخصيص'),
+        ..._groupBody0(context, s, cs, t),
+
+        // 2. المشغل والفيديو
+        _sectionLabel(cs, t.playerSection),
+        ..._groupBody1(context, s, cs, t),
+
+        // 3. الإيماءات (Gestures) - قسم مستقل
+        _sectionLabel(cs, t.gesturesSection),
+        ..._gesturesBody(context, s),
+
+        // 4. الصوت
+        _sectionLabel(cs, t.audioSection),
+        ..._groupBody2(context, s, cs, t),
+
+        // 5. الترجمة
+        _sectionLabel(cs, t.subtitlesSection),
+        ..._groupBody3(context, s, cs, t),
+
+        // 6. المكتبة
+        _sectionLabel(cs, t.librarySection),
+        ..._groupBody4(context, s, cs, t),
+
+        // 7. التخزين
+        _sectionLabel(cs, t.storageSection),
+        ..._groupBody5(context, s, cs, t),
+
+        // 8. النسخ الاحتياطي
+        _sectionLabel(cs, t.backupSection),
+        ..._groupBody6(context, s, cs, t),
+
         const SizedBox(height: 24),
         FilledButton.tonalIcon(
           onPressed: () => _confirmReset(context, s),
@@ -537,85 +581,83 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 behavior: HitTestBehavior.translucent,
                 onPointerDown: (e) => _navPointer = e.pointer,
                 child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragStart: (d) {
-                  _dragTargetTab = indexAt(d.localPosition.dx);
-                },
-                onHorizontalDragUpdate: (d) {
-                  final i = indexAt(d.localPosition.dx);
-                  // عبور الإصبع إلى تبويب آخر: نغادر فوراً (دون انتظار الرفع)
-                  // ونسلّم السحب لشريط الرئيسية ليكمل التبديل الحي.
-                  if (i != selected && !_leaving && _navPointer != null) {
-                    _leaving = true;
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragStart: (d) {
+                    _dragTargetTab = indexAt(d.localPosition.dx);
+                  },
+                  onHorizontalDragUpdate: (d) {
+                    final i = indexAt(d.localPosition.dx);
+                    if (i != selected && !_leaving && _navPointer != null) {
+                      _leaving = true;
+                      _dragTargetTab = null;
+                      NavDragRelay.begin(_navPointer!, d.globalPosition);
+                      Navigator.pop(context, i);
+                      return;
+                    }
+                    if (i != _dragTargetTab) {
+                      setState(() => _dragTargetTab = i);
+                    }
+                  },
+                  onHorizontalDragEnd: (_) {
+                    final target = _dragTargetTab;
                     _dragTargetTab = null;
-                    NavDragRelay.begin(_navPointer!, d.globalPosition);
-                    Navigator.pop(context, i);
-                    return;
-                  }
-                  if (i != _dragTargetTab) {
-                    setState(() => _dragTargetTab = i);
-                  }
-                },
-                onHorizontalDragEnd: (_) {
-                  final target = _dragTargetTab;
-                  _dragTargetTab = null;
-                  if (target != null) {
-                    goToTab(target);
-                  }
-                },
-                onHorizontalDragCancel: () {
-                  _dragTargetTab = null;
-                },
-                child: Row(
-                  children: List.generate(items.length, (index) {
-                    final item = items[index];
-                    final active = (_dragTargetTab ?? selected) == index;
-                    return Semantics(
-                      button: true,
-                      selected: active,
-                      label: item.label,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => goToTab(index),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutCubic,
-                          width: widthOf(index),
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: active ? cs.primary : Colors.transparent,
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          alignment: Alignment.center,
-                          child: ExcludeSemantics(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: active
-                                  ? Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(item.active,
-                                            size: 21, color: cs.onPrimary),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          item.label,
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: cs.onPrimary,
+                    if (target != null) {
+                      goToTab(target);
+                    }
+                  },
+                  onHorizontalDragCancel: () {
+                    _dragTargetTab = null;
+                  },
+                  child: Row(
+                    children: List.generate(items.length, (index) {
+                      final item = items[index];
+                      final active = (_dragTargetTab ?? selected) == index;
+                      return Semantics(
+                        button: true,
+                        selected: active,
+                        label: item.label,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => goToTab(index),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
+                            width: widthOf(index),
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: active ? cs.primary : Colors.transparent,
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                            alignment: Alignment.center,
+                            child: ExcludeSemantics(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: active
+                                    ? Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(item.active,
+                                              size: 21, color: cs.onPrimary),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            item.label,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: cs.onPrimary,
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    )
-                                  : Icon(item.inactive,
-                                      size: 23, color: cs.onSurfaceVariant),
+                                        ],
+                                      )
+                                    : Icon(item.inactive,
+                                        size: 23, color: cs.onSurfaceVariant),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  }),
-                ),
+                      );
+                    }),
+                  ),
                 ),
               );
             },
@@ -638,7 +680,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final cs = Theme.of(context).colorScheme;
     final t = AppLocalizations.of(context)!;
     final inGroup = _group >= 0;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
 
     void back() {
       if (inGroup) {
@@ -749,965 +790,958 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   List<Widget> _groupBody0(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
     return [
-        _card(context, [
-          _choiceTile(context, Symbols.dark_mode_rounded, t.appearanceOption,
-              themeName(s.themeMode, t), () => showThemePicker(context, s)),
-          _divider(),
-          _choiceTile(context, Symbols.language_rounded, t.languageOption,
-              languageDisplayName(s.appLanguageCode, t),
-              () => showLanguagePicker(context, s)),
-          _divider(),
-          ListTile(
-            leading: Container(
-              width: 40,
-              height: 40,
+      _card(context, [
+        _choiceTile(context, Symbols.dark_mode_rounded, t.appearanceOption,
+            themeName(s.themeMode, t), () => showThemePicker(context, s)),
+        _divider(),
+        _choiceTile(context, Symbols.language_rounded, t.languageOption,
+            languageDisplayName(s.appLanguageCode, t),
+            () => showLanguagePicker(context, s)),
+        _divider(),
+        ListTile(
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12)),
+            child: Icon(Symbols.palette_rounded,
+                color: cs.onSurfaceVariant, size: 22),
+          ),
+          title: Text(t.themeColorOption),
+          subtitle: Text(t.themeColorSubtitle),
+          trailing: GestureDetector(
+            onTap: () => showThemeColorPicker(context, s),
+            child: Container(
+              width: 28,
+              height: 28,
               decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12)),
-              child: Icon(Symbols.palette_rounded,
-                  color: cs.onSurfaceVariant, size: 22),
-            ),
-            title: Text(t.themeColorOption),
-            subtitle: Text(t.themeColorSubtitle),
-            trailing: GestureDetector(
-              onTap: () => showThemeColorPicker(context, s),
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: s.themeSeedColor,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: cs.outlineVariant),
-                ),
+                color: s.themeSeedColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: cs.outlineVariant),
               ),
             ),
-            onTap: () => showThemeColorPicker(context, s),
           ),
-        ]),
+          onTap: () => showThemeColorPicker(context, s),
+        ),
+      ]),
+    ];
+  }
+
+  List<Widget> _gesturesBody(BuildContext context, SettingsProvider s) {
+    final t = AppLocalizations.of(context)!;
+    return [
+      _card(context, [
+        _switchTile(context, Symbols.volume_up_rounded,
+            t.gestureVolumeOption, '', s.gestureVolume,
+            s.setGestureVolume),
+        _divider(),
+        _switchTile(context, Symbols.brightness_6_rounded,
+            t.gestureBrightnessOption, '', s.gestureBrightness,
+            s.setGestureBrightness),
+        _divider(),
+        _switchTile(context, Symbols.fast_forward_rounded,
+            t.gestureSeekOption, '', s.gestureSeek,
+            s.setGestureSeek),
+        _divider(),
+        _switchTile(context, Symbols.touch_app_rounded,
+            t.tapToPauseOption, '', s.tapToPause,
+            s.setTapToPause),
+        _divider(),
+        _switchTile(context, Symbols.double_arrow_rounded,
+            t.doubleTapOption, '', s.doubleTapSeek,
+            s.setDoubleTapSeek),
+        _divider(),
+        _switchTile(context, Symbols.speed_rounded,
+            t.longPressSpeedOption, '', s.longPressSpeed,
+            s.setLongPressSpeed),
+        _divider(),
+        _switchTile(context, Symbols.vibration_rounded,
+            t.vibrateOnEndOption, '', s.vibrateOnEnd,
+            s.setVibrateOnEnd),
+      ]),
     ];
   }
 
   List<Widget> _groupBody1(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
     return [
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.playbackSection,
-              Symbols.play_arrow_rounded,
-              _openSection == 100,
-              () => setState(() =>
-                  _openSection = _openSection == 100 ? -1 : 100)),
-          _FoldBody(
-            open: _openSection == 100,
-            builder: () => Column(children: [
-                    _switchTile(context, Symbols.play_arrow_rounded,
-                        t.autoPlayOption, '', s.autoPlay, s.setAutoPlay),
-                    _divider(),
-                    _switchTile(context, Symbols.resume_rounded,
-                        t.resumePositionOption, '', s.rememberPosition,
-                        s.setRememberPosition),
-                    _divider(),
-                    _switchTile(context, Symbols.speed_rounded,
-                        t.rememberSpeedOption, '', s.rememberPlaybackSpeed,
-                        s.setRememberPlaybackSpeed),
-                    _divider(),
-                    _choiceTile(context, Symbols.repeat_rounded,
-                        t.repeatModeOption, loopModeName(s.loopMode, t),
-                        () => _showLoopModePicker(context, s)),
-                    _divider(),
-                    _switchTile(context, Symbols.skip_next_rounded,
-                        t.autoNextOption, '', s.autoNextVideo,
-                        s.setAutoNextVideo),
-                    _divider(),
-                    _switchTile(context, Symbols.picture_in_picture_rounded,
-                        t.autoPipOption, '', s.autoPipOnBackground,
-                        s.setAutoPipOnBackground),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.speedSection,
-              Symbols.speed_rounded,
-              _openSection == 101,
-              () => setState(() =>
-                  _openSection = _openSection == 101 ? -1 : 101)),
-          _FoldBody(
-            open: _openSection == 101,
-            builder: () => Column(children: [
-                    _choiceTile(context, Symbols.speed_rounded,
-                        t.defaultSpeedOption, '${s.defaultSpeed}x',
-                        () => showSpeedPicker(context, s)),
-                    _divider(),
-                    _switchTile(context, Symbols.history_rounded,
-                        t.rememberLastSpeedOption, '', s.rememberSpeed,
-                        s.setRememberSpeed),
-                    _divider(),
-                    _switchTile(context, Symbols.fast_forward_rounded,
-                        t.allow4xOption, '', s.allowSpeedUpTo4x,
-                        s.setAllowSpeedUpTo4x),
-                    _divider(),
-                    _switchTile(context, Symbols.music_note_rounded,
-                        t.pitchCorrectionOption, '', s.pitchCorrection,
-                        s.setPitchCorrection),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.videoDisplaySection,
-              Symbols.aspect_ratio_rounded,
-              _openSection == 102,
-              () => setState(() =>
-                  _openSection = _openSection == 102 ? -1 : 102)),
-          _FoldBody(
-            open: _openSection == 102,
-            builder: () => Column(children: [
-                    _choiceTile(context, Symbols.aspect_ratio_rounded,
-                        t.defaultVideoModeOption,
-                        _videoModeName(s.defaultVideoMode, t),
-                        () => _showVideoModePicker(context, s)),
-                    _divider(),
-                    _switchTile(context, Symbols.history_rounded,
-                        t.rememberVideoModeOption, '', s.rememberVideoMode,
-                        s.setRememberVideoMode),
-                    _divider(),
-                    _switchTile(context, Symbols.screen_rotation_rounded,
-                        t.autoRotateOption, '', s.autoRotate, s.setAutoRotate),
-                    _divider(),
-                    _switchTile(context, Symbols.fullscreen_rounded,
-                        t.autoFullscreenOption, '', s.autoFullscreen,
-                        s.setAutoFullscreen),
-                    _divider(),
-                    _switchTile(
-                        context,
-                        Symbols.screen_lock_landscape_rounded,
-                        t.keepScreenOnOption,
-                        '',
-                        s.keepScreenOn,
-                        s.setKeepScreenOn),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.gesturesSection,
-              Symbols.touch_app_rounded,
-              _openSection == 103,
-              () => setState(() =>
-                  _openSection = _openSection == 103 ? -1 : 103)),
-          _FoldBody(
-            open: _openSection == 103,
-            builder: () => Column(children: [
-                    _switchTile(context, Symbols.volume_up_rounded,
-                        t.gestureVolumeOption, '', s.gestureVolume,
-                        s.setGestureVolume),
-                    _divider(),
-                    _switchTile(context, Symbols.brightness_6_rounded,
-                        t.gestureBrightnessOption, '', s.gestureBrightness,
-                        s.setGestureBrightness),
-                    _divider(),
-                    _switchTile(context, Symbols.fast_forward_rounded,
-                        t.gestureSeekOption, '', s.gestureSeek,
-                        s.setGestureSeek),
-                    _divider(),
-                    _switchTile(context, Symbols.touch_app_rounded,
-                        t.tapToPauseOption, '', s.tapToPause,
-                        s.setTapToPause),
-                    _divider(),
-                    _switchTile(context, Symbols.double_arrow_rounded,
-                        t.doubleTapOption, '', s.doubleTapSeek,
-                        s.setDoubleTapSeek),
-                    _divider(),
-                    _switchTile(context, Symbols.speed_rounded,
-                        t.longPressSpeedOption, '', s.longPressSpeed,
-                        s.setLongPressSpeed),
-                    _divider(),
-                    _switchTile(context, Symbols.vibration_rounded,
-                        t.vibrateOnEndOption, '', s.vibrateOnEnd,
-                        s.setVibrateOnEnd),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.seekSection,
-              Symbols.fast_rewind_rounded,
-              _openSection == 104,
-              () => setState(() =>
-                  _openSection = _openSection == 104 ? -1 : 104)),
-          _FoldBody(
-            open: _openSection == 104,
-            builder: () => Column(children: [
-                    _choiceTile(context, Symbols.timeline_rounded,
-                        t.seekDurationOption,
-                        '${s.doubleTapSeekSeconds} s',
-                        () => showSeekSecondsPicker(context, s)),
-                    _divider(),
-                    _switchTile(context, Symbols.image_rounded,
-                        t.seekPreviewOption, '', s.showSeekPreview,
-                        s.setShowSeekPreview),
-                    _divider(),
-                    _switchTile(context, Symbols.timer_rounded,
-                        t.seekTimeOption, '', s.showSeekTime,
-                        s.setShowSeekTime),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.uiSection,
-              Symbols.layers_rounded,
-              _openSection == 105,
-              () => setState(() =>
-                  _openSection = _openSection == 105 ? -1 : 105)),
-          _FoldBody(
-            open: _openSection == 105,
-            builder: () => Column(children: [
-                    _switchTile(context, Symbols.visibility_off_rounded,
-                        t.autoHideControlsOption, '', s.autoHideControls,
-                        s.setAutoHideControls),
-                    if (s.autoHideControls) ...[
-                      _divider(),
-                      _choiceTile(context, Symbols.timer_rounded,
-                          t.hideDelayOption, '${s.controlsHideSeconds} s',
-                          () => showHideDelayPicker(context, s)),
-                    ],
-                    _divider(),
-                    _switchTile(context, Symbols.timer_off_rounded,
-                        t.showRemainingTimeOption, '', s.showRemainingTime,
-                        s.setShowRemainingTime),
-                    _divider(),
-                    _switchTile(context, Symbols.timer_rounded,
-                        t.showElapsedTimeOption, '', s.showElapsedTime,
-                        s.setShowElapsedTime),
-                    _divider(),
-                    _switchTile(context, Symbols.title_rounded,
-                        t.showVideoTitleOption, '', s.showVideoTitle,
-                        s.setShowVideoTitle),
-                    _divider(),
-                    _switchTile(context, Symbols.battery_full_rounded,
-                        t.showBatteryOption, '', s.showBattery,
-                        s.setShowBattery),
-                    _divider(),
-                    _switchTile(context, Symbols.schedule_rounded,
-                        t.showClockOption, '', s.showClock, s.setShowClock),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.playlistSection,
-              Symbols.queue_music_rounded,
-              _openSection == 106,
-              () => setState(() =>
-                  _openSection = _openSection == 106 ? -1 : 106)),
-          _FoldBody(
-            open: _openSection == 106,
-            builder: () => Column(children: [
-                    _switchTile(context, Symbols.auto_mode_rounded,
-                        t.continuousPlaybackOption, '', s.continuousPlayback,
-                        s.setContinuousPlayback),
-                    _divider(),
-                    _switchTile(context, Symbols.delete_rounded,
-                        t.removeAfterPlaybackOption, '',
-                        s.removeVideoAfterPlayback,
-                        s.setRemoveVideoAfterPlayback),
-                    _divider(),
-                    _switchTile(context, Symbols.history_rounded,
-                        t.rememberPlaylistOption, '', s.rememberLastPlaylist,
-                        s.setRememberLastPlaylist),
-                    _divider(),
-                    _switchTile(context, Symbols.save_rounded,
-                        t.savePlaylistOrderOption, '', s.savePlaylistOrder,
-                        s.setSavePlaylistOrder),
-                    _divider(),
-                    _switchTile(context, Symbols.shuffle_rounded,
-                        t.shufflePlaylistOption, '', s.shufflePlaylist,
-                        s.setShufflePlaylist),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.energySection,
-              Symbols.battery_saver_rounded,
-              _openSection == 107,
-              () => setState(() =>
-                  _openSection = _openSection == 107 ? -1 : 107)),
-          _FoldBody(
-            open: _openSection == 107,
-            builder: () => Column(children: [
-                    _switchTile(
-                        context,
-                        Symbols.screen_lock_landscape_rounded,
-                        t.preventLockOption,
-                        '',
-                        s.preventScreenLock,
-                        s.setPreventScreenLock),
-                    _divider(),
-                    _switchTile(context, Symbols.brightness_4_rounded,
-                        t.reduceBrightnessOption, '',
-                        s.reduceBrightnessOnPause,
-                        s.setReduceBrightnessOnPause),
-                    _divider(),
-                    _switchTile(context, Symbols.stop_rounded,
-                        t.stopAfterVideoOption, '', s.stopAfterVideo,
-                        s.setStopAfterVideo),
-                    _divider(),
-                    _choiceTile(
-                        context,
-                        Symbols.bedtime_rounded,
-                        t.sleepTimerOption,
-                        s.sleepTimerMinutes == 0
-                            ? t.sleepTimerDisabled
-                            : t.sleepTimerMinutes(s.sleepTimerMinutes),
-                        () => _showSleepTimerPicker(context, s)),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.controlSection,
-              Symbols.gamepad_rounded,
-              _openSection == 108,
-              () => setState(() =>
-                  _openSection = _openSection == 108 ? -1 : 108)),
-          _FoldBody(
-            open: _openSection == 108,
-            builder: () => Column(children: [
-                    _switchTile(context, Symbols.volume_up_rounded,
-                        t.volumeKeysSeekOption, '', s.volumeKeysSeek,
-                        s.setVolumeKeysSeek),
-                    _divider(),
-                    _switchTile(context, Symbols.keyboard_rounded,
-                        t.keyboardSupportOption, '', s.keyboardSupport,
-                        s.setKeyboardSupport),
-                    _divider(),
-                    _switchTile(context, Symbols.gamepad_rounded,
-                        t.gamepadSupportOption, '', s.gamepadSupport,
-                        s.setGamepadSupport),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.advancedSection,
-              Symbols.settings_rounded,
-              _openSection == 109,
-              () => setState(() =>
-                  _openSection = _openSection == 109 ? -1 : 109)),
-          _FoldBody(
-            open: _openSection == 109,
-            builder: () => Column(children: [
-                    _choiceTile(context, Symbols.memory_rounded,
-                        t.decoderModeOption, hwDecoderName(s.hwDecoderMode, t),
-                        () => _showDecoderPicker(context, s)),
-                    _divider(),
-                    _switchTile(context, Symbols.auto_fix_high_rounded,
-                        t.fallbackSoftwareOption, '', s.fallbackToSoftware,
-                        s.setFallbackToSoftware),
-                    _divider(),
-                    _switchTile(context, Symbols.speed_rounded,
-                        t.lowLatencyOption, '', s.lowLatencyPlayback,
-                        s.setLowLatencyPlayback),
-                    _divider(),
-                    _switchTile(context, Symbols.video_stable_rounded,
-                        t.frameDroppingOption, '', s.frameDropping,
-                        s.setFrameDropping),
-                    _divider(),
-                    _switchTile(context, Symbols.video_settings_rounded,
-                        t.vsyncOption, '', s.vsync, s.setVsync),
-                    _divider(),
-                    _switchTile(context, Symbols.bug_report_rounded,
-                        t.loggingOption, '', s.loggingEnabled,
-                        s.setLoggingEnabled),
-                    _divider(),
-                    _switchTile(context, Symbols.info_rounded,
-                        t.showVideoInfoOption, '', s.showVideoInfo,
-                        s.setShowVideoInfo),
-                  ]),
-          ),
-        ]),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.playbackSection,
+            Symbols.play_arrow_rounded,
+            _openSection == 100,
+            () => setState(() =>
+                _openSection = _openSection == 100 ? -1 : 100)),
+        _FoldBody(
+          open: _openSection == 100,
+          builder: () => Column(children: [
+            _switchTile(context, Symbols.play_arrow_rounded,
+                t.autoPlayOption, '', s.autoPlay, s.setAutoPlay),
+            _divider(),
+            _switchTile(context, Symbols.resume_rounded,
+                t.resumePositionOption, '', s.rememberPosition,
+                s.setRememberPosition),
+            _divider(),
+            _switchTile(context, Symbols.speed_rounded,
+                t.rememberSpeedOption, '', s.rememberPlaybackSpeed,
+                s.setRememberPlaybackSpeed),
+            _divider(),
+            _choiceTile(context, Symbols.repeat_rounded,
+                t.repeatModeOption, loopModeName(s.loopMode, t),
+                () => _showLoopModePicker(context, s)),
+            _divider(),
+            _switchTile(context, Symbols.skip_next_rounded,
+                t.autoNextOption, '', s.autoNextVideo,
+                s.setAutoNextVideo),
+            _divider(),
+            _switchTile(context, Symbols.picture_in_picture_rounded,
+                t.autoPipOption, '', s.autoPipOnBackground,
+                s.setAutoPipOnBackground),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.speedSection,
+            Symbols.speed_rounded,
+            _openSection == 101,
+            () => setState(() =>
+                _openSection = _openSection == 101 ? -1 : 101)),
+        _FoldBody(
+          open: _openSection == 101,
+          builder: () => Column(children: [
+            _choiceTile(context, Symbols.speed_rounded,
+                t.defaultSpeedOption, '${s.defaultSpeed}x',
+                () => showSpeedPicker(context, s)),
+            _divider(),
+            _switchTile(context, Symbols.history_rounded,
+                t.rememberLastSpeedOption, '', s.rememberSpeed,
+                s.setRememberSpeed),
+            _divider(),
+            _switchTile(context, Symbols.fast_forward_rounded,
+                t.allow4xOption, '', s.allowSpeedUpTo4x,
+                s.setAllowSpeedUpTo4x),
+            _divider(),
+            _switchTile(context, Symbols.music_note_rounded,
+                t.pitchCorrectionOption, '', s.pitchCorrection,
+                s.setPitchCorrection),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.videoDisplaySection,
+            Symbols.aspect_ratio_rounded,
+            _openSection == 102,
+            () => setState(() =>
+                _openSection = _openSection == 102 ? -1 : 102)),
+        _FoldBody(
+          open: _openSection == 102,
+          builder: () => Column(children: [
+            _choiceTile(context, Symbols.aspect_ratio_rounded,
+                t.defaultVideoModeOption,
+                _videoModeName(s.defaultVideoMode, t),
+                () => _showVideoModePicker(context, s)),
+            _divider(),
+            _switchTile(context, Symbols.history_rounded,
+                t.rememberVideoModeOption, '', s.rememberVideoMode,
+                s.setRememberVideoMode),
+            _divider(),
+            _switchTile(context, Symbols.screen_rotation_rounded,
+                t.autoRotateOption, '', s.autoRotate, s.setAutoRotate),
+            _divider(),
+            _switchTile(context, Symbols.fullscreen_rounded,
+                t.autoFullscreenOption, '', s.autoFullscreen,
+                s.setAutoFullscreen),
+            _divider(),
+            _switchTile(
+                context,
+                Symbols.screen_lock_landscape_rounded,
+                t.keepScreenOnOption,
+                '',
+                s.keepScreenOn,
+                s.setKeepScreenOn),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.seekSection,
+            Symbols.fast_rewind_rounded,
+            _openSection == 104,
+            () => setState(() =>
+                _openSection = _openSection == 104 ? -1 : 104)),
+        _FoldBody(
+          open: _openSection == 104,
+          builder: () => Column(children: [
+            _choiceTile(context, Symbols.timeline_rounded,
+                t.seekDurationOption,
+                '${s.doubleTapSeekSeconds} s',
+                () => showSeekSecondsPicker(context, s)),
+            _divider(),
+            _switchTile(context, Symbols.image_rounded,
+                t.seekPreviewOption, '', s.showSeekPreview,
+                s.setShowSeekPreview),
+            _divider(),
+            _switchTile(context, Symbols.timer_rounded,
+                t.seekTimeOption, '', s.showSeekTime,
+                s.setShowSeekTime),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.uiSection,
+            Symbols.layers_rounded,
+            _openSection == 105,
+            () => setState(() =>
+                _openSection = _openSection == 105 ? -1 : 105)),
+        _FoldBody(
+          open: _openSection == 105,
+          builder: () => Column(children: [
+            _switchTile(context, Symbols.visibility_off_rounded,
+                t.autoHideControlsOption, '', s.autoHideControls,
+                s.setAutoHideControls),
+            if (s.autoHideControls) ...[
+              _divider(),
+              _choiceTile(context, Symbols.timer_rounded,
+                  t.hideDelayOption, '${s.controlsHideSeconds} s',
+                  () => showHideDelayPicker(context, s)),
+            ],
+            _divider(),
+            _switchTile(context, Symbols.timer_off_rounded,
+                t.showRemainingTimeOption, '', s.showRemainingTime,
+                s.setShowRemainingTime),
+            _divider(),
+            _switchTile(context, Symbols.timer_rounded,
+                t.showElapsedTimeOption, '', s.showElapsedTime,
+                s.setShowElapsedTime),
+            _divider(),
+            _switchTile(context, Symbols.title_rounded,
+                t.showVideoTitleOption, '', s.showVideoTitle,
+                s.setShowVideoTitle),
+            _divider(),
+            _switchTile(context, Symbols.battery_full_rounded,
+                t.showBatteryOption, '', s.showBattery,
+                s.setShowBattery),
+            _divider(),
+            _switchTile(context, Symbols.schedule_rounded,
+                t.showClockOption, '', s.showClock, s.setShowClock),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.playlistSection,
+            Symbols.queue_music_rounded,
+            _openSection == 106,
+            () => setState(() =>
+                _openSection = _openSection == 106 ? -1 : 106)),
+        _FoldBody(
+          open: _openSection == 106,
+          builder: () => Column(children: [
+            _switchTile(context, Symbols.auto_mode_rounded,
+                t.continuousPlaybackOption, '', s.continuousPlayback,
+                s.setContinuousPlayback),
+            _divider(),
+            _switchTile(context, Symbols.delete_rounded,
+                t.removeAfterPlaybackOption, '',
+                s.removeVideoAfterPlayback,
+                s.setRemoveVideoAfterPlayback),
+            _divider(),
+            _switchTile(context, Symbols.history_rounded,
+                t.rememberPlaylistOption, '', s.rememberLastPlaylist,
+                s.setRememberLastPlaylist),
+            _divider(),
+            _switchTile(context, Symbols.save_rounded,
+                t.savePlaylistOrderOption, '', s.savePlaylistOrder,
+                s.setSavePlaylistOrder),
+            _divider(),
+            _switchTile(context, Symbols.shuffle_rounded,
+                t.shufflePlaylistOption, '', s.shufflePlaylist,
+                s.setShufflePlaylist),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.energySection,
+            Symbols.battery_saver_rounded,
+            _openSection == 107,
+            () => setState(() =>
+                _openSection = _openSection == 107 ? -1 : 107)),
+        _FoldBody(
+          open: _openSection == 107,
+          builder: () => Column(children: [
+            _switchTile(
+                context,
+                Symbols.screen_lock_landscape_rounded,
+                t.preventLockOption,
+                '',
+                s.preventScreenLock,
+                s.setPreventScreenLock),
+            _divider(),
+            _switchTile(context, Symbols.brightness_4_rounded,
+                t.reduceBrightnessOption, '',
+                s.reduceBrightnessOnPause,
+                s.setReduceBrightnessOnPause),
+            _divider(),
+            _switchTile(context, Symbols.stop_rounded,
+                t.stopAfterVideoOption, '', s.stopAfterVideo,
+                s.setStopAfterVideo),
+            _divider(),
+            _choiceTile(
+                context,
+                Symbols.bedtime_rounded,
+                t.sleepTimerOption,
+                s.sleepTimerMinutes == 0
+                    ? t.sleepTimerDisabled
+                    : t.sleepTimerMinutes(s.sleepTimerMinutes),
+                () => _showSleepTimerPicker(context, s)),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.controlSection,
+            Symbols.gamepad_rounded,
+            _openSection == 108,
+            () => setState(() =>
+                _openSection = _openSection == 108 ? -1 : 108)),
+        _FoldBody(
+          open: _openSection == 108,
+          builder: () => Column(children: [
+            _switchTile(context, Symbols.volume_up_rounded,
+                t.volumeKeysSeekOption, '', s.volumeKeysSeek,
+                s.setVolumeKeysSeek),
+            _divider(),
+            _switchTile(context, Symbols.keyboard_rounded,
+                t.keyboardSupportOption, '', s.keyboardSupport,
+                s.setKeyboardSupport),
+            _divider(),
+            _switchTile(context, Symbols.gamepad_rounded,
+                t.gamepadSupportOption, '', s.gamepadSupport,
+                s.setGamepadSupport),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.advancedSection,
+            Symbols.settings_rounded,
+            _openSection == 109,
+            () => setState(() =>
+                _openSection = _openSection == 109 ? -1 : 109)),
+        _FoldBody(
+          open: _openSection == 109,
+          builder: () => Column(children: [
+            _choiceTile(context, Symbols.memory_rounded,
+                t.decoderModeOption, hwDecoderName(s.hwDecoderMode, t),
+                () => _showDecoderPicker(context, s)),
+            _divider(),
+            _switchTile(context, Symbols.auto_fix_high_rounded,
+                t.fallbackSoftwareOption, '', s.fallbackToSoftware,
+                s.setFallbackToSoftware),
+            _divider(),
+            _switchTile(context, Symbols.speed_rounded,
+                t.lowLatencyOption, '', s.lowLatencyPlayback,
+                s.setLowLatencyPlayback),
+            _divider(),
+            _switchTile(context, Symbols.video_stable_rounded,
+                t.frameDroppingOption, '', s.frameDropping,
+                s.setFrameDropping),
+            _divider(),
+            _switchTile(context, Symbols.video_settings_rounded,
+                t.vsyncOption, '', s.vsync, s.setVsync),
+            _divider(),
+            _switchTile(context, Symbols.bug_report_rounded,
+                t.loggingOption, '', s.loggingEnabled,
+                s.setLoggingEnabled),
+            _divider(),
+            _switchTile(context, Symbols.info_rounded,
+                t.showVideoInfoOption, '', s.showVideoInfo,
+                s.setShowVideoInfo),
+          ]),
+        ),
+      ]),
     ];
   }
 
   List<Widget> _groupBody2(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
     return [
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.audioGeneralSection,
-              Symbols.volume_up_rounded,
-              _openSection == 4,
-              () =>
-                  setState(() => _openSection = _openSection == 4 ? -1 : 4)),
-          _FoldBody(
-            open: _openSection == 4,
-            builder: () => Column(children: [
-                    _choiceTile(context, Symbols.volume_up_rounded,
-                        t.audioBoostOption, '${s.defaultAudioBoost.round()}%',
-                        () => showBoostDialog(context, s)),
-                    _divider(),
-                    _sliderRow(
-                        context,
-                        t.audioBalanceOption,
-                        s.audioBalance,
-                        -1.0,
-                        1.0,
-                        s.audioBalance.toStringAsFixed(1),
-                        (v) => s.setAudioBalance(v)),
-                    _divider(),
-                    _switchTile(context, Symbols.volume_up_rounded,
-                        t.rememberVolumeOption, '',
-                        s.rememberVolumePerVideo, s.setRememberVolumePerVideo),
-                    _divider(),
-                    _switchTile(context, Symbols.restart_alt_rounded,
-                        t.resetVolumeOption, '', s.resetVolumePerVideo,
-                        s.setResetVolumePerVideo),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.audioOutputSection,
-              Symbols.speaker_rounded,
-              _openSection == 5,
-              () =>
-                  setState(() => _openSection = _openSection == 5 ? -1 : 5)),
-          _FoldBody(
-            open: _openSection == 5,
-            builder: () => Column(children: [
-                    _choiceTile(context, Symbols.speaker_rounded,
-                        t.audioOutputModeOption,
-                        audioModeName(s.audioOutputMode, t),
-                        () => _showAudioModePicker(context, s)),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.audioTracksSection,
-              Symbols.playlist_play_rounded,
-              _openSection == 6,
-              () =>
-                  setState(() => _openSection = _openSection == 6 ? -1 : 6)),
-          _FoldBody(
-            open: _openSection == 6,
-            builder: () => Column(children: [
-                    _choiceTile(context, Symbols.language_rounded,
-                        t.preferredAudioLanguageOption,
-                        langName(s.preferredAudioLanguage),
-                        () => showAudioLanguagePicker(context, s)),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.equalizerSection,
-              Symbols.equalizer_rounded,
-              _openSection == 7,
-              () =>
-                  setState(() => _openSection = _openSection == 7 ? -1 : 7)),
-          _FoldBody(
-            open: _openSection == 7,
-            builder: () => Column(children: [
-                    _switchTile(context, Symbols.equalizer_rounded,
-                        t.equalizerEnabledOption, '', s.equalizerPreset != 'off',
-                        (v) => s.setEqualizerPreset(v ? 'custom' : 'off')),
-                    if (s.equalizerPreset != 'off') ...[
-                      _divider(),
-                      _choiceTile(context, Symbols.tune_rounded,
-                          t.openEqualizerOption, t.equalizerBandsSubtitle,
-                          () => _showEqualizerDialog(context, s)),
-                    ],
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.audioSyncSection,
-              Symbols.timeline_rounded,
-              _openSection == 8,
-              () =>
-                  setState(() => _openSection = _openSection == 8 ? -1 : 8)),
-          _FoldBody(
-            open: _openSection == 8,
-            builder: () => Column(children: [
-                    _sliderRow(
-                        context,
-                        t.audioDelayOption,
-                        s.audioDelayMs.toDouble(),
-                        -5000,
-                        5000,
-                        '${s.audioDelayMs} ms',
-                        (v) => s.setAudioDelayMs(v.toInt())),
-                    _divider(),
-                    Center(
-                      child: TextButton.icon(
-                        onPressed: () => s.setAudioDelayMs(0),
-                        icon: Icon(Symbols.restart_alt_rounded,
-                            color: cs.primary),
-                        label: Text(t.resetButton,
-                            style: TextStyle(color: cs.primary)),
-                      ),
-                    ),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.audioProcessingSection,
-              Symbols.hearing_rounded,
-              _openSection == 9,
-              () =>
-                  setState(() => _openSection = _openSection == 9 ? -1 : 9)),
-          _FoldBody(
-            open: _openSection == 9,
-            builder: () => Column(children: [
-                    _switchTile(context, Symbols.surround_sound_rounded,
-                        t.surroundSoundOption, t.surroundSoundSubtitle,
-                        s.surroundSound, s.setSurroundSound),
-                    _divider(),
-                    _switchTile(context, Symbols.equalizer_rounded,
-                        t.bassBoostOption, t.bassBoostSubtitle, s.bassBoost,
-                        s.setBassBoost),
-                  ]),
-          ),
-        ]),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.audioGeneralSection,
+            Symbols.volume_up_rounded,
+            _openSection == 4,
+            () =>
+                setState(() => _openSection = _openSection == 4 ? -1 : 4)),
+        _FoldBody(
+          open: _openSection == 4,
+          builder: () => Column(children: [
+            _choiceTile(context, Symbols.volume_up_rounded,
+                t.audioBoostOption, '${s.defaultAudioBoost.round()}%',
+                () => showBoostDialog(context, s)),
+            _divider(),
+            _sliderRow(
+                context,
+                t.audioBalanceOption,
+                s.audioBalance,
+                -1.0,
+                1.0,
+                s.audioBalance.toStringAsFixed(1),
+                (v) => s.setAudioBalance(v)),
+            _divider(),
+            _switchTile(context, Symbols.volume_up_rounded,
+                t.rememberVolumeOption, '',
+                s.rememberVolumePerVideo, s.setRememberVolumePerVideo),
+            _divider(),
+            _switchTile(context, Symbols.restart_alt_rounded,
+                t.resetVolumeOption, '', s.resetVolumePerVideo,
+                s.setResetVolumePerVideo),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.audioOutputSection,
+            Symbols.speaker_rounded,
+            _openSection == 5,
+            () =>
+                setState(() => _openSection = _openSection == 5 ? -1 : 5)),
+        _FoldBody(
+          open: _openSection == 5,
+          builder: () => Column(children: [
+            _choiceTile(context, Symbols.speaker_rounded,
+                t.audioOutputModeOption,
+                audioModeName(s.audioOutputMode, t),
+                () => _showAudioModePicker(context, s)),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.audioTracksSection,
+            Symbols.playlist_play_rounded,
+            _openSection == 6,
+            () =>
+                setState(() => _openSection = _openSection == 6 ? -1 : 6)),
+        _FoldBody(
+          open: _openSection == 6,
+          builder: () => Column(children: [
+            _choiceTile(context, Symbols.language_rounded,
+                t.preferredAudioLanguageOption,
+                langName(s.preferredAudioLanguage),
+                () => showAudioLanguagePicker(context, s)),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.equalizerSection,
+            Symbols.equalizer_rounded,
+            _openSection == 7,
+            () =>
+                setState(() => _openSection = _openSection == 7 ? -1 : 7)),
+        _FoldBody(
+          open: _openSection == 7,
+          builder: () => Column(children: [
+            _switchTile(context, Symbols.equalizer_rounded,
+                t.equalizerEnabledOption, '', s.equalizerPreset != 'off',
+                (v) => s.setEqualizerPreset(v ? 'custom' : 'off')),
+            if (s.equalizerPreset != 'off') ...[
+              _divider(),
+              _choiceTile(context, Symbols.tune_rounded,
+                  t.openEqualizerOption, t.equalizerBandsSubtitle,
+                  () => _showEqualizerDialog(context, s)),
+            ],
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.audioSyncSection,
+            Symbols.timeline_rounded,
+            _openSection == 8,
+            () =>
+                setState(() => _openSection = _openSection == 8 ? -1 : 8)),
+        _FoldBody(
+          open: _openSection == 8,
+          builder: () => Column(children: [
+            _sliderRow(
+                context,
+                t.audioDelayOption,
+                s.audioDelayMs.toDouble(),
+                -5000,
+                5000,
+                '${s.audioDelayMs} ms',
+                (v) => s.setAudioDelayMs(v.toInt())),
+            _divider(),
+            Center(
+              child: TextButton.icon(
+                onPressed: () => s.setAudioDelayMs(0),
+                icon: Icon(Symbols.restart_alt_rounded,
+                    color: cs.primary),
+                label: Text(t.resetButton,
+                    style: TextStyle(color: cs.primary)),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.audioProcessingSection,
+            Symbols.hearing_rounded,
+            _openSection == 9,
+            () =>
+                setState(() => _openSection = _openSection == 9 ? -1 : 9)),
+        _FoldBody(
+          open: _openSection == 9,
+          builder: () => Column(children: [
+            _switchTile(context, Symbols.surround_sound_rounded,
+                t.surroundSoundOption, t.surroundSoundSubtitle,
+                s.surroundSound, s.setSurroundSound),
+            _divider(),
+            _switchTile(context, Symbols.equalizer_rounded,
+                t.bassBoostOption, t.bassBoostSubtitle, s.bassBoost,
+                s.setBassBoost),
+          ]),
+        ),
+      ]),
     ];
   }
 
   List<Widget> _groupBody3(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
     final sub = s.subtitleSettings;
     return [
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.subAppearanceSection,
-              Symbols.palette_rounded,
-              _openSection == 0,
-              () =>
-                  setState(() => _openSection = _openSection == 0 ? -1 : 0)),
-          _FoldBody(
-            open: _openSection == 0,
-            builder: () => Column(children: [
-                    _fontSection(context, s, sub),
-                    const SizedBox(height: 12),
-                    _colorSection(context, s, sub),
-                    const SizedBox(height: 12),
-                    _effectsSection(context, s, sub),
-                    const SizedBox(height: 12),
-                    _bgSection(context, s, sub),
-                    const SizedBox(height: 12),
-                    _switchTile(
-                        context,
-                        Symbols.format_italic_rounded,
-                        t.italicOption,
-                        t.italicSubtitle,
-                        s.subtitleItalic,
-                        s.setSubtitleItalic),
-                    const Divider(height: 1),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8.0),
-                      child: Center(
-                        child: TextButton.icon(
-                          onPressed: () {
-                            s.updateSubtitleSettings(sub.copyWith(
-                              fontSize: 30.0,
-                              subtitleScale: 1.0,
-                              fontFamily: 'Roboto',
-                              textColor: const Color(0xFFFFFFFF),
-                              textOpacity: 1.0,
-                              fontWeightIndex: 2,
-                              outlineColor: const Color(0xFF000000),
-                              outlineWidth: 2.0,
-                              outlineScale: 1.0,
-                              shadowEnabled: false,
-                              shadowColor: const Color(0xFF000000),
-                              shadowOpacity: 0.5,
-                              shadowOffsetX: 2.0,
-                              shadowOffsetY: 2.0,
-                              shadowBlurRadius: 4.0,
-                              bgColor: const Color(0xFF000000),
-                              bgOpacity: 0.0,
-                              bgBorderRadius: 4.0,
-                              bgBorderColor: const Color(0xFFFFFFFF),
-                              bgBorderWidth: 0.0,
-                              bgPadding: 8.0,
-                              bgShape: SubtitleBgShape.rounded,
-                              letterSpacing: 0.0,
-                              wordSpacing: 0.0,
-                              lineHeight: 1.2,
-                              lineSpacing: 1.0,
-                              autoWrap: true,
-                              maxLines: 2,
-                            ));
-                            s.setSubtitleItalic(false);
-                          },
-                          icon: Icon(Symbols.restart_alt_rounded,
-                              color: cs.primary),
-                          label: Text(t.resetAppearanceButton,
-                              style: TextStyle(color: cs.primary)),
-                        ),
-                      ),
-                    ),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.subPositionSection,
-              Symbols.open_with_rounded,
-              _openSection == 1,
-              () =>
-                  setState(() => _openSection = _openSection == 1 ? -1 : 1)),
-          _FoldBody(
-            open: _openSection == 1,
-            builder: () => Column(children: [
-                    _positionSection(context, s, sub),
-                    const SizedBox(height: 12),
-                    _switchTile(
-                        context,
-                        Symbols.format_textdirection_r_to_l_rounded,
-                        t.textDirectionOption,
-                        sub.alignment == SubtitleAlignment.right
-                            ? t.textDirectionRTL
-                            : t.textDirectionLTR,
-                        sub.alignment == SubtitleAlignment.right,
-                        (v) => s.updateSubtitleSettings(sub.copyWith(
-                            alignment: v
-                                ? SubtitleAlignment.right
-                                : SubtitleAlignment.left))),
-                    const Divider(height: 1),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8.0),
-                      child: Center(
-                        child: TextButton.icon(
-                          onPressed: () {
-                            s.updateSubtitleSettings(sub.copyWith(
-                              position: SubtitlePosition.bottom,
-                              bottomMargin: 48.0,
-                              alignment: SubtitleAlignment.center,
-                              horizontalMargin: 24.0,
-                              verticalMargin: 24.0,
-                              safeAreaPadding: 20.0,
-                              respectNotch: true,
-                              keepInsideVideo: true,
-                            ));
-                          },
-                          icon: Icon(Symbols.restart_alt_rounded,
-                              color: cs.primary),
-                          label: Text(t.resetPositionButton,
-                              style: TextStyle(color: cs.primary)),
-                        ),
-                      ),
-                    ),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.subBehaviorSection,
-              Symbols.settings_rounded,
-              _openSection == 2,
-              () =>
-                  setState(() => _openSection = _openSection == 2 ? -1 : 2)),
-          _FoldBody(
-            open: _openSection == 2,
-            builder: () => Column(children: [
-                    _switchTile(
-                        context,
-                        Symbols.subtitles_rounded,
-                        t.autoShowSubtitlesOption,
-                        t.autoShowSubtitlesSubtitle,
-                        s.showSubtitlesByDefault,
-                        s.setShowSubtitlesByDefault),
-                    _divider(),
-                    _switchTile(
-                        context,
-                        Symbols.subtitles_off_rounded,
-                        StreamStrings.of(context).externalSubtitlesOption,
-                        StreamStrings.of(context).externalSubtitlesHint,
-                        s.externalSubtitlesEnabled,
-                        s.setExternalSubtitlesEnabled),
-                    _divider(),
-                    _switchTile(
-                        context,
-                        Symbols.link_rounded,
-                        StreamStrings.of(context).actAutoPairTitle,
-                        StreamStrings.of(context).actAutoPairHint,
-                        s.autoPairSubtitles,
-                        s.setAutoPairSubtitles),
-                    _divider(),
-                    _choiceTile(
-                        context,
-                        Symbols.folder_open_rounded,
-                        t.subtitleFolderOption,
-                        s.subtitleFolder.isEmpty ? '---' : s.subtitleFolder,
-                        () async {
-                      final uri = await FilePicker.pickDirectory();
-                      if (uri == null) return;
-                      s.setSubtitleFolder(uri.toString());
-                    }),
-                    _divider(),
-                    _choiceTile(
-                        context,
-                        Symbols.text_fields_rounded,
-                        t.subtitleEncodingOption,
-                        s.subtitleEncoding,
-                        () => showEncodingPicker(context, s)),
-                    _divider(),
-                    _choiceTile(
-                        context,
-                        Symbols.language_rounded,
-                        t.preferredSubtitleLanguageOption,
-                        langName(s.preferredSubtitleLanguage),
-                        () => showSubtitleLanguagePicker(context, s)),
-                    _divider(),
-                    _choiceTile(
-                        context,
-                        Symbols.timeline_rounded,
-                        t.defaultSyncOption,
-                        '${s.defaultSubtitleSync.toStringAsFixed(1)} s',
-                        () => showSyncDialog(context, s)),
-                    _divider(),
-                    _choiceTile(
-                        context,
-                        Symbols.vpn_key_rounded,
-                        t.openSubtitlesApiKeyOption,
-                        s.openSubtitlesApiKey.isEmpty
-                            ? t.openSubtitlesApiKeyNotSet
-                            : t.openSubtitlesApiKeySet,
-                        () => showOpenSubtitlesApiKeyDialog(context, s)),
-                    const SizedBox(height: 12),
-                    _behaviorSection(context, s, sub),
-                    const Divider(height: 1),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8.0),
-                      child: Center(
-                        child: TextButton.icon(
-                          onPressed: () {
-                            s.setShowSubtitlesByDefault(true);
-                            s.setExternalSubtitlesEnabled(true);
-                            s.updateSubtitleSettings(sub.copyWith(
-                              scaleMode: SubtitleScaleMode.smart,
-                              autoShow: true,
-                              autoLanguage: 'ara',
-                              loadLastUsed: true,
-                              hideWhenNoDialog: false,
-                            ));
-                          },
-                          icon: Icon(Symbols.restart_alt_rounded,
-                              color: cs.primary),
-                          label: Text(t.resetBehaviorButton,
-                              style: TextStyle(color: cs.primary)),
-                        ),
-                      ),
-                    ),
-                  ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        _card(context, [
-          _sectionFoldHeader(
-              context,
-              t.subCompatibilitySection,
-              Symbols.tune_rounded,
-              _openSection == 3,
-              () =>
-                  setState(() => _openSection = _openSection == 3 ? -1 : 3)),
-          _FoldBody(
-            open: _openSection == 3,
-            builder: () => Column(children: [
-                    _renderingSection(context, s, sub),
-                    const Divider(height: 1),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8.0),
-                      child: Center(
-                        child: TextButton.icon(
-                          onPressed: () {
-                            s.updateSubtitleSettings(sub.copyWith(
-                              improveAnimation: true,
-                              complexTextRendering: true,
-                              improveSsaAss: true,
-                              ignoreAssFonts: false,
-                              ignoreAssEffects: false,
-                              fullUnicodeRtlSupport: true,
-                              improveAntiAliasing: true,
-                              hdrSupport: false,
-                            ));
-                          },
-                          icon: Icon(Symbols.restart_alt_rounded,
-                              color: cs.primary),
-                          label: Text(t.resetCompatibilityButton,
-                              style: TextStyle(color: cs.primary)),
-                        ),
-                      ),
-                    ),
-                  ]),
-          ),
-        ]),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.subAppearanceSection,
+            Symbols.palette_rounded,
+            _openSection == 0,
+            () =>
+                setState(() => _openSection = _openSection == 0 ? -1 : 0)),
+        _FoldBody(
+          open: _openSection == 0,
+          builder: () => Column(children: [
+            _fontSection(context, s, sub),
+            const SizedBox(height: 12),
+            _colorSection(context, s, sub),
+            const SizedBox(height: 12),
+            _effectsSection(context, s, sub),
+            const SizedBox(height: 12),
+            _bgSection(context, s, sub),
+            const SizedBox(height: 12),
+            _switchTile(
+                context,
+                Symbols.format_italic_rounded,
+                t.italicOption,
+                t.italicSubtitle,
+                s.subtitleItalic,
+                s.setSubtitleItalic),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8.0),
+              child: Center(
+                child: TextButton.icon(
+                  onPressed: () {
+                    s.updateSubtitleSettings(sub.copyWith(
+                      fontSize: 30.0,
+                      subtitleScale: 1.0,
+                      fontFamily: 'Roboto',
+                      textColor: const Color(0xFFFFFFFF),
+                      textOpacity: 1.0,
+                      fontWeightIndex: 2,
+                      outlineColor: const Color(0xFF000000),
+                      outlineWidth: 2.0,
+                      outlineScale: 1.0,
+                      shadowEnabled: false,
+                      shadowColor: const Color(0xFF000000),
+                      shadowOpacity: 0.5,
+                      shadowOffsetX: 2.0,
+                      shadowOffsetY: 2.0,
+                      shadowBlurRadius: 4.0,
+                      bgColor: const Color(0xFF000000),
+                      bgOpacity: 0.0,
+                      bgBorderRadius: 4.0,
+                      bgBorderColor: const Color(0xFFFFFFFF),
+                      bgBorderWidth: 0.0,
+                      bgPadding: 8.0,
+                      bgShape: SubtitleBgShape.rounded,
+                      letterSpacing: 0.0,
+                      wordSpacing: 0.0,
+                      lineHeight: 1.2,
+                      lineSpacing: 1.0,
+                      autoWrap: true,
+                      maxLines: 2,
+                    ));
+                    s.setSubtitleItalic(false);
+                  },
+                  icon: Icon(Symbols.restart_alt_rounded,
+                      color: cs.primary),
+                  label: Text(t.resetAppearanceButton,
+                      style: TextStyle(color: cs.primary)),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.subPositionSection,
+            Symbols.open_with_rounded,
+            _openSection == 1,
+            () =>
+                setState(() => _openSection = _openSection == 1 ? -1 : 1)),
+        _FoldBody(
+          open: _openSection == 1,
+          builder: () => Column(children: [
+            _positionSection(context, s, sub),
+            const SizedBox(height: 12),
+            _switchTile(
+                context,
+                Symbols.format_textdirection_r_to_l_rounded,
+                t.textDirectionOption,
+                sub.alignment == SubtitleAlignment.right
+                    ? t.textDirectionRTL
+                    : t.textDirectionLTR,
+                sub.alignment == SubtitleAlignment.right,
+                (v) => s.updateSubtitleSettings(sub.copyWith(
+                    alignment: v
+                        ? SubtitleAlignment.right
+                        : SubtitleAlignment.left))),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8.0),
+              child: Center(
+                child: TextButton.icon(
+                  onPressed: () {
+                    s.updateSubtitleSettings(sub.copyWith(
+                      position: SubtitlePosition.bottom,
+                      bottomMargin: 48.0,
+                      alignment: SubtitleAlignment.center,
+                      horizontalMargin: 24.0,
+                      verticalMargin: 24.0,
+                      safeAreaPadding: 20.0,
+                      respectNotch: true,
+                      keepInsideVideo: true,
+                    ));
+                  },
+                  icon: Icon(Symbols.restart_alt_rounded,
+                      color: cs.primary),
+                  label: Text(t.resetPositionButton,
+                      style: TextStyle(color: cs.primary)),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.subBehaviorSection,
+            Symbols.settings_rounded,
+            _openSection == 2,
+            () =>
+                setState(() => _openSection = _openSection == 2 ? -1 : 2)),
+        _FoldBody(
+          open: _openSection == 2,
+          builder: () => Column(children: [
+            _switchTile(
+                context,
+                Symbols.subtitles_rounded,
+                t.autoShowSubtitlesOption,
+                t.autoShowSubtitlesSubtitle,
+                s.showSubtitlesByDefault,
+                s.setShowSubtitlesByDefault),
+            _divider(),
+            _switchTile(
+                context,
+                Symbols.subtitles_off_rounded,
+                StreamStrings.of(context).externalSubtitlesOption,
+                StreamStrings.of(context).externalSubtitlesHint,
+                s.externalSubtitlesEnabled,
+                s.setExternalSubtitlesEnabled),
+            _divider(),
+            _switchTile(
+                context,
+                Symbols.link_rounded,
+                StreamStrings.of(context).actAutoPairTitle,
+                StreamStrings.of(context).actAutoPairHint,
+                s.autoPairSubtitles,
+                s.setAutoPairSubtitles),
+            _divider(),
+            _choiceTile(
+                context,
+                Symbols.folder_open_rounded,
+                t.subtitleFolderOption,
+                s.subtitleFolder.isEmpty ? '---' : s.subtitleFolder,
+                () async {
+              final uri = await FilePicker.pickDirectory();
+              if (uri == null) return;
+              s.setSubtitleFolder(uri.toString());
+            }),
+            _divider(),
+            _choiceTile(
+                context,
+                Symbols.text_fields_rounded,
+                t.subtitleEncodingOption,
+                s.subtitleEncoding,
+                () => showEncodingPicker(context, s)),
+            _divider(),
+            _choiceTile(
+                context,
+                Symbols.language_rounded,
+                t.preferredSubtitleLanguageOption,
+                langName(s.preferredSubtitleLanguage),
+                () => showSubtitleLanguagePicker(context, s)),
+            _divider(),
+            _choiceTile(
+                context,
+                Symbols.timeline_rounded,
+                t.defaultSyncOption,
+                '${s.defaultSubtitleSync.toStringAsFixed(1)} s',
+                () => showSyncDialog(context, s)),
+            _divider(),
+            _choiceTile(
+                context,
+                Symbols.vpn_key_rounded,
+                t.openSubtitlesApiKeyOption,
+                s.openSubtitlesApiKey.isEmpty
+                    ? t.openSubtitlesApiKeyNotSet
+                    : t.openSubtitlesApiKeySet,
+                () => showOpenSubtitlesApiKeyDialog(context, s)),
+            const SizedBox(height: 12),
+            _behaviorSection(context, s, sub),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8.0),
+              child: Center(
+                child: TextButton.icon(
+                  onPressed: () {
+                    s.setShowSubtitlesByDefault(true);
+                    s.setExternalSubtitlesEnabled(true);
+                    s.updateSubtitleSettings(sub.copyWith(
+                      scaleMode: SubtitleScaleMode.smart,
+                      autoShow: true,
+                      autoLanguage: 'ara',
+                      loadLastUsed: true,
+                      hideWhenNoDialog: false,
+                    ));
+                  },
+                  icon: Icon(Symbols.restart_alt_rounded,
+                      color: cs.primary),
+                  label: Text(t.resetBehaviorButton,
+                      style: TextStyle(color: cs.primary)),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      _card(context, [
+        _sectionFoldHeader(
+            context,
+            t.subCompatibilitySection,
+            Symbols.tune_rounded,
+            _openSection == 3,
+            () =>
+                setState(() => _openSection = _openSection == 3 ? -1 : 3)),
+        _FoldBody(
+          open: _openSection == 3,
+          builder: () => Column(children: [
+            _renderingSection(context, s, sub),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8.0),
+              child: Center(
+                child: TextButton.icon(
+                  onPressed: () {
+                    s.updateSubtitleSettings(sub.copyWith(
+                      improveAnimation: true,
+                      complexTextRendering: true,
+                      improveSsaAss: true,
+                      ignoreAssFonts: false,
+                      ignoreAssEffects: false,
+                      fullUnicodeRtlSupport: true,
+                      improveAntiAliasing: true,
+                      hdrSupport: false,
+                    ));
+                  },
+                  icon: Icon(Symbols.restart_alt_rounded,
+                      color: cs.primary),
+                  label: Text(t.resetCompatibilityButton,
+                      style: TextStyle(color: cs.primary)),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ]),
     ];
   }
 
   List<Widget> _groupBody4(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
     return [
-        _card(context, [
-          _choiceTile(context, Symbols.sort_rounded, t.sortByOption,
-              sortName(s.sortBy, t), () => showSortPicker(context, s)),
-          _divider(),
-          _switchTile(context, Symbols.arrow_downward_rounded,
-              t.sortDescOption, '', s.sortDesc, s.setSortDesc),
-          _divider(),
-          _switchTile(context, Symbols.grid_view_rounded,
-              t.libraryGridViewOption, '', s.libraryGridView,
-              s.setLibraryGridView),
-          _divider(),
-          _switchTile(context, Symbols.grid_view_rounded,
-              t.foldersGridViewOption, '', s.foldersGridView,
-              s.setFoldersGridView),
-          _divider(),
-          _switchTile(context, Symbols.grid_view_rounded,
-              t.recentGridViewOption, '', s.recentGridView,
-              s.setRecentGridView),
-          _divider(),
-          _choiceTile(
-              context,
-              Symbols.visibility_off_rounded,
-              t.hiddenFilesOption,
-              '',
-              () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => const HiddenFilesScreen()))),
-        ]),
+      _card(context, [
+        _choiceTile(context, Symbols.sort_rounded, t.sortByOption,
+            sortName(s.sortBy, t), () => showSortPicker(context, s)),
+        _divider(),
+        _switchTile(context, Symbols.arrow_downward_rounded,
+            t.sortDescOption, '', s.sortDesc, s.setSortDesc),
+        _divider(),
+        _switchTile(context, Symbols.grid_view_rounded,
+            t.libraryGridViewOption, '', s.libraryGridView,
+            s.setLibraryGridView),
+        _divider(),
+        _switchTile(context, Symbols.grid_view_rounded,
+            t.foldersGridViewOption, '', s.foldersGridView,
+            s.setFoldersGridView),
+        _divider(),
+        _switchTile(context, Symbols.grid_view_rounded,
+            t.recentGridViewOption, '', s.recentGridView,
+            s.setRecentGridView),
+        _divider(),
+        _choiceTile(
+            context,
+            Symbols.visibility_off_rounded,
+            t.hiddenFilesOption,
+            '',
+            () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const HiddenFilesScreen()))),
+      ]),
     ];
   }
 
   List<Widget> _groupBody5(BuildContext context, SettingsProvider s,
       ColorScheme cs, AppLocalizations t) {
     return [
-        _card(context, [
-          ListTile(
-            leading: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12)),
-              child: Icon(Symbols.image_rounded,
-                  color: cs.onSurfaceVariant, size: 22),
-            ),
-            title: Text(t.thumbnailCacheOption),
-            subtitle: Text(_cacheSizeBytes == null
-                ? t.calculatingSize
-                : _formatBytes(_cacheSizeBytes!)),
-            trailing: TextButton(
-              onPressed: _confirmClearCache,
-              child: Text(t.clearCacheButton),
-            ),
+      _card(context, [
+        ListTile(
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12)),
+            child: Icon(Symbols.image_rounded,
+                color: cs.onSurfaceVariant, size: 22),
           ),
-          _divider(),
-          ListTile(
-            leading: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12)),
-              child: Icon(Symbols.delete_rounded,
-                  color: cs.onSurfaceVariant, size: 22),
-            ),
-            title: Text(t.trashOpenTrash),
-            subtitle: Text(_trashCountText(t)),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (TrashService.instance.count > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: cs.errorContainer,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '${TrashService.instance.count}',
-                      style: TextStyle(
-                          color: cs.onErrorContainer,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600),
-                    ),
+          title: Text(t.thumbnailCacheOption),
+          subtitle: Text(_cacheSizeBytes == null
+              ? t.calculatingSize
+              : _formatBytes(_cacheSizeBytes!)),
+          trailing: TextButton(
+            onPressed: _confirmClearCache,
+            child: Text(t.clearCacheButton),
+          ),
+        ),
+        _divider(),
+        ListTile(
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12)),
+            child: Icon(Symbols.delete_rounded,
+                color: cs.onSurfaceVariant, size: 22),
+          ),
+          title: Text(t.trashOpenTrash),
+          subtitle: Text(_trashCountText(t)),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (TrashService.instance.count > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: cs.errorContainer,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                const SizedBox(width: 4),
-                Icon(
-                  Directionality.of(context) == TextDirection.rtl
-                      ? Symbols.chevron_left_rounded
-                      : Symbols.chevron_right_rounded,
-                  color: cs.onSurfaceVariant,
-                  size: 22,
+                  child: Text(
+                    '${TrashService.instance.count}',
+                    style: TextStyle(
+                        color: cs.onErrorContainer,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600),
+                  ),
                 ),
-              ],
-            ),
-            onTap: () async {
-              await TrashService.instance.ensureLoaded();
-              if (!mounted) return;
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const TrashScreen()),
-              );
-              if (mounted) {
-                await TrashService.instance.ensureLoaded();
-                setState(() {});
-              }
-            },
+              const SizedBox(width: 4),
+              Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? Symbols.chevron_left_rounded
+                    : Symbols.chevron_right_rounded,
+                color: cs.onSurfaceVariant,
+                size: 22,
+              ),
+            ],
           ),
-        ]),
+          onTap: () async {
+            await TrashService.instance.ensureLoaded();
+            if (!mounted) return;
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const TrashScreen()),
+            );
+            if (mounted) {
+              await TrashService.instance.ensureLoaded();
+              setState(() {});
+            }
+          },
+        ),
+      ]),
     ];
   }
 
   List<Widget> _groupBody6(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
     return [
-        _card(context, [
-          _choiceTile(context, Symbols.upload_rounded, t.exportSettingsOption,
-              '', _exportSettings),
-          _divider(),
-          _choiceTile(context, Symbols.download_rounded, t.importSettingsOption,
-              '', _importSettings),
-        ]),
+      _card(context, [
+        _choiceTile(context, Symbols.upload_rounded, t.exportSettingsOption,
+            '', _exportSettings),
+        _divider(),
+        _choiceTile(context, Symbols.download_rounded, t.importSettingsOption,
+            '', _importSettings),
+      ]),
     ];
   }
 
@@ -1772,16 +1806,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const JsonEncoder.withIndent('  ').convert(s.exportToJson());
       final bytes = Uint8List.fromList(utf8.encode(jsonStr));
 
-      final uri = await FilePicker.saveFile(
+      final path = await FilePicker.saveFile(
         dialogTitle: t.exportSettingsOption,
         fileName: 'sr_player_settings.json',
         bytes: bytes,
       );
-      if (uri == null) return;
+      if (path == null || path.isEmpty) return;
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.exportSuccessMessage(uri.path))),
+          SnackBar(content: Text(t.exportSuccessMessage(path))),
         );
       }
     } catch (e) {
@@ -1799,8 +1833,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final result = await FilePicker.pickFiles(
           type: FileType.custom, allowedExtensions: ['json']);
-      if (result.isEmpty) return;
-      final path = result.first.path;
+      if (result == null || result.files.isEmpty) return;
+      final path = result.files.first.path;
       if (path == null) return;
 
       final content = await File(path).readAsString();
@@ -1824,35 +1858,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _showDecoderPicker(BuildContext context, SettingsProvider s) {
     final t = AppLocalizations.of(context)!;
     final items = [
-      {'value': 'auto', 'label': t.decoderAuto},
-      {'value': 'hw', 'label': t.decoderHW},
-      {'value': 'sw', 'label': t.decoderSW},
+      (value: 'auto', label: t.decoderAuto),
+      (value: 'hw', label: t.decoderHW),
+      (value: 'sw', label: t.decoderSW),
     ];
     _showSimpleMenu(context, items, s.hwDecoderMode, (v) => s.setHwDecoderMode(v));
   }
 
   void _showSimpleMenu(
     BuildContext context,
-    List items,
+    List<({String value, String label})> items,
     String currentValue,
     ValueChanged<String> onSelected,
   ) {
     final cs = Theme.of(context).colorScheme;
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
-      builder: (_) => SafeArea(
+      builder: (sheetCtx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: items.map((e) {
-            final isSelected = e['value'] == currentValue;
+            final isSelected = e.value == currentValue;
             return ListTile(
-              title: Text(e['label']!),
+              title: Text(e.label),
               trailing: isSelected
                   ? Icon(Symbols.check_rounded, color: cs.primary)
                   : null,
               onTap: () {
-                onSelected(e['value']!);
-                Navigator.pop(context);
+                onSelected(e.value);
+                Navigator.pop(sheetCtx);
               },
             );
           }).toList(),
@@ -1925,7 +1959,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           sub.letterSpacing,
           -2,
           10,
-          '${sub.letterSpacing.toStringAsFixed(1)}',
+          sub.letterSpacing.toStringAsFixed(1),
           (v) => s.updateSubtitleSettings(sub.copyWith(letterSpacing: v))),
       const SizedBox(height: 8),
       _sliderRow(
@@ -1934,7 +1968,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           sub.wordSpacing,
           -5,
           20,
-          '${sub.wordSpacing.toStringAsFixed(1)}',
+          sub.wordSpacing.toStringAsFixed(1),
           (v) => s.updateSubtitleSettings(sub.copyWith(wordSpacing: v))),
       const SizedBox(height: 8),
       _sliderRow(
@@ -2130,7 +2164,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             sub.bgBorderWidth,
             0.5,
             6.0,
-            '${sub.bgBorderWidth.toStringAsFixed(1)}',
+            sub.bgBorderWidth.toStringAsFixed(1),
             (v) => s.updateSubtitleSettings(sub.copyWith(bgBorderWidth: v))),
       ],
       const SizedBox(height: 8),
@@ -2644,7 +2678,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     final foldIdx = items.indexWhere((w) => w is _FoldBody);
     if (foldIdx == 1 && items.length == 2 && items[0] is _FoldHeader) {
-      // القسم صف واحد؛ النقر (أو القفز من البحث) يفتحه في نافذة من الأسفل.
       final header = items[0] as _FoldHeader;
       final fold = items[1] as _FoldBody;
       if (fold.open) {
