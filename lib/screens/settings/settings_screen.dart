@@ -823,6 +823,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           onTap: () => showThemeColorPicker(context, s),
+        ),
+      ]),
     ];
   }
 
@@ -1634,6 +1636,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               setState(() {});
             }
           },
+        ),
+      ]),
     ];
   }
 
