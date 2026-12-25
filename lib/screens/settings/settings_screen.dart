@@ -455,7 +455,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
 
         // 1. المظهر والتخصيص
-        _sectionLabel(cs, t.appearanceSection),
+        _sectionLabel(cs, t.generalSection),
         ..._groupBody0(context, s, cs, t),
 
         // 2. المشغل والفيديو
@@ -823,8 +823,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           onTap: () => showThemeColorPicker(context, s),
-        ),
-      ]),
     ];
   }
 
@@ -897,9 +895,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 s.setAutoPipOnBackground),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.speedSection,
@@ -925,9 +920,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 s.setPitchCorrection),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.videoDisplaySection,
@@ -961,9 +953,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 s.setKeepScreenOn),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.seekSection,
@@ -986,9 +975,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 s.setShowSeekTime),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.uiSection,
@@ -1027,9 +1013,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 t.showClockOption, '', s.showClock, s.setShowClock),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.playlistSection,
@@ -1060,9 +1043,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 s.setShufflePlaylist),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.energySection,
@@ -1098,9 +1078,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 () => _showSleepTimerPicker(context, s)),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.controlSection,
@@ -1122,9 +1099,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 s.setGamepadSupport),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.advancedSection,
@@ -1161,8 +1135,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 s.setShowVideoInfo),
           ]),
       ),
-        ),
-      ]),
     ];
   }
 
@@ -1198,9 +1170,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 s.setResetVolumePerVideo),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.audioOutputSection,
@@ -1215,9 +1184,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 () => _showAudioModePicker(context, s)),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.audioTracksSection,
@@ -1232,9 +1198,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 () => showAudioLanguagePicker(context, s)),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.equalizerSection,
@@ -1254,9 +1217,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.audioSyncSection,
@@ -1285,9 +1245,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.audioProcessingSection,
@@ -1305,8 +1262,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 s.setBassBoost),
           ]),
       ),
-        ),
-      ]),
     ];
   }
 
@@ -1383,9 +1338,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.subPositionSection,
@@ -1434,9 +1386,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.subBehaviorSection,
@@ -1536,9 +1485,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ]),
       ),
-        ),
-      ]),
-      const SizedBox(height: 4),
       _foldGroupRow(
         context,
         title: t.subCompatibilitySection,
@@ -1574,8 +1520,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ]),
       ),
-        ),
-      ]),
     ];
   }
 
@@ -1690,8 +1634,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               setState(() {});
             }
           },
-        ),
-      ]),
     ];
   }
 
