@@ -306,11 +306,17 @@ class FolderFilesScreenState extends State<FolderFilesScreen> {
 
   Future<void> _autoPairSilently() async {
     if (!context.read<SettingsProvider>().autoPairSubtitles) return;
-    final pairs = FolderScanService.pairVideosAndSubtitles(_files);
+    // Silent renaming: name matches only, never pairing by list order.
+    final pairs = FolderScanService.pairVideosAndSubtitles(_files,
+        allowOrderFallback: false);
     if (pairs.isEmpty) return;
+    final existing = _files.map((f) => f.name.toLowerCase()).toSet();
     final previews = BatchRenameService.autoPairPreviews(
       pairs.map((p) => (video: p.video, subtitle: p.subtitle)).toList(),
-    ).where((p) => !p.conflict).toList();
+    )
+        // A rename onto an existing file would silently replace it.
+        .where((p) => !p.conflict && !existing.contains(p.newName.toLowerCase()))
+        .toList();
     if (previews.isEmpty) return;
     final result = await BatchRenameService.renameBatch(previews);
     if (!mounted || result.success == 0) return;

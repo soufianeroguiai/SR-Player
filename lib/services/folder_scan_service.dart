@@ -86,7 +86,7 @@ class FolderScanService {
   /// 2) تطابق بعد إزالة الرموز الخاصة
   /// 3) ترتيب متطابق (إذا الأعداد متساوية)
   static List<VideoSubtitlePair> pairVideosAndSubtitles(
-      List<FolderFile> files) {
+      List<FolderFile> files, {bool allowOrderFallback = true}) {
     final videos = files.where((f) => f.isVideo).toList();
     final subs = files.where((f) => f.isSubtitle).toList();
 
@@ -137,7 +137,8 @@ class FolderScanService {
         videos.where((v) => !pairs.any((p) => p.video.path == v.path)).toList();
     final remainingSubs =
         subs.where((s) => !usedSubs.contains(s.path)).toList();
-    if (remainingVideos.length == remainingSubs.length &&
+    if (allowOrderFallback &&
+        remainingVideos.length == remainingSubs.length &&
         remainingVideos.isNotEmpty) {
       for (var i = 0; i < remainingVideos.length; i++) {
         pairs.add(VideoSubtitlePair(

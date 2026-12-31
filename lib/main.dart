@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -106,35 +107,46 @@ class SPlayerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
-    return MaterialApp(
-      navigatorKey: rootNavigatorKey,
-      title: 'SR Player',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(seed: settings.themeSeedColor),
-      darkTheme: AppTheme.dark(seed: settings.themeSeedColor),
-      themeMode: settings.themeMode,
-      locale: settings.appLocale,
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      home: const PermissionGate(
-        child: RootScreen(),
-      ),
-      builder: (context, child) {
-        return Stack(
-          children: [
-            if (child != null) child,
-            // المشغّل المصغّر أصبح هنا على مستوى التطبيق كله (فوق أي Route)
-            // بدل داخل RootScreen فقط. سابقاً كان أي Navigator.push (فتح
-            // الإعدادات مثلاً) يغطي الشاشة بالكامل ويُخفي المشغّل المصغّر
-            // بصرياً رغم أنه لم يُغلق فعلياً. الآن يبقى طافياً فوق أي شاشة.
-            const _GlobalMiniPlayer(),
-            const _GlobalErrorOverlay(),
+    return DynamicColorBuilder(
+      builder: (lightDynamic, darkDynamic) {
+        AppTheme.systemColorAvailable = lightDynamic != null;
+        // The system primary is used as the seed, so both themes are built
+        // the same way as with a color picked in settings.
+        final seed = settings.useSystemColor && lightDynamic != null
+            ? lightDynamic.primary
+            : settings.themeSeedColor;
+        return MaterialApp(
+          navigatorKey: rootNavigatorKey,
+          title: 'SR Player',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(seed: seed),
+          darkTheme: AppTheme.dark(
+              seed: seed, pureBlack: settings.pureBlack),
+          themeMode: settings.themeMode,
+          locale: settings.appLocale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
           ],
+          home: const PermissionGate(
+            child: RootScreen(),
+          ),
+          builder: (context, child) {
+            return Stack(
+              children: [
+                if (child != null) child,
+                // المشغّل المصغّر أصبح هنا على مستوى التطبيق كله (فوق أي Route)
+                // بدل داخل RootScreen فقط. سابقاً كان أي Navigator.push (فتح
+                // الإعدادات مثلاً) يغطي الشاشة بالكامل ويُخفي المشغّل المصغّر
+                // بصرياً رغم أنه لم يُغلق فعلياً. الآن يبقى طافياً فوق أي شاشة.
+                const _GlobalMiniPlayer(),
+                const _GlobalErrorOverlay(),
+              ],
+            );
+          },
         );
       },
     );

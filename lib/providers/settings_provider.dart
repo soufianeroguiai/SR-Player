@@ -34,6 +34,8 @@ class SettingsProvider extends ChangeNotifier {
   void setHwDecoderMode(String v) { _hwDecoderMode = v; notifyListeners(); _save(); }
   void setColorFormat(String v) { _colorFormat = v; notifyListeners(); _save(); }
   void setDoubleTapSeekSeconds(int v) { _doubleTapSeekSeconds = v; notifyListeners(); _save(); }
+  void setUseSystemColor(bool v) { _useSystemColor = v; notifyListeners(); _save(); }
+  void setPureBlack(bool v) { _pureBlack = v; notifyListeners(); _save(); }
   void setThemeSeedColor(Color c) { _themeSeedColorValue = c.toARGB32(); notifyListeners(); _save(); }
   void setControlsHideSeconds(int v) { _controlsHideSeconds = v; notifyListeners(); _save(); }
   void setLongPressSpeedEnabled(bool v) { _longPressSpeedEnabled = v; notifyListeners(); _save(); }
@@ -347,7 +349,7 @@ class SettingsProvider extends ChangeNotifier {
 
   /// ربط ملفات الترجمة بالفيديوهات تلقائياً عند فتح مجلد (يعيد تسمية الترجمة
   /// لتطابق اسم الفيديو). مفعّل افتراضياً.
-  bool _autoPairSubtitles = true;
+  bool _autoPairSubtitles = false;
   bool get autoPairSubtitles => _autoPairSubtitles;
 
   String _subtitleFolder = '';
@@ -401,6 +403,10 @@ class SettingsProvider extends ChangeNotifier {
   int _musicGridColumns = 2;
   int get musicGridColumns => _musicGridColumns;
 
+  bool _useSystemColor = false;
+  bool get useSystemColor => _useSystemColor;
+  bool _pureBlack = false;
+  bool get pureBlack => _pureBlack;
   int _themeSeedColorValue = 0xFF6750A4;
   Color get themeSeedColor => Color(_themeSeedColorValue);
 
@@ -520,7 +526,7 @@ class SettingsProvider extends ChangeNotifier {
     }
     _showSubtitlesByDefault = p.getBool('showSubtitles') ?? true;
     _externalSubtitlesEnabled = p.getBool('externalSubtitlesEnabled') ?? true;
-    _autoPairSubtitles = p.getBool('autoPairSubtitles') ?? true;
+    _autoPairSubtitles = p.getBool('autoPairSubtitles') ?? false;
     _subtitleFolder = p.getString('subtitleFolder') ?? '';
     _subtitleEncoding = p.getString('subtitleEncoding') ?? 'UTF-8';
     _preferredSubtitleLanguage =
@@ -538,6 +544,8 @@ class SettingsProvider extends ChangeNotifier {
     _musicGridView = p.getBool('musicGridView') ?? false;
     _musicGridColumns = (p.getInt('musicGridColumns') ?? 2).clamp(2, 3).toInt();
     _themeSeedColorValue = p.getInt('themeSeedColorValue') ?? 0xFF6750A4;
+    _pureBlack = p.getBool('pureBlack') ?? false;
+    _useSystemColor = p.getBool('useSystemColor') ?? false;
     _silentResume = p.getBool('silentResume') ?? false;
     _autoPipOnBackground = p.getBool('autoPipOnBackground') ?? false;
     _smartRotationEnabled = p.getBool('smartRotationEnabled') ?? true;
@@ -660,6 +668,8 @@ class SettingsProvider extends ChangeNotifier {
     await p.setBool('foldersSortDesc', _foldersSortDesc);
     await p.setBool('recentGridView', _recentGridView);
     await p.setInt('themeSeedColorValue', _themeSeedColorValue);
+    await p.setBool('pureBlack', _pureBlack);
+    await p.setBool('useSystemColor', _useSystemColor);
     await p.setBool('silentResume', _silentResume);
     await p.setBool('autoPipOnBackground', _autoPipOnBackground);
     await p.setBool('smartRotationEnabled', _smartRotationEnabled);
@@ -752,7 +762,7 @@ class SettingsProvider extends ChangeNotifier {
     _equalizerBands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     _showSubtitlesByDefault = true;
     _externalSubtitlesEnabled = true;
-    _autoPairSubtitles = true;
+    _autoPairSubtitles = false;
     _subtitleFolder = '';
     _subtitleEncoding = 'UTF-8';
     _preferredSubtitleLanguage = 'ara';
@@ -767,6 +777,8 @@ class SettingsProvider extends ChangeNotifier {
     _foldersGridView = false;
     _recentGridView = false;
     _themeSeedColorValue = 0xFF6750A4;
+    _pureBlack = false;
+    _useSystemColor = false;
     _silentResume = false;
     _autoPipOnBackground = false;
     _smartRotationEnabled = true;
@@ -867,6 +879,8 @@ class SettingsProvider extends ChangeNotifier {
       'foldersGridView': _foldersGridView,
       'recentGridView': _recentGridView,
       'themeSeedColorValue': _themeSeedColorValue,
+      'pureBlack': _pureBlack,
+      'useSystemColor': _useSystemColor,
       'silentResume': _silentResume,
       'autoPipOnBackground': _autoPipOnBackground,
       'smartRotationEnabled': _smartRotationEnabled,
@@ -992,6 +1006,8 @@ class SettingsProvider extends ChangeNotifier {
     _libraryGridView = read('libraryGridView', _libraryGridView);
     _foldersGridView = read('foldersGridView', _foldersGridView);
     _recentGridView = read('recentGridView', _recentGridView);
+    _pureBlack = read('pureBlack', _pureBlack);
+    _useSystemColor = read('useSystemColor', _useSystemColor);
     _themeSeedColorValue =
         read('themeSeedColorValue', _themeSeedColorValue);
     _silentResume = read('silentResume', _silentResume);

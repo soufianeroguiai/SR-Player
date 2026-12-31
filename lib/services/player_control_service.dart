@@ -195,13 +195,6 @@ class PlayerControlService {
 
     final List<String> filters = [];
 
-    if (s.audioBalance.abs() > 0.01) {
-      final left = (1.0 - s.audioBalance).clamp(0.0, 1.0);
-      final right = (1.0 + s.audioBalance).clamp(0.0, 1.0);
-      filters.add(
-          'pan=stereo|c0=${left.toStringAsFixed(3)}*c0|c1=${right.toStringAsFixed(3)}*c1');
-    }
-
     var surroundAdded = false;
     switch (s.audioOutputMode) {
       case 'mono':
@@ -225,6 +218,20 @@ class PlayerControlService {
       case 'passthrough':
       default:
         break;
+    }
+
+    if (s.audioBalance.abs() > 0.01) {
+      final left = (1.0 - s.audioBalance).clamp(0.0, 1.0);
+      final right = (1.0 + s.audioBalance).clamp(0.0, 1.0);
+      final pan =
+          'pan=stereo|c0=${left.toStringAsFixed(3)}*c0|c1=${right.toStringAsFixed(3)}*c1';
+      // After the output mode, so mono/left/right cannot cancel the balance.
+      // Surround keeps it first, otherwise pan would drop the extra channels.
+      if (s.audioOutputMode == 'surround') {
+        filters.insert(0, pan);
+      } else {
+        filters.add(pan);
+      }
     }
 
     if (s.bassBoost) {

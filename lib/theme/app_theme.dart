@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
+  /// True once the platform has reported system colors (Android 12+).
+  static bool systemColorAvailable = false;
+
   static const Color defaultSeed = Color(0xFF6750A4);
 
-  static ThemeData dark({Color seed = defaultSeed}) => _build(Brightness.dark, seed);
+  static ThemeData dark({Color seed = defaultSeed, bool pureBlack = false}) =>
+      _build(Brightness.dark, seed, pureBlack: pureBlack);
   static ThemeData light({Color seed = defaultSeed}) => _build(Brightness.light, seed);
 
-  static ThemeData _build(Brightness brightness, Color seed) {
-    final cs = ColorScheme.fromSeed(
+  static ThemeData _build(Brightness brightness, Color seed,
+      {bool pureBlack = false}) {
+    final base = ColorScheme.fromSeed(
       seedColor: seed,
       brightness: brightness,
     );
+    final cs = pureBlack ? base.copyWith(surface: Colors.black) : base;
 
     return ThemeData(
       useMaterial3: true,

@@ -15,6 +15,8 @@ import '../../services/thumbnail_service.dart';
 import '../../services/trash_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/stream_strings.dart';
+import '../../widgets/subtitle_preview.dart';
+import '../../theme/app_theme.dart';
 import 'settings_widgets.dart';
 import 'settings_dialogs.dart';
 import 'hidden_files_screen.dart';
@@ -65,6 +67,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
   int _group = -1;
+  int _subTab = 0;
 
   @override
   void dispose() {
@@ -74,21 +77,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   static final List<({int group, int id, String Function(AppLocalizations) title})> _searchIndex = [
     (group: 1, id: 100, title: (t) => t.playbackSection),
-    (group: 1, id: 101, title: (t) => t.speedSection),
     (group: 1, id: 102, title: (t) => t.videoDisplaySection),
     (group: 7, id: 103, title: (t) => t.gesturesSection),
-    (group: 1, id: 104, title: (t) => t.seekSection),
     (group: 1, id: 105, title: (t) => t.uiSection),
-    (group: 1, id: 106, title: (t) => t.playlistSection),
-    (group: 1, id: 107, title: (t) => t.energySection),
     (group: 1, id: 108, title: (t) => t.controlSection),
     (group: 1, id: 109, title: (t) => t.advancedSection),
     (group: 2, id: 4, title: (t) => t.audioGeneralSection),
     (group: 2, id: 5, title: (t) => t.audioOutputSection),
-    (group: 2, id: 6, title: (t) => t.audioTracksSection),
     (group: 2, id: 7, title: (t) => t.equalizerSection),
-    (group: 2, id: 8, title: (t) => t.audioSyncSection),
-    (group: 2, id: 9, title: (t) => t.audioProcessingSection),
     (group: 3, id: 0, title: (t) => t.subAppearanceSection),
     (group: 3, id: 1, title: (t) => t.subPositionSection),
     (group: 3, id: 2, title: (t) => t.subBehaviorSection),
@@ -146,12 +142,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   String? _groupSubtitle(int g, SettingsProvider s, AppLocalizations t) {
     switch (g) {
-      case 0:
-        return '${themeName(s.themeMode, t)} · ${languageDisplayName(s.appLanguageCode, t)}';
       case 1:
-        return '${s.defaultSpeed}x · ${loopModeName(s.loopMode, t)}';
+        return '${s.defaultSpeed}x';
       case 2:
-        return '${s.defaultAudioBoost}%';
+        return '${s.defaultAudioBoost.round()}%';
       case 3:
         return s.subtitleSettings.autoLanguage.toUpperCase();
       case 5:
@@ -448,6 +442,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               () => setState(() {
                 _group = results[i].group;
                 _openSection = results[i].id;
+                if (results[i].group == 3) {
+                  _subTab = const {1: 3, 2: 4, 3: 6}[results[i].id] ?? 0;
+                }
                 _query = '';
                 _searchCtrl.clear();
               }),
@@ -742,9 +739,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: KeyedSubtree(
                     key: ValueKey(_group),
                     child: inGroup
-                        ? ListView(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
-                            children: _groupChildren(_group, context, s, cs, t),
+                        ? Column(
+                            children: [
+                              if (_group == 3)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(28),
+                                    child: SizedBox(
+                                      height: 140,
+                                      width: double.infinity,
+                                      child: SubtitlePreview(
+                                          settings: s.subtitleSettings),
+                                    ),
+                                  ),
+                                ),
+                              Expanded(
+                                child: ListView(
+                                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
+                                  children: _groupChildren(_group, context, s, cs, t),
+                                ),
+                              ),
+                            ],
                           )
                         : _buildMainPage(context, s, cs, t),
                   ),
@@ -760,41 +776,94 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   List<Widget> _groupBody0(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+    const seeds = <int>[0xFF6750A4, 0xFF0061A4, 0xFF006C4C, 0xFF9C4146, 0xFF7D5700];
+    const shapes = <ShapeBorder>[
+      StarBorder(points: 9, innerRadiusRatio: 0.82, pointRounding: 0.5, valleyRounding: 0.3),
+      StarBorder(points: 4, innerRadiusRatio: 0.65, pointRounding: 0.8, valleyRounding: 0.2),
+      CircleBorder(),
+      StarBorder(points: 8, innerRadiusRatio: 0.75, pointRounding: 0.3, valleyRounding: 0.3),
+      StarBorder(points: 6, innerRadiusRatio: 0.8, pointRounding: 0.5, valleyRounding: 0.4),
+    ];
+    final systemOn = s.useSystemColor && AppTheme.systemColorAvailable;
+    // No swatch is marked while the system color is in use.
+    final current = systemOn ? 0 : s.themeSeedColor.toARGB32();
+
+    Widget swatch(Color color, ShapeBorder shape, bool selected,
+            IconData? icon, VoidCallback onTap) =>
+        InkResponse(
+          onTap: onTap,
+          radius: 28,
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: ShapeDecoration(color: color, shape: shape),
+            child: selected || icon != null
+                ? Icon(icon ?? Symbols.check_rounded,
+                    size: 22, color: Colors.white)
+                : null,
+          ),
+        );
+
     return [
+      SegmentedButton<ThemeMode>(
+        segments: [
+          for (final mode in [ThemeMode.system, ThemeMode.light, ThemeMode.dark])
+            ButtonSegment(value: mode, label: Text(themeName(mode, t))),
+        ],
+        selected: {s.themeMode},
+        showSelectedIcon: false,
+        onSelectionChanged: (v) => s.setThemeMode(v.first),
+      ),
+      const SizedBox(height: 12),
       _card(context, [
-        _choiceTile(context, Symbols.dark_mode_rounded, t.appearanceOption,
-            themeName(s.themeMode, t), () => showThemePicker(context, s)),
-        _divider(),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t.themeColorOption,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              Wrap(spacing: 10, runSpacing: 10, children: [
+                for (var i = 0; i < seeds.length; i++)
+                  swatch(Color(seeds[i]), shapes[i], current == seeds[i], null,
+                      () {
+                    s.setUseSystemColor(false);
+                    s.setThemeSeedColor(Color(seeds[i]));
+                  }),
+                swatch(
+                    seeds.contains(current) ? cs.outline : s.themeSeedColor,
+                    const CircleBorder(),
+                    false,
+                    Symbols.colorize_rounded,
+                    () {
+                      s.setUseSystemColor(false);
+                      showThemeColorPicker(context, s);
+                    }),
+              ]),
+            ],
+          ),
+        ),
+        if (AppTheme.systemColorAvailable)
+          _switchTile(
+              context,
+              Symbols.wallpaper_rounded,
+              _subLabel(context, 'ألوان النظام', 'System colors',
+                  'Couleurs du système'),
+              _subLabel(context, 'من خلفية الهاتف', 'From your wallpaper',
+                  'Selon le fond d’écran'),
+              s.useSystemColor,
+              s.setUseSystemColor),
+        _switchTile(
+            context,
+            Symbols.contrast_rounded,
+            _subLabel(context, 'أسود خالص', 'Pure black', 'Noir pur'),
+            _subLabel(context, 'للوضع الداكن', 'In dark mode', 'En mode sombre'),
+            s.pureBlack,
+            s.setPureBlack),
         _choiceTile(context, Symbols.language_rounded, t.languageOption,
             languageDisplayName(s.appLanguageCode, t),
             () => showLanguagePicker(context, s)),
-        _divider(),
-        ListTile(
-          leading: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-                color: cs.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12)),
-            child: Icon(Symbols.palette_rounded,
-                color: cs.onSurfaceVariant, size: 22),
-          ),
-          title: Text(t.themeColorOption),
-          subtitle: Text(t.themeColorSubtitle),
-          trailing: GestureDetector(
-            onTap: () => showThemeColorPicker(context, s),
-            child: Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: s.themeSeedColor,
-                shape: BoxShape.circle,
-                border: Border.all(color: cs.outlineVariant),
-              ),
-            ),
-          ),
-          onTap: () => showThemeColorPicker(context, s),
-        ),
       ]),
     ];
   }
@@ -835,213 +904,82 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   List<Widget> _groupBody1(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+    Widget label(String title) => Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 12, 8),
+          child: Text(title,
+              style: TextStyle(
+                  color: cs.primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700)),
+        );
+
     return [
-      _foldGroupRow(
-        context,
-        title: t.playbackSection,
-        icon: Symbols.play_arrow_rounded,
-        id: 100,
-        first: true,
-        last: false,
-        builder: () => Column(children: [
-            _switchTile(context, Symbols.play_arrow_rounded,
+      label(t.playbackSection),
+      _card(context, [
+        _switchTile(context, Symbols.play_arrow_rounded,
                 t.autoPlayOption, '', s.autoPlay, s.setAutoPlay),
-            _divider(),
-            _switchTile(context, Symbols.resume_rounded,
+        _divider(),
+        _switchTile(context, Symbols.resume_rounded,
                 t.resumePositionOption, '', s.rememberPosition,
                 s.setRememberPosition),
-            _divider(),
-            _switchTile(context, Symbols.speed_rounded,
-                t.rememberSpeedOption, '', s.rememberPlaybackSpeed,
-                s.setRememberPlaybackSpeed),
-            _divider(),
-            _choiceTile(context, Symbols.repeat_rounded,
+        _divider(),
+        _choiceTile(context, Symbols.repeat_rounded,
                 t.repeatModeOption, loopModeName(s.loopMode, t),
                 () => _showLoopModePicker(context, s)),
-            _divider(),
-            _switchTile(context, Symbols.skip_next_rounded,
+        _divider(),
+        _switchTile(context, Symbols.skip_next_rounded,
                 t.autoNextOption, '', s.autoNextVideo,
                 s.setAutoNextVideo),
-            _divider(),
-            _switchTile(context, Symbols.picture_in_picture_rounded,
+        _divider(),
+        _switchTile(context, Symbols.picture_in_picture_rounded,
                 t.autoPipOption, '', s.autoPipOnBackground,
                 s.setAutoPipOnBackground),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.speedSection,
-        icon: Symbols.speed_rounded,
-        id: 101,
-        first: false,
-        last: false,
-        builder: () => Column(children: [
-            _choiceTile(context, Symbols.speed_rounded,
+        _divider(),
+        _choiceTile(context, Symbols.speed_rounded,
                 t.defaultSpeedOption, '${s.defaultSpeed}x',
                 () => showSpeedPicker(context, s)),
-            _divider(),
-            _switchTile(context, Symbols.history_rounded,
-                t.rememberLastSpeedOption, '', s.rememberSpeed,
-                s.setRememberSpeed),
-            _divider(),
-            _switchTile(context, Symbols.fast_forward_rounded,
+        _divider(),
+        _switchTile(context, Symbols.history_rounded,
+          t.rememberLastSpeedOption, '',
+          s.rememberSpeed || s.rememberPlaybackSpeed, (v) {
+        s.setRememberSpeed(v);
+        s.setRememberPlaybackSpeed(v);
+      }),
+        _divider(),
+        _switchTile(context, Symbols.fast_forward_rounded,
                 t.allow4xOption, '', s.allowSpeedUpTo4x,
                 s.setAllowSpeedUpTo4x),
-            _divider(),
-            _switchTile(context, Symbols.music_note_rounded,
+        _divider(),
+        _switchTile(context, Symbols.music_note_rounded,
                 t.pitchCorrectionOption, '', s.pitchCorrection,
                 s.setPitchCorrection),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.videoDisplaySection,
-        icon: Symbols.aspect_ratio_rounded,
-        id: 102,
-        first: false,
-        last: false,
-        builder: () => Column(children: [
-            _choiceTile(context, Symbols.aspect_ratio_rounded,
-                t.defaultVideoModeOption,
-                _videoModeName(s.defaultVideoMode, t),
-                () => _showVideoModePicker(context, s)),
-            _divider(),
-            _switchTile(context, Symbols.history_rounded,
-                t.rememberVideoModeOption, '', s.rememberVideoMode,
-                s.setRememberVideoMode),
-            _divider(),
-            _switchTile(context, Symbols.screen_rotation_rounded,
-                t.autoRotateOption, '', s.autoRotate, s.setAutoRotate),
-            _divider(),
-            _switchTile(context, Symbols.fullscreen_rounded,
-                t.autoFullscreenOption, '', s.autoFullscreen,
-                s.setAutoFullscreen),
-            _divider(),
-            _switchTile(
-                context,
-                Symbols.screen_lock_landscape_rounded,
-                t.keepScreenOnOption,
-                '',
-                s.keepScreenOn,
-                s.setKeepScreenOn),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.seekSection,
-        icon: Symbols.fast_rewind_rounded,
-        id: 104,
-        first: false,
-        last: false,
-        builder: () => Column(children: [
-            _choiceTile(context, Symbols.timeline_rounded,
-                t.seekDurationOption,
-                '${s.doubleTapSeekSeconds} s',
-                () => showSeekSecondsPicker(context, s)),
-            _divider(),
-            _switchTile(context, Symbols.image_rounded,
-                t.seekPreviewOption, '', s.showSeekPreview,
-                s.setShowSeekPreview),
-            _divider(),
-            _switchTile(context, Symbols.timer_rounded,
-                t.seekTimeOption, '', s.showSeekTime,
-                s.setShowSeekTime),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.uiSection,
-        icon: Symbols.layers_rounded,
-        id: 105,
-        first: false,
-        last: false,
-        builder: () => Column(children: [
-            _switchTile(context, Symbols.visibility_off_rounded,
-                t.autoHideControlsOption, '', s.autoHideControls,
-                s.setAutoHideControls),
-            if (s.autoHideControls) ...[
-              _divider(),
-              _choiceTile(context, Symbols.timer_rounded,
-                  t.hideDelayOption, '${s.controlsHideSeconds} s',
-                  () => showHideDelayPicker(context, s)),
-            ],
-            _divider(),
-            _switchTile(context, Symbols.timer_off_rounded,
-                t.showRemainingTimeOption, '', s.showRemainingTime,
-                s.setShowRemainingTime),
-            _divider(),
-            _switchTile(context, Symbols.timer_rounded,
-                t.showElapsedTimeOption, '', s.showElapsedTime,
-                s.setShowElapsedTime),
-            _divider(),
-            _switchTile(context, Symbols.title_rounded,
-                t.showVideoTitleOption, '', s.showVideoTitle,
-                s.setShowVideoTitle),
-            _divider(),
-            _switchTile(context, Symbols.battery_full_rounded,
-                t.showBatteryOption, '', s.showBattery,
-                s.setShowBattery),
-            _divider(),
-            _switchTile(context, Symbols.schedule_rounded,
-                t.showClockOption, '', s.showClock, s.setShowClock),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.playlistSection,
-        icon: Symbols.queue_music_rounded,
-        id: 106,
-        first: false,
-        last: false,
-        builder: () => Column(children: [
-            _switchTile(context, Symbols.auto_mode_rounded,
+        _divider(),
+        _switchTile(context, Symbols.auto_mode_rounded,
                 t.continuousPlaybackOption, '', s.continuousPlayback,
                 s.setContinuousPlayback),
-            _divider(),
-            _switchTile(context, Symbols.delete_rounded,
+        _divider(),
+        _switchTile(context, Symbols.shuffle_rounded,
+                t.shufflePlaylistOption, '', s.shufflePlaylist,
+                s.setShufflePlaylist),
+        _divider(),
+        _switchTile(context, Symbols.history_rounded,
+                t.rememberPlaylistOption, '', s.rememberLastPlaylist,
+                s.setRememberLastPlaylist),
+        _divider(),
+        _switchTile(context, Symbols.save_rounded,
+                t.savePlaylistOrderOption, '', s.savePlaylistOrder,
+                s.setSavePlaylistOrder),
+        _divider(),
+        _switchTile(context, Symbols.delete_rounded,
                 t.removeAfterPlaybackOption, '',
                 s.removeVideoAfterPlayback,
                 s.setRemoveVideoAfterPlayback),
-            _divider(),
-            _switchTile(context, Symbols.history_rounded,
-                t.rememberPlaylistOption, '', s.rememberLastPlaylist,
-                s.setRememberLastPlaylist),
-            _divider(),
-            _switchTile(context, Symbols.save_rounded,
-                t.savePlaylistOrderOption, '', s.savePlaylistOrder,
-                s.setSavePlaylistOrder),
-            _divider(),
-            _switchTile(context, Symbols.shuffle_rounded,
-                t.shufflePlaylistOption, '', s.shufflePlaylist,
-                s.setShufflePlaylist),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.energySection,
-        icon: Symbols.battery_saver_rounded,
-        id: 107,
-        first: false,
-        last: false,
-        builder: () => Column(children: [
-            _switchTile(
-                context,
-                Symbols.screen_lock_landscape_rounded,
-                t.preventLockOption,
-                '',
-                s.preventScreenLock,
-                s.setPreventScreenLock),
-            _divider(),
-            _switchTile(context, Symbols.brightness_4_rounded,
-                t.reduceBrightnessOption, '',
-                s.reduceBrightnessOnPause,
-                s.setReduceBrightnessOnPause),
-            _divider(),
-            _switchTile(context, Symbols.stop_rounded,
+        _divider(),
+        _switchTile(context, Symbols.stop_rounded,
                 t.stopAfterVideoOption, '', s.stopAfterVideo,
                 s.setStopAfterVideo),
-            _divider(),
-            _choiceTile(
+        _divider(),
+        _choiceTile(
                 context,
                 Symbols.bedtime_rounded,
                 t.sleepTimerOption,
@@ -1049,158 +987,155 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ? t.sleepTimerDisabled
                     : t.sleepTimerMinutes(s.sleepTimerMinutes),
                 () => _showSleepTimerPicker(context, s)),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.controlSection,
-        icon: Symbols.gamepad_rounded,
-        id: 108,
-        first: false,
-        last: false,
-        builder: () => Column(children: [
-            _switchTile(context, Symbols.volume_up_rounded,
+      ]),
+      label(t.videoDisplaySection),
+      _card(context, [
+        _choiceTile(context, Symbols.aspect_ratio_rounded,
+                t.defaultVideoModeOption,
+                _videoModeName(s.defaultVideoMode, t),
+                () => _showVideoModePicker(context, s)),
+        _divider(),
+        _switchTile(context, Symbols.history_rounded,
+                t.rememberVideoModeOption, '', s.rememberVideoMode,
+                s.setRememberVideoMode),
+        _divider(),
+        _switchTile(context, Symbols.screen_rotation_rounded,
+                t.autoRotateOption, '', s.autoRotate, s.setAutoRotate),
+        _divider(),
+        _switchTile(context, Symbols.fullscreen_rounded,
+                t.autoFullscreenOption, '', s.autoFullscreen,
+                s.setAutoFullscreen),
+        _divider(),
+        _switchTile(context, Symbols.screen_lock_landscape_rounded,
+          t.keepScreenOnOption, '',
+          s.keepScreenOn && s.preventScreenLock, (v) {
+        // keepScreenOn stays on so the in-player toggle keeps working
+        s.setKeepScreenOn(true);
+        s.setPreventScreenLock(v);
+      }),
+        _divider(),
+        _switchTile(context, Symbols.brightness_4_rounded,
+                t.reduceBrightnessOption, '',
+                s.reduceBrightnessOnPause,
+                s.setReduceBrightnessOnPause),
+      ]),
+      label(t.controlSection),
+      _card(context, [
+        _choiceTile(context, Symbols.timeline_rounded,
+                t.seekDurationOption,
+                '${s.doubleTapSeekSeconds} s',
+                () => showSeekSecondsPicker(context, s)),
+        _divider(),
+        _switchTile(context, Symbols.image_rounded,
+                t.seekPreviewOption, '', s.showSeekPreview,
+                s.setShowSeekPreview),
+        _divider(),
+        _switchTile(context, Symbols.timer_rounded,
+                t.seekTimeOption, '', s.showSeekTime,
+                s.setShowSeekTime),
+        _divider(),
+        _switchTile(context, Symbols.volume_up_rounded,
                 t.volumeKeysSeekOption, '', s.volumeKeysSeek,
                 s.setVolumeKeysSeek),
-            _divider(),
-            _switchTile(context, Symbols.keyboard_rounded,
+        _divider(),
+        _switchTile(context, Symbols.keyboard_rounded,
                 t.keyboardSupportOption, '', s.keyboardSupport,
                 s.setKeyboardSupport),
-            _divider(),
-            _switchTile(context, Symbols.gamepad_rounded,
+        _divider(),
+        _switchTile(context, Symbols.gamepad_rounded,
                 t.gamepadSupportOption, '', s.gamepadSupport,
                 s.setGamepadSupport),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.advancedSection,
-        icon: Symbols.settings_rounded,
-        id: 109,
-        first: false,
-        last: true,
-        builder: () => Column(children: [
-            _choiceTile(context, Symbols.memory_rounded,
+      ]),
+      label(t.uiSection),
+      _card(context, [
+        _switchTile(context, Symbols.visibility_off_rounded,
+                t.autoHideControlsOption, '', s.autoHideControls,
+                s.setAutoHideControls),
+        if (s.autoHideControls) ...[
+              _divider(),
+              _choiceTile(context, Symbols.timer_rounded,
+                  t.hideDelayOption, '${s.controlsHideSeconds} s',
+                  () => showHideDelayPicker(context, s)),
+            ],
+        _divider(),
+        _switchTile(context, Symbols.timer_off_rounded,
+                t.showRemainingTimeOption, '', s.showRemainingTime,
+                s.setShowRemainingTime),
+        _divider(),
+        _switchTile(context, Symbols.timer_rounded,
+                t.showElapsedTimeOption, '', s.showElapsedTime,
+                s.setShowElapsedTime),
+        _divider(),
+        _switchTile(context, Symbols.title_rounded,
+                t.showVideoTitleOption, '', s.showVideoTitle,
+                s.setShowVideoTitle),
+        _divider(),
+        _switchTile(context, Symbols.battery_full_rounded,
+                t.showBatteryOption, '', s.showBattery,
+                s.setShowBattery),
+        _divider(),
+        _switchTile(context, Symbols.schedule_rounded,
+                t.showClockOption, '', s.showClock, s.setShowClock),
+      ]),
+      label(t.advancedSection),
+      _card(context, [
+        _choiceTile(context, Symbols.memory_rounded,
                 t.decoderModeOption, hwDecoderName(s.hwDecoderMode, t),
                 () => _showDecoderPicker(context, s)),
-            _divider(),
-            _switchTile(context, Symbols.auto_fix_high_rounded,
+        _divider(),
+        _switchTile(context, Symbols.auto_fix_high_rounded,
                 t.fallbackSoftwareOption, '', s.fallbackToSoftware,
                 s.setFallbackToSoftware),
-            _divider(),
-            _switchTile(context, Symbols.speed_rounded,
+        _divider(),
+        _switchTile(context, Symbols.speed_rounded,
                 t.lowLatencyOption, '', s.lowLatencyPlayback,
                 s.setLowLatencyPlayback),
-            _divider(),
-            _switchTile(context, Symbols.video_stable_rounded,
+        _divider(),
+        _switchTile(context, Symbols.video_stable_rounded,
                 t.frameDroppingOption, '', s.frameDropping,
                 s.setFrameDropping),
-            _divider(),
-            _switchTile(context, Symbols.video_settings_rounded,
+        _divider(),
+        _switchTile(context, Symbols.video_settings_rounded,
                 t.vsyncOption, '', s.vsync, s.setVsync),
-            _divider(),
-            _switchTile(context, Symbols.bug_report_rounded,
+        _divider(),
+        _switchTile(context, Symbols.bug_report_rounded,
                 t.loggingOption, '', s.loggingEnabled,
                 s.setLoggingEnabled),
-            _divider(),
-            _switchTile(context, Symbols.info_rounded,
+        _divider(),
+        _switchTile(context, Symbols.info_rounded,
                 t.showVideoInfoOption, '', s.showVideoInfo,
                 s.setShowVideoInfo),
-          ]),
-      ),
+      ]),
     ];
   }
 
   List<Widget> _groupBody2(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+    Widget label(String title) => Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 12, 8),
+          child: Text(title,
+              style: TextStyle(
+                  color: cs.primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700)),
+        );
+
     return [
-      _foldGroupRow(
-        context,
-        title: t.audioGeneralSection,
-        icon: Symbols.volume_up_rounded,
-        id: 4,
-        first: true,
-        last: false,
-        builder: () => Column(children: [
-            _choiceTile(context, Symbols.volume_up_rounded,
+      label(t.audioGeneralSection),
+      _card(context, [
+        _choiceTile(context, Symbols.volume_up_rounded,
                 t.audioBoostOption, '${s.defaultAudioBoost.round()}%',
                 () => showBoostDialog(context, s)),
-            _divider(),
-            ValueSettingTile(
-          title: t.audioBalanceOption,
-          icon: Icons.balance_rounded,
-          value: s.audioBalance,
-          min: -1.0,
-          max: 1.0,
-          step: 0.1,
-          defaultValue: 0,
-          format: (v) => v.toStringAsFixed(1),
-          onChanged: (v) => s.setAudioBalance(v)),
-            _divider(),
-            _switchTile(context, Symbols.volume_up_rounded,
+        _switchTile(context, Symbols.volume_up_rounded,
                 t.rememberVolumeOption, '',
                 s.rememberVolumePerVideo, s.setRememberVolumePerVideo),
-            _divider(),
-            _switchTile(context, Symbols.restart_alt_rounded,
+        if (s.rememberVolumePerVideo) _switchTile(context, Symbols.restart_alt_rounded,
                 t.resetVolumeOption, '', s.resetVolumePerVideo,
                 s.setResetVolumePerVideo),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.audioOutputSection,
-        icon: Symbols.speaker_rounded,
-        id: 5,
-        first: false,
-        last: false,
-        builder: () => Column(children: [
-            _choiceTile(context, Symbols.speaker_rounded,
-                t.audioOutputModeOption,
-                audioModeName(s.audioOutputMode, t),
-                () => _showAudioModePicker(context, s)),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.audioTracksSection,
-        icon: Symbols.playlist_play_rounded,
-        id: 6,
-        first: false,
-        last: false,
-        builder: () => Column(children: [
-            _choiceTile(context, Symbols.language_rounded,
+        _choiceTile(context, Symbols.language_rounded,
                 t.preferredAudioLanguageOption,
                 langName(s.preferredAudioLanguage),
                 () => showAudioLanguagePicker(context, s)),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.equalizerSection,
-        icon: Symbols.equalizer_rounded,
-        id: 7,
-        first: false,
-        last: false,
-        builder: () => Column(children: [
-            _switchTile(context, Symbols.equalizer_rounded,
-                t.equalizerEnabledOption, '', s.equalizerPreset != 'off',
-                (v) => s.setEqualizerPreset(v ? 'custom' : 'off')),
-            if (s.equalizerPreset != 'off') ...[
-              _divider(),
-              _choiceTile(context, Symbols.tune_rounded,
-                  t.openEqualizerOption, t.equalizerBandsSubtitle,
-                  () => _showEqualizerDialog(context, s)),
-            ],
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.audioSyncSection,
-        icon: Symbols.timeline_rounded,
-        id: 8,
-        first: false,
-        last: false,
-        builder: () => Column(children: [
-            ValueSettingTile(
+        ValueSettingTile(
           title: t.audioDelayOption,
           icon: Icons.timer_rounded,
           value: s.audioDelayMs.toDouble(),
@@ -1210,66 +1145,73 @@ class _SettingsScreenState extends State<SettingsScreen> {
           defaultValue: 0,
           format: (v) => '${v.toInt()} ms',
           onChanged: (v) => s.setAudioDelayMs(v.toInt())),
-            _divider(),
-            Center(
-              child: TextButton.icon(
-                onPressed: () => s.setAudioDelayMs(0),
-                icon: Icon(Symbols.restart_alt_rounded,
-                    color: cs.primary),
-                label: Text(t.resetButton,
-                    style: TextStyle(color: cs.primary)),
-              ),
-            ),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.audioProcessingSection,
-        icon: Symbols.hearing_rounded,
-        id: 9,
-        first: false,
-        last: true,
-        builder: () => Column(children: [
-            _switchTile(context, Symbols.surround_sound_rounded,
+      ]),
+      label(t.audioOutputSection),
+      _card(context, [
+        _choiceTile(context, Symbols.speaker_rounded,
+                t.audioOutputModeOption,
+                audioModeName(s.audioOutputMode, t),
+                () => _showAudioModePicker(context, s)),
+        if (s.audioOutputMode != 'surround') _switchTile(context, Symbols.surround_sound_rounded,
                 t.surroundSoundOption, t.surroundSoundSubtitle,
                 s.surroundSound, s.setSurroundSound),
-            _divider(),
-            _switchTile(context, Symbols.equalizer_rounded,
+        ValueSettingTile(
+          title: t.audioBalanceOption,
+          icon: Icons.balance_rounded,
+          value: s.audioBalance,
+          min: -1.0,
+          max: 1.0,
+          step: 0.1,
+          defaultValue: 0,
+          format: (v) => v.toStringAsFixed(1),
+          onChanged: (v) => s.setAudioBalance(v)),
+        _switchTile(context, Symbols.equalizer_rounded,
                 t.bassBoostOption, t.bassBoostSubtitle, s.bassBoost,
                 s.setBassBoost),
-          ]),
-      ),
+        _switchTile(context, Symbols.graphic_eq_rounded,
+          t.normalizeVolumeLabel, t.normalizeVolumeDesc, s.normalizeVolume, s.setNormalizeVolume),
+        _switchTile(context, Symbols.volume_up_rounded,
+          t.replayGainLabel, t.replayGainDesc, s.replayGain, s.setReplayGain),
+        _switchTile(context, Symbols.fast_forward_rounded,
+          t.skipSilenceLabel, t.skipSilenceDesc, s.skipSilence, s.setSkipSilence),
+      ]),
+      label(t.equalizerSection),
+      _card(context, [
+        _switchTile(context, Symbols.equalizer_rounded,
+                t.equalizerEnabledOption, '', s.equalizerPreset != 'off',
+                (v) => s.setEqualizerPreset(v ? 'custom' : 'off')),
+        if (s.equalizerPreset != 'off') ...[
+              
+              _choiceTile(context, Symbols.tune_rounded,
+                  t.openEqualizerOption, t.equalizerBandsSubtitle,
+                  () => _showEqualizerDialog(context, s)),
+            ],
+      ]),
     ];
   }
 
   List<Widget> _groupBody3(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
     final sub = s.subtitleSettings;
-    return [
-      _foldGroupRow(
-        context,
-        title: t.subAppearanceSection,
-        icon: Symbols.palette_rounded,
-        id: 0,
-        first: true,
-        last: false,
-        builder: () => Column(children: [
-            _fontSection(context, s, sub),
-            const SizedBox(height: 12),
-            _colorSection(context, s, sub),
-            const SizedBox(height: 12),
-            _effectsSection(context, s, sub),
-            const SizedBox(height: 12),
-            if (sub.bgOpacity > 0) _bgSection(context, s, sub),
-            const SizedBox(height: 12),
-            _switchTile(
+    final names = [
+      _subLabel(context, 'النص', 'Text', 'Texte'),
+      _subLabel(context, 'الألوان', 'Colors', 'Couleurs'),
+      _subLabel(context, 'الحدود والظل', 'Outline', 'Contour'),
+      t.subPositionSection,
+      _subLabel(context, 'العرض', 'Display', 'Affichage'),
+      _subLabel(context, 'الملفات', 'Files', 'Fichiers'),
+      t.subCompatibilitySection,
+    ];
+    final tabs = <List<Widget>>[
+      <Widget>[
+        _fontSection(context, s, sub),
+        _switchTile(
                 context,
                 Symbols.format_italic_rounded,
                 t.italicOption,
                 t.italicSubtitle,
                 s.subtitleItalic,
                 s.setSubtitleItalic),
-            const Divider(height: 1),
-            Padding(
+        Padding(
               padding: const EdgeInsets.only(bottom: 8.0),
               child: Center(
                 child: TextButton.icon(
@@ -1313,32 +1255,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.subPositionSection,
-        icon: Symbols.open_with_rounded,
-        id: 1,
-        first: false,
-        last: false,
-        builder: () => Column(children: [
-            _positionSection(context, s, sub),
-            const SizedBox(height: 12),
-            _switchTile(
-                context,
-                Symbols.format_textdirection_r_to_l_rounded,
-                t.textDirectionOption,
-                sub.alignment == SubtitleAlignment.right
-                    ? t.textDirectionRTL
-                    : t.textDirectionLTR,
-                sub.alignment == SubtitleAlignment.right,
-                (v) => s.updateSubtitleSettings(sub.copyWith(
-                    alignment: v
-                        ? SubtitleAlignment.right
-                        : SubtitleAlignment.left))),
-            const Divider(height: 1),
-            Padding(
+      ],
+      <Widget>[
+        _colorSection(context, s, sub),
+        if (sub.bgOpacity > 0) _bgSection(context, s, sub),
+      ],
+      <Widget>[
+        _effectsSection(context, s, sub),
+      ],
+      <Widget>[
+        _positionSection(context, s, sub),
+        _alignmentChips(context, s, sub, t),
+        Padding(
               padding: const EdgeInsets.only(bottom: 8.0),
               child: Center(
                 child: TextButton.icon(
@@ -1361,84 +1289,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.subBehaviorSection,
-        icon: Symbols.settings_rounded,
-        id: 2,
-        first: false,
-        last: false,
-        builder: () => Column(children: [
-            _switchTile(
+      ],
+      <Widget>[
+        _switchTile(
                 context,
                 Symbols.subtitles_rounded,
                 t.autoShowSubtitlesOption,
                 t.autoShowSubtitlesSubtitle,
                 s.showSubtitlesByDefault,
                 s.setShowSubtitlesByDefault),
-            _divider(),
-            _switchTile(
-                context,
-                Symbols.subtitles_off_rounded,
-                StreamStrings.of(context).externalSubtitlesOption,
-                StreamStrings.of(context).externalSubtitlesHint,
-                s.externalSubtitlesEnabled,
-                s.setExternalSubtitlesEnabled),
-            _divider(),
-            _switchTile(
-                context,
-                Symbols.link_rounded,
-                StreamStrings.of(context).actAutoPairTitle,
-                StreamStrings.of(context).actAutoPairHint,
-                s.autoPairSubtitles,
-                s.setAutoPairSubtitles),
-            _divider(),
-            _choiceTile(
-                context,
-                Symbols.folder_open_rounded,
-                t.subtitleFolderOption,
-                s.subtitleFolder.isEmpty ? '---' : s.subtitleFolder,
-                () async {
-              final uri = await FilePicker.pickDirectory();
-              if (uri == null) return;
-              s.setSubtitleFolder(uri.toString());
-            }),
-            _divider(),
-            _choiceTile(
-                context,
-                Symbols.text_fields_rounded,
-                t.subtitleEncodingOption,
-                s.subtitleEncoding,
-                () => showEncodingPicker(context, s)),
-            _divider(),
-            _choiceTile(
+        _choiceTile(
                 context,
                 Symbols.language_rounded,
                 t.preferredSubtitleLanguageOption,
                 langName(s.preferredSubtitleLanguage),
                 () => showSubtitleLanguagePicker(context, s)),
-            _divider(),
-            _choiceTile(
+        _choiceTile(
                 context,
                 Symbols.timeline_rounded,
                 t.defaultSyncOption,
                 '${s.defaultSubtitleSync.toStringAsFixed(1)} s',
                 () => showSyncDialog(context, s)),
-            _divider(),
-            _choiceTile(
-                context,
-                Symbols.vpn_key_rounded,
-                t.openSubtitlesApiKeyOption,
-                s.openSubtitlesApiKey.isEmpty
-                    ? t.openSubtitlesApiKeyNotSet
-                    : t.openSubtitlesApiKeySet,
-                () => showOpenSubtitlesApiKeyDialog(context, s)),
-            const SizedBox(height: 12),
-            _behaviorSection(context, s, sub),
-            const Divider(height: 1),
-            Padding(
+        _behaviorSection(context, s, sub),
+        Padding(
               padding: const EdgeInsets.only(bottom: 8.0),
               child: Center(
                 child: TextButton.icon(
@@ -1460,19 +1333,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
-          ]),
-      ),
-      _foldGroupRow(
-        context,
-        title: t.subCompatibilitySection,
-        icon: Symbols.tune_rounded,
-        id: 3,
-        first: false,
-        last: true,
-        builder: () => Column(children: [
-            _renderingSection(context, s, sub),
-            const Divider(height: 1),
-            Padding(
+      ],
+      <Widget>[
+        _switchTile(
+                context,
+                Symbols.subtitles_off_rounded,
+                StreamStrings.of(context).externalSubtitlesOption,
+                StreamStrings.of(context).externalSubtitlesHint,
+                s.externalSubtitlesEnabled,
+                s.setExternalSubtitlesEnabled),
+        _switchTile(
+                context,
+                Symbols.link_rounded,
+                StreamStrings.of(context).actAutoPairTitle,
+                StreamStrings.of(context).actAutoPairHint,
+                s.autoPairSubtitles,
+                s.setAutoPairSubtitles),
+        _choiceTile(
+                context,
+                Symbols.folder_open_rounded,
+                t.subtitleFolderOption,
+                s.subtitleFolder.isEmpty ? '---' : s.subtitleFolder,
+                () async {
+              final uri = await FilePicker.pickDirectory();
+              if (uri == null) return;
+              s.setSubtitleFolder(uri.toString());
+            }),
+        _choiceTile(
+                context,
+                Symbols.text_fields_rounded,
+                t.subtitleEncodingOption,
+                s.subtitleEncoding,
+                () => showEncodingPicker(context, s)),
+        _choiceTile(
+                context,
+                Symbols.vpn_key_rounded,
+                t.openSubtitlesApiKeyOption,
+                s.openSubtitlesApiKey.isEmpty
+                    ? t.openSubtitlesApiKeyNotSet
+                    : t.openSubtitlesApiKeySet,
+                () => showOpenSubtitlesApiKeyDialog(context, s)),
+      ],
+      <Widget>[
+        _renderingSection(context, s, sub),
+        Padding(
               padding: const EdgeInsets.only(bottom: 8.0),
               child: Center(
                 child: TextButton.icon(
@@ -1495,9 +1399,106 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
-          ]),
+      ],
+    ];
+
+    return [
+      _presetChips(context, s, sub),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (var i = 0; i < names.length; i++)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 6),
+              child: ChoiceChip(
+                label: Text(names[i]),
+                selected: _subTab == i,
+                showCheckmark: false,
+                shape: const StadiumBorder(),
+                onSelected: (_) => setState(() => _subTab = i),
+              ),
+            ),
+        ]),
+      ),
+      const SizedBox(height: 8),
+      Material(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(28),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(children: tabs[_subTab]),
+        ),
       ),
     ];
+  }
+
+  String _subLabel(BuildContext context, String ar, String en, String fr) {
+    switch (Localizations.localeOf(context).languageCode) {
+      case 'ar':
+        return ar;
+      case 'fr':
+        return fr;
+      default:
+        return en;
+    }
+  }
+
+  Widget _presetChips(
+      BuildContext context, SettingsProvider s, SubtitleSettings sub) {
+    // Each preset sets the same four properties, so presets never stack.
+    SubtitleSettings preset(
+            {Color color = const Color(0xFFFFFFFF),
+            double size = 30,
+            double bg = 0,
+            double outline = 2}) =>
+        sub.copyWith(
+          textColor: color,
+          fontSize: size,
+          bgOpacity: bg,
+          bgColor: const Color(0xFF000000),
+          outlineColor: const Color(0xFF000000),
+          outlineWidth: outline,
+        );
+    final presets = <(String, SubtitleSettings)>[
+      (_subLabel(context, 'كلاسيكي', 'Classic', 'Classique'), preset()),
+      (_subLabel(context, 'أصفر', 'Yellow', 'Jaune'),
+          preset(color: const Color(0xFFFFE45C))),
+      (_subLabel(context, 'بخلفية', 'Boxed', 'Encadré'),
+          preset(bg: 0.65, outline: 0)),
+      (_subLabel(context, 'كبير', 'Large', 'Grand'), preset(size: 42)),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(spacing: 8, children: [
+        for (final (name, value) in presets)
+          ActionChip(
+            avatar: const Icon(Symbols.auto_awesome_rounded, size: 18),
+            label: Text(name),
+            onPressed: () => s.updateSubtitleSettings(value),
+          ),
+      ]),
+    );
+  }
+
+  Widget _alignmentChips(BuildContext context, SettingsProvider s,
+      SubtitleSettings sub, AppLocalizations t) {
+    const values = [
+      SubtitleAlignment.right,
+      SubtitleAlignment.center,
+      SubtitleAlignment.left,
+    ];
+    return _chipsRow(
+        context,
+        _subLabel(context, 'المحاذاة', 'Alignment', 'Alignement'),
+        [
+          _subLabel(context, 'يمين', 'Right', 'Droite'),
+          t.positionCenter,
+          _subLabel(context, 'يسار', 'Left', 'Gauche'),
+        ],
+        values.indexOf(sub.alignment),
+        (i) =>
+            s.updateSubtitleSettings(sub.copyWith(alignment: values[i])));
   }
 
   List<Widget> _groupBody4(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
