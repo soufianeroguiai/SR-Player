@@ -1,3 +1,4 @@
+import '../../widgets/value_setting_tile.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -61,28 +62,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return t.trashItemCountShort(count);
   }
 
-  ThemeMode _nextThemeMode(ThemeMode current) {
-    switch (current) {
-      case ThemeMode.system:
-        return ThemeMode.dark;
-      case ThemeMode.dark:
-        return ThemeMode.light;
-      case ThemeMode.light:
-        return ThemeMode.system;
-    }
-  }
-
-  IconData _themeModeIcon(ThemeMode mode) {
-    switch (mode) {
-      case ThemeMode.system:
-        return Symbols.brightness_auto_rounded;
-      case ThemeMode.dark:
-        return Symbols.dark_mode_rounded;
-      case ThemeMode.light:
-        return Symbols.light_mode_rounded;
-    }
-  }
-
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
   int _group = -1;
@@ -97,7 +76,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     (group: 1, id: 100, title: (t) => t.playbackSection),
     (group: 1, id: 101, title: (t) => t.speedSection),
     (group: 1, id: 102, title: (t) => t.videoDisplaySection),
-    (group: 1, id: 103, title: (t) => t.gesturesSection),
+    (group: 7, id: 103, title: (t) => t.gesturesSection),
     (group: 1, id: 104, title: (t) => t.seekSection),
     (group: 1, id: 105, title: (t) => t.uiSection),
     (group: 1, id: 106, title: (t) => t.playlistSection),
@@ -141,6 +120,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Symbols.video_library_rounded,
     Symbols.storage_rounded,
     Symbols.backup_rounded,
+    Symbols.swipe_rounded,
   ];
 
   String _groupTitle(int g, AppLocalizations t) {
@@ -157,6 +137,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return t.librarySection;
       case 5:
         return t.storageSection;
+      case 7:
+        return t.gesturesSection;
       default:
         return t.backupSection;
     }
@@ -194,6 +176,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return _groupBody4(context, s, cs, t);
       case 5:
         return _groupBody5(context, s, cs, t);
+      case 7:
+        return _gesturesBody(context, s);
       default:
         return _groupBody6(context, s, cs, t);
     }
@@ -210,66 +194,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           width: 48,
           height: 48,
           child: Icon(icon, size: 22, color: cs.onSecondaryContainer),
-        ),
-      ),
-    );
-  }
-
-  Widget _sectionLabel(ColorScheme cs, String title) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 12, 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          color: cs.primary,
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.2,
-        ),
-      ),
-    );
-  }
-
-  Widget _quickTile(ColorScheme cs, IconData icon, String label, bool on,
-      VoidCallback onTap) {
-    return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(on ? 30 : 20)),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeOutCubic,
-            height: 96,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: on ? cs.primary : cs.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(on ? 30 : 20),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(icon,
-                    size: 24,
-                    fill: on ? 1 : 0,
-                    color: on ? cs.onPrimary : cs.onSurfaceVariant),
-                Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.2,
-                    fontWeight: FontWeight.w600,
-                    color: on ? cs.onPrimary : cs.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );
@@ -348,11 +272,111 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  List<Widget> _hubTiles(
+      ColorScheme cs, SettingsProvider s, AppLocalizations t) {
+    Widget tile(int g, Color bg, Color fg, StarBorder shape,
+        {bool wide = false}) {
+      final subtitle = _groupSubtitle(g, s, t);
+      final icon = Container(
+        width: 52,
+        height: 52,
+        decoration: ShapeDecoration(color: fg, shape: shape),
+        child: Icon(_groupIcons[g], size: 26, color: bg),
+      );
+      final labels = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(_groupTitle(g, t),
+              style: TextStyle(
+                  color: fg, fontSize: 17, fontWeight: FontWeight.w700)),
+          if (subtitle != null && subtitle.isNotEmpty)
+            Text(subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: fg, fontSize: 12.5)),
+        ],
+      );
+      return Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(32),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => setState(() {
+            _group = g;
+            _openSection = -1;
+          }),
+          child: Container(
+            constraints: BoxConstraints(minHeight: wide ? 96 : 140),
+            padding: const EdgeInsets.all(16),
+            child: wide
+                ? Row(children: [
+                    icon,
+                    const SizedBox(width: 14),
+                    Expanded(child: labels),
+                  ])
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [icon, const SizedBox(height: 12), labels],
+                  ),
+          ),
+        ),
+      );
+    }
+
+    Widget pair(Widget a, Widget b) => IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: a),
+              const SizedBox(width: 10),
+              Expanded(child: b),
+            ],
+          ),
+        );
+
+    const cookie = StarBorder(
+        points: 9,
+        innerRadiusRatio: 0.82,
+        pointRounding: 0.5,
+        valleyRounding: 0.3);
+    const clover = StarBorder(
+        points: 4,
+        innerRadiusRatio: 0.65,
+        pointRounding: 0.8,
+        valleyRounding: 0.2);
+    const sunny = StarBorder(
+        points: 8,
+        innerRadiusRatio: 0.75,
+        pointRounding: 0.3,
+        valleyRounding: 0.3);
+
+    return [
+      tile(1, cs.primary, cs.onPrimary, cookie, wide: true),
+      const SizedBox(height: 10),
+      pair(
+        tile(3, cs.primaryContainer, cs.onPrimaryContainer, clover),
+        tile(2, cs.tertiaryContainer, cs.onTertiaryContainer, sunny),
+      ),
+      const SizedBox(height: 10),
+      pair(
+        tile(7, cs.secondaryContainer, cs.onSecondaryContainer, sunny),
+        tile(0, cs.secondaryContainer, cs.onSecondaryContainer, cookie),
+      ),
+      const SizedBox(height: 10),
+      pair(
+        tile(4, cs.surfaceContainerHigh, cs.onSurface, cookie),
+        tile(5, cs.surfaceContainerHigh, cs.onSurface, clover),
+      ),
+      const SizedBox(height: 10),
+      tile(6, cs.surfaceContainerHigh, cs.onSurface, clover, wide: true),
+    ];
+  }
+
   Widget _buildMainPage(BuildContext context, SettingsProvider s,
       ColorScheme cs, AppLocalizations t) {
     final q = _query.trim().toLowerCase();
-    final mode = s.themeMode;
-    final isHighlight = mode != ThemeMode.light;
 
     final searchField = Material(
       color: cs.surfaceContainerHigh,
@@ -432,60 +456,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     } else {
       content = [
-        Row(
-          children: [
-            _quickTile(
-              cs,
-              _themeModeIcon(mode),
-              themeName(mode, t),
-              isHighlight,
-              () => s.setThemeMode(_nextThemeMode(mode)),
-            ),
-            const SizedBox(width: 8),
-            _quickTile(cs, Symbols.play_arrow_rounded, t.autoPlayOption,
-                s.autoPlay, () => s.setAutoPlay(!s.autoPlay)),
-            const SizedBox(width: 8),
-            _quickTile(
-                cs,
-                Symbols.picture_in_picture_rounded,
-                t.autoPipOption,
-                s.autoPipOnBackground,
-                () => s.setAutoPipOnBackground(!s.autoPipOnBackground)),
-          ],
-        ),
-
-        // 1. المظهر والتخصيص
-        _sectionLabel(cs, t.generalSection),
-        ..._groupBody0(context, s, cs, t),
-
-        // 2. المشغل والفيديو
-        _sectionLabel(cs, t.playerSection),
-        ..._groupBody1(context, s, cs, t),
-
-        // 3. الإيماءات (Gestures) - قسم مستقل
-        _sectionLabel(cs, t.gesturesSection),
-        ..._gesturesBody(context, s),
-
-        // 4. الصوت
-        _sectionLabel(cs, t.audioSection),
-        ..._groupBody2(context, s, cs, t),
-
-        // 5. الترجمة
-        _sectionLabel(cs, t.subtitlesSection),
-        ..._groupBody3(context, s, cs, t),
-
-        // 6. المكتبة
-        _sectionLabel(cs, t.librarySection),
-        ..._groupBody4(context, s, cs, t),
-
-        // 7. التخزين
-        _sectionLabel(cs, t.storageSection),
-        ..._groupBody5(context, s, cs, t),
-
-        // 8. النسخ الاحتياطي
-        _sectionLabel(cs, t.backupSection),
-        ..._groupBody6(context, s, cs, t),
-
+        ..._hubTiles(cs, s, t),
         const SizedBox(height: 24),
         FilledButton.tonalIcon(
           onPressed: () => _confirmReset(context, s),
@@ -1154,14 +1125,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 t.audioBoostOption, '${s.defaultAudioBoost.round()}%',
                 () => showBoostDialog(context, s)),
             _divider(),
-            _sliderRow(
-                context,
-                t.audioBalanceOption,
-                s.audioBalance,
-                -1.0,
-                1.0,
-                s.audioBalance.toStringAsFixed(1),
-                (v) => s.setAudioBalance(v)),
+            ValueSettingTile(
+          title: t.audioBalanceOption,
+          icon: Icons.balance_rounded,
+          value: s.audioBalance,
+          min: -1.0,
+          max: 1.0,
+          step: 0.1,
+          defaultValue: 0,
+          format: (v) => v.toStringAsFixed(1),
+          onChanged: (v) => s.setAudioBalance(v)),
             _divider(),
             _switchTile(context, Symbols.volume_up_rounded,
                 t.rememberVolumeOption, '',
@@ -1227,14 +1200,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         first: false,
         last: false,
         builder: () => Column(children: [
-            _sliderRow(
-                context,
-                t.audioDelayOption,
-                s.audioDelayMs.toDouble(),
-                -5000,
-                5000,
-                '${s.audioDelayMs} ms',
-                (v) => s.setAudioDelayMs(v.toInt())),
+            ValueSettingTile(
+          title: t.audioDelayOption,
+          icon: Icons.timer_rounded,
+          value: s.audioDelayMs.toDouble(),
+          min: -5000,
+          max: 5000,
+          step: 50,
+          defaultValue: 0,
+          format: (v) => '${v.toInt()} ms',
+          onChanged: (v) => s.setAudioDelayMs(v.toInt())),
             _divider(),
             Center(
               child: TextButton.icon(
@@ -1284,7 +1259,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 12),
             _effectsSection(context, s, sub),
             const SizedBox(height: 12),
-            _bgSection(context, s, sub),
+            if (sub.bgOpacity > 0) _bgSection(context, s, sub),
             const SizedBox(height: 12),
             _switchTile(
                 context,
@@ -1830,73 +1805,73 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _choiceTile(context, Symbols.font_download_rounded, t.fontFamilyOption,
           sub.fontFamily, () => showFontPicker(context, s)),
       const SizedBox(height: 8),
-      _sliderRow(
-          context,
-          t.subScaleOption,
-          sub.subtitleScale,
-          0.5,
-          3.0,
-          '${sub.subtitleScale.toStringAsFixed(1)}x',
-          (v) => s.updateSubtitleSettings(sub.copyWith(subtitleScale: v))),
+      ValueSettingTile(
+          title: t.subScaleOption,
+          icon: Icons.zoom_in_rounded,
+          value: sub.subtitleScale,
+          min: 0.5,
+          max: 3.0,
+          step: 0.1,
+          defaultValue: 1,
+          format: (v) => '${v.toStringAsFixed(1)}x',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(subtitleScale: v))),
       const SizedBox(height: 8),
-      _sliderRow(
-          context,
-          t.lineSpacingOption,
-          sub.lineSpacing,
-          0.8,
-          2.0,
-          '${sub.lineSpacing.toStringAsFixed(1)}x',
-          (v) => s.updateSubtitleSettings(sub.copyWith(lineSpacing: v))),
+      ValueSettingTile(
+          title: t.lineSpacingOption,
+          icon: Icons.format_line_spacing_rounded,
+          value: sub.lineSpacing,
+          min: 0.8,
+          max: 2.0,
+          step: 0.1,
+          defaultValue: 1,
+          format: (v) => '${v.toStringAsFixed(1)}x',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(lineSpacing: v))),
       const SizedBox(height: 8),
-      _sliderRow(
-          context,
-          t.maxLinesOption,
-          sub.maxLines.toDouble(),
-          1,
-          6,
-          '${sub.maxLines}',
-          (v) => s.updateSubtitleSettings(sub.copyWith(maxLines: v.toInt()))),
+      _chipsRow(context, t.maxLinesOption, const ['1', '2', '3', '4', '5', '6'],
+          sub.maxLines - 1,
+          (i) => s.updateSubtitleSettings(sub.copyWith(maxLines: i + 1))),
       const SizedBox(height: 8),
       _switchTile(context, Symbols.wrap_text_rounded, t.wrapTextOption,
           t.wrapTextSubtitle, sub.autoWrap,
           (v) => s.updateSubtitleSettings(sub.copyWith(autoWrap: v))),
       const SizedBox(height: 8),
-      _sliderRow(
-          context,
-          t.letterSpacingOption,
-          sub.letterSpacing,
-          -2,
-          10,
-          sub.letterSpacing.toStringAsFixed(1),
-          (v) => s.updateSubtitleSettings(sub.copyWith(letterSpacing: v))),
+      ValueSettingTile(
+          title: t.letterSpacingOption,
+          icon: Icons.text_fields_rounded,
+          value: sub.letterSpacing,
+          min: -2,
+          max: 10,
+          step: 0.5,
+          defaultValue: 0,
+          format: (v) => v.toStringAsFixed(1),
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(letterSpacing: v))),
       const SizedBox(height: 8),
-      _sliderRow(
-          context,
-          t.wordSpacingOption,
-          sub.wordSpacing,
-          -5,
-          20,
-          sub.wordSpacing.toStringAsFixed(1),
-          (v) => s.updateSubtitleSettings(sub.copyWith(wordSpacing: v))),
+      ValueSettingTile(
+          title: t.wordSpacingOption,
+          icon: Icons.space_bar_rounded,
+          value: sub.wordSpacing,
+          min: -5,
+          max: 20,
+          step: 0.5,
+          defaultValue: 0,
+          format: (v) => v.toStringAsFixed(1),
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(wordSpacing: v))),
       const SizedBox(height: 8),
-      _sliderRow(
-          context,
-          t.fontWeightOption,
-          sub.fontWeightIndex.toDouble(),
-          0,
-          3,
-          _fontWeightName(sub.fontWeightIndex, t),
-          (v) =>
-              s.updateSubtitleSettings(sub.copyWith(fontWeightIndex: v.toInt()))),
+      _chipsRow(context, t.fontWeightOption,
+          [for (var i = 0; i < 4; i++) _fontWeightName(i, t)],
+          sub.fontWeightIndex,
+          (i) => s.updateSubtitleSettings(sub.copyWith(fontWeightIndex: i))),
       const SizedBox(height: 8),
-      _sliderRow(
-          context,
-          t.textOpacityOption,
-          sub.textOpacity,
-          0.1,
-          1.0,
-          '${(sub.textOpacity * 100).toInt()}%',
-          (v) => s.updateSubtitleSettings(sub.copyWith(textOpacity: v))),
+      ValueSettingTile(
+          title: t.textOpacityOption,
+          icon: Icons.opacity_rounded,
+          value: sub.textOpacity,
+          min: 0.1,
+          max: 1.0,
+          step: 0.05,
+          defaultValue: 1,
+          format: (v) => '${(v * 100).toInt()}%',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(textOpacity: v))),
     ]);
   }
 
@@ -1935,23 +1910,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _colorRow(context, t.backgroundColorOption, sub.bgColor,
             (c) => s.updateSubtitleSettings(sub.copyWith(bgColor: c))),
         const SizedBox(height: 8),
-        _sliderRow(
-            context,
-            t.backgroundOpacityOption,
-            sub.bgOpacity,
-            0.1,
-            1.0,
-            '${(sub.bgOpacity * 100).toInt()}%',
-            (v) => s.updateSubtitleSettings(sub.copyWith(bgOpacity: v))),
+        ValueSettingTile(
+          title: t.backgroundOpacityOption,
+          icon: Icons.opacity_rounded,
+          value: sub.bgOpacity,
+          min: 0.1,
+          max: 1.0,
+          step: 0.05,
+          defaultValue: 0.65,
+          format: (v) => '${(v * 100).toInt()}%',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(bgOpacity: v))),
         const SizedBox(height: 8),
-        _sliderRow(
-            context,
-            t.backgroundRadiusOption,
-            sub.bgBorderRadius,
-            0,
-            20,
-            '${sub.bgBorderRadius.toInt()}',
-            (v) => s.updateSubtitleSettings(sub.copyWith(bgBorderRadius: v))),
+        ValueSettingTile(
+          title: t.backgroundRadiusOption,
+          icon: Icons.rounded_corner_rounded,
+          value: sub.bgBorderRadius,
+          min: 0,
+          max: 20,
+          step: 1,
+          defaultValue: 4,
+          format: (v) => '${v.toInt()}',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(bgBorderRadius: v))),
       ],
     ]);
   }
@@ -1973,23 +1952,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _colorRow(context, t.outlineColorOption, sub.outlineColor,
             (c) => s.updateSubtitleSettings(sub.copyWith(outlineColor: c))),
         const SizedBox(height: 8),
-        _sliderRow(
-            context,
-            t.outlineWidthOption,
-            sub.outlineWidth,
-            0.5,
-            6.0,
-            sub.outlineWidth.toStringAsFixed(1),
-            (v) => s.updateSubtitleSettings(sub.copyWith(outlineWidth: v))),
+        ValueSettingTile(
+          title: t.outlineWidthOption,
+          icon: Icons.line_weight_rounded,
+          value: sub.outlineWidth,
+          min: 0.5,
+          max: 6.0,
+          step: 0.5,
+          defaultValue: 2,
+          format: (v) => v.toStringAsFixed(1),
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(outlineWidth: v))),
         const SizedBox(height: 8),
-        _sliderRow(
-            context,
-            t.outlineScaleOption,
-            sub.outlineScale,
-            0.5,
-            3.0,
-            '${sub.outlineScale.toStringAsFixed(1)}x',
-            (v) => s.updateSubtitleSettings(sub.copyWith(outlineScale: v))),
+        ValueSettingTile(
+          title: t.outlineScaleOption,
+          icon: Icons.zoom_out_map_rounded,
+          value: sub.outlineScale,
+          min: 0.5,
+          max: 3.0,
+          step: 0.1,
+          defaultValue: 1,
+          format: (v) => '${v.toStringAsFixed(1)}x',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(outlineScale: v))),
       ],
       const SizedBox(height: 8),
       _switchTile(context, Symbols.blur_on_rounded, t.shadowSwitch,
@@ -2000,41 +1983,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _colorRow(context, t.shadowColorOption, sub.shadowColor,
             (c) => s.updateSubtitleSettings(sub.copyWith(shadowColor: c))),
         const SizedBox(height: 8),
-        _sliderRow(
-            context,
-            t.shadowOpacityOption,
-            sub.shadowOpacity,
-            0.1,
-            1.0,
-            '${(sub.shadowOpacity * 100).toInt()}%',
-            (v) => s.updateSubtitleSettings(sub.copyWith(shadowOpacity: v))),
+        ValueSettingTile(
+          title: t.shadowOpacityOption,
+          icon: Icons.opacity_rounded,
+          value: sub.shadowOpacity,
+          min: 0.1,
+          max: 1.0,
+          step: 0.05,
+          defaultValue: 0.5,
+          format: (v) => '${(v * 100).toInt()}%',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(shadowOpacity: v))),
         const SizedBox(height: 8),
-        _sliderRow(
-            context,
-            t.shadowOffsetXOption,
-            sub.shadowOffsetX,
-            -10,
-            10,
-            '${sub.shadowOffsetX.toInt()}',
-            (v) => s.updateSubtitleSettings(sub.copyWith(shadowOffsetX: v))),
+        ValueSettingTile(
+          title: t.shadowOffsetXOption,
+          icon: Icons.swap_horiz_rounded,
+          value: sub.shadowOffsetX,
+          min: -10,
+          max: 10,
+          step: 1,
+          defaultValue: 2,
+          format: (v) => '${v.toInt()}',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(shadowOffsetX: v))),
         const SizedBox(height: 8),
-        _sliderRow(
-            context,
-            t.shadowOffsetYOption,
-            sub.shadowOffsetY,
-            -10,
-            10,
-            '${sub.shadowOffsetY.toInt()}',
-            (v) => s.updateSubtitleSettings(sub.copyWith(shadowOffsetY: v))),
+        ValueSettingTile(
+          title: t.shadowOffsetYOption,
+          icon: Icons.swap_vert_rounded,
+          value: sub.shadowOffsetY,
+          min: -10,
+          max: 10,
+          step: 1,
+          defaultValue: 2,
+          format: (v) => '${v.toInt()}',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(shadowOffsetY: v))),
         const SizedBox(height: 8),
-        _sliderRow(
-            context,
-            t.shadowBlurOption,
-            sub.shadowBlurRadius,
-            0,
-            20,
-            '${sub.shadowBlurRadius.toInt()}',
-            (v) => s.updateSubtitleSettings(sub.copyWith(shadowBlurRadius: v))),
+        ValueSettingTile(
+          title: t.shadowBlurOption,
+          icon: Icons.blur_on_rounded,
+          value: sub.shadowBlurRadius,
+          min: 0,
+          max: 20,
+          step: 1,
+          defaultValue: 4,
+          format: (v) => '${v.toInt()}',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(shadowBlurRadius: v))),
       ],
     ]);
   }
@@ -2066,24 +2057,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _colorRow(context, t.backgroundBorderColorOption, sub.bgBorderColor,
             (c) => s.updateSubtitleSettings(sub.copyWith(bgBorderColor: c))),
         const SizedBox(height: 8),
-        _sliderRow(
-            context,
-            t.backgroundBorderWidthOption,
-            sub.bgBorderWidth,
-            0.5,
-            6.0,
-            sub.bgBorderWidth.toStringAsFixed(1),
-            (v) => s.updateSubtitleSettings(sub.copyWith(bgBorderWidth: v))),
+        ValueSettingTile(
+          title: t.backgroundBorderWidthOption,
+          icon: Icons.line_weight_rounded,
+          value: sub.bgBorderWidth,
+          min: 0.5,
+          max: 6.0,
+          step: 0.5,
+          defaultValue: 2,
+          format: (v) => v.toStringAsFixed(1),
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(bgBorderWidth: v))),
       ],
       const SizedBox(height: 8),
-      _sliderRow(
-          context,
-          t.backgroundPaddingOption,
-          sub.bgPadding,
-          0,
-          20,
-          '${sub.bgPadding.toInt()} px',
-          (v) => s.updateSubtitleSettings(sub.copyWith(bgPadding: v))),
+      ValueSettingTile(
+          title: t.backgroundPaddingOption,
+          icon: Icons.padding_rounded,
+          value: sub.bgPadding,
+          min: 0,
+          max: 20,
+          step: 1,
+          defaultValue: 8,
+          format: (v) => '${v.toInt()} px',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(bgPadding: v))),
     ]);
   }
 
@@ -2162,41 +2157,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
           t.positionOption, _positionName(sub.position, t),
           () => _showPositionPicker(context, s, sub)),
       const SizedBox(height: 8),
-      _sliderRow(
-          context,
-          t.bottomMarginOption,
-          sub.bottomMargin,
-          0,
-          300,
-          '${sub.bottomMargin.toInt()} px',
-          (v) => s.updateSubtitleSettings(sub.copyWith(bottomMargin: v))),
+      ValueSettingTile(
+          title: t.bottomMarginOption,
+          icon: Icons.vertical_align_bottom_rounded,
+          value: sub.bottomMargin,
+          min: 0,
+          max: 300,
+          step: 2,
+          defaultValue: 48,
+          format: (v) => '${v.toInt()} px',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(bottomMargin: v))),
       const SizedBox(height: 8),
-      _sliderRow(
-          context,
-          t.horizontalMarginOption,
-          sub.horizontalMargin,
-          0,
-          120,
-          '${sub.horizontalMargin.toInt()} px',
-          (v) => s.updateSubtitleSettings(sub.copyWith(horizontalMargin: v))),
+      ValueSettingTile(
+          title: t.horizontalMarginOption,
+          icon: Icons.swap_horiz_rounded,
+          value: sub.horizontalMargin,
+          min: 0,
+          max: 120,
+          step: 2,
+          defaultValue: 24,
+          format: (v) => '${v.toInt()} px',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(horizontalMargin: v))),
       const SizedBox(height: 8),
-      _sliderRow(
-          context,
-          t.verticalMarginOption,
-          sub.verticalMargin,
-          0,
-          120,
-          '${sub.verticalMargin.toInt()} px',
-          (v) => s.updateSubtitleSettings(sub.copyWith(verticalMargin: v))),
+      ValueSettingTile(
+          title: t.verticalMarginOption,
+          icon: Icons.swap_vert_rounded,
+          value: sub.verticalMargin,
+          min: 0,
+          max: 120,
+          step: 2,
+          defaultValue: 24,
+          format: (v) => '${v.toInt()} px',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(verticalMargin: v))),
       const SizedBox(height: 8),
-      _sliderRow(
-          context,
-          t.safeAreaPaddingOption,
-          sub.safeAreaPadding,
-          0,
-          60,
-          '${sub.safeAreaPadding.toInt()} px',
-          (v) => s.updateSubtitleSettings(sub.copyWith(safeAreaPadding: v))),
+      ValueSettingTile(
+          title: t.safeAreaPaddingOption,
+          icon: Icons.padding_rounded,
+          value: sub.safeAreaPadding,
+          min: 0,
+          max: 60,
+          step: 1,
+          defaultValue: 20,
+          format: (v) => '${v.toInt()} px',
+          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(safeAreaPadding: v))),
       const SizedBox(height: 8),
       _switchTile(
           context,
@@ -2733,6 +2736,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
             color: color, width: 32, height: 32, borderRadius: 12),
       ),
       onTap: pick,
+    );
+  }
+
+  Widget _chipsRow(BuildContext ctx, String label, List<String> options,
+      int selected, ValueChanged<int> onSelected) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          for (var i = 0; i < options.length; i++)
+            ChoiceChip(
+              label: Text(options[i]),
+              selected: i == selected,
+              shape: const StadiumBorder(),
+              onSelected: (_) => onSelected(i),
+            ),
+        ]),
+      ]),
     );
   }
 
