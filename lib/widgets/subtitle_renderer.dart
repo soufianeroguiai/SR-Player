@@ -62,6 +62,9 @@ class SubtitleRenderer extends StatefulWidget {
   final EdgeInsets safeArea;
   final bool visible;
 
+  /// Lets the player hit-test gestures against the line on screen.
+  final Key? boundsKey;
+
   const SubtitleRenderer({
     super.key,
     required this.currentEntry,
@@ -71,6 +74,7 @@ class SubtitleRenderer extends StatefulWidget {
     required this.screenSize,
     required this.safeArea,
     this.visible = true,
+    this.boundsKey,
   });
 
   @override
@@ -179,6 +183,7 @@ class _SubtitleRendererState extends State<SubtitleRenderer> {
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: layout.maxWidth),
               child: RepaintBoundary(
+                key: widget.boundsKey,
                 child: widget.settings.improveAnimation
                     ? AnimatedSwitcher(
                         duration: const Duration(milliseconds: 160),

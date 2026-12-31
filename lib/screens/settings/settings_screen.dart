@@ -870,37 +870,130 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   List<Widget> _gesturesBody(BuildContext context, SettingsProvider s) {
     final t = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    String tr(String ar, String en, String fr) => _subLabel(context, ar, en, fr);
+    Widget label(String title) => Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 12, 8),
+          child: Text(title,
+              style: TextStyle(
+                  color: cs.primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700)),
+        );
+
     return [
+      _gestureMap(context, s),
+      label(tr('السحب', 'Swipe', 'Glisser')),
       _card(context, [
-        _switchTile(context, Symbols.volume_up_rounded,
-            t.gestureVolumeOption, '', s.gestureVolume,
-            s.setGestureVolume),
-        _divider(),
+        _switchTile(context, Symbols.volume_up_rounded, t.gestureVolumeOption,
+            tr('عمودياً على يمين الشاشة', 'Vertically on the right half',
+                'Verticalement à droite'),
+            s.gestureVolume, s.setGestureVolume),
         _switchTile(context, Symbols.brightness_6_rounded,
-            t.gestureBrightnessOption, '', s.gestureBrightness,
-            s.setGestureBrightness),
-        _divider(),
-        _switchTile(context, Symbols.fast_forward_rounded,
-            t.gestureSeekOption, '', s.gestureSeek,
-            s.setGestureSeek),
-        _divider(),
-        _switchTile(context, Symbols.touch_app_rounded,
-            t.tapToPauseOption, '', s.tapToPause,
-            s.setTapToPause),
-        _divider(),
-        _switchTile(context, Symbols.double_arrow_rounded,
-            t.doubleTapOption, '', s.doubleTapSeek,
-            s.setDoubleTapSeek),
-        _divider(),
-        _switchTile(context, Symbols.speed_rounded,
-            t.longPressSpeedOption, '', s.longPressSpeed,
+            t.gestureBrightnessOption,
+            tr('عمودياً على يسار الشاشة', 'Vertically on the left half',
+                'Verticalement à gauche'),
+            s.gestureBrightness, s.setGestureBrightness),
+        _switchTile(context, Symbols.fast_forward_rounded, t.gestureSeekOption,
+            tr('أفقياً في أي مكان', 'Horizontally anywhere',
+                'Horizontalement, partout'),
+            s.gestureSeek, s.setGestureSeek),
+      ]),
+      label(tr('اللمس', 'Touch', 'Toucher')),
+      _card(context, [
+        _switchTile(context, Symbols.double_arrow_rounded, t.doubleTapOption,
+            tr('الطرفان للتقديم والإرجاع، والوسط للإيقاف والتشغيل',
+                'Sides seek, center plays or pauses',
+                'Côtés : avancer/reculer, centre : lecture/pause'),
+            s.doubleTapSeek, s.setDoubleTapSeek),
+        _choiceTile(context, Symbols.timeline_rounded, t.seekDurationOption,
+            '${s.doubleTapSeekSeconds} s',
+            () => showSeekSecondsPicker(context, s)),
+        _switchTile(
+            context,
+            Symbols.speed_rounded,
+            tr('الضغط المطول', 'Long press', 'Appui long'),
+            tr('اليمين يسرّع، واليسار يُرجع',
+                'Right half speeds up, left half rewinds',
+                'Droite : accélérer, gauche : reculer'),
+            s.longPressSpeed,
             s.setLongPressSpeed),
-        _divider(),
-        _switchTile(context, Symbols.vibration_rounded,
-            t.vibrateOnEndOption, '', s.vibrateOnEnd,
-            s.setVibrateOnEnd),
+      ]),
+      label(t.subtitlesSection),
+      _card(context, [
+        _switchTile(
+            context,
+            Symbols.format_size_rounded,
+            tr('التكبير والموضع', 'Size and position', 'Taille et position'),
+            tr('أثناء الإيقاف: القرص أو السحب بإصبعين', 'While paused: pinch or drag with two fingers', 'En pause : pincer ou glisser à deux doigts'),
+            s.subGestureResize,
+            s.setSubGestureResize),
+        _switchTile(
+            context,
+            Symbols.swap_horiz_rounded,
+            tr('التنقل بين الجمل', 'Jump between lines', 'Changer de réplique'),
+            tr('سحب أفقي على الترجمة', 'Swipe across the subtitle', 'Glisser sur le sous-titre'),
+            s.subGestureSwipe,
+            s.setSubGestureSwipe),
+        _switchTile(
+            context,
+            Symbols.sync_rounded,
+            tr('ضبط التزامن', 'Adjust timing', 'Ajuster la synchro'),
+            tr('سحب أفقي بإصبعين', 'Swipe sideways with two fingers', 'Glisser à deux doigts'),
+            s.subGestureSync,
+            s.setSubGestureSync),
+        _switchTile(
+            context,
+            Symbols.replay_rounded,
+            tr('تكرار الجملة', 'Repeat line', 'Répéter la réplique'),
+            tr('نقر مزدوج على الترجمة', 'Double tap the subtitle', 'Double appui sur le sous-titre'),
+            s.subGestureRepeat,
+            s.setSubGestureRepeat),
       ]),
     ];
+  }
+
+  /// Screen zones as the player reads them, so it stays left-to-right in Arabic.
+  Widget _gestureMap(BuildContext context, SettingsProvider s) {
+    final cs = Theme.of(context).colorScheme;
+    Widget zone(IconData icon, bool on, Color bg, Color fg) => Expanded(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 240),
+            decoration: BoxDecoration(
+              color: on ? bg : cs.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(on ? 36 : 16),
+            ),
+            child: Center(
+              child: Icon(icon,
+                  size: 30, color: on ? fg : cs.onSurfaceVariant),
+            ),
+          ),
+        );
+
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Container(
+        height: 150,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(32),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            zone(Symbols.brightness_6_rounded, s.gestureBrightness,
+                cs.tertiaryContainer, cs.onTertiaryContainer),
+            const SizedBox(width: 8),
+            zone(Symbols.swap_horiz_rounded, s.gestureSeek,
+                cs.secondaryContainer, cs.onSecondaryContainer),
+            const SizedBox(width: 8),
+            zone(Symbols.volume_up_rounded, s.gestureVolume,
+                cs.primaryContainer, cs.onPrimaryContainer),
+          ],
+        ),
+      ),
+    );
   }
 
   List<Widget> _groupBody1(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
@@ -975,6 +1068,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 s.removeVideoAfterPlayback,
                 s.setRemoveVideoAfterPlayback),
         _divider(),
+        _switchTile(context, Symbols.vibration_rounded,
+                t.vibrateOnEndOption, '', s.vibrateOnEnd, s.setVibrateOnEnd),
+        _divider(),
         _switchTile(context, Symbols.stop_rounded,
                 t.stopAfterVideoOption, '', s.stopAfterVideo,
                 s.setStopAfterVideo),
@@ -1021,11 +1117,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ]),
       label(t.controlSection),
       _card(context, [
-        _choiceTile(context, Symbols.timeline_rounded,
-                t.seekDurationOption,
-                '${s.doubleTapSeekSeconds} s',
-                () => showSeekSecondsPicker(context, s)),
-        _divider(),
         _switchTile(context, Symbols.image_rounded,
                 t.seekPreviewOption, '', s.showSeekPreview,
                 s.setShowSeekPreview),
@@ -1502,26 +1593,82 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   List<Widget> _groupBody4(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+    String tr(String ar, String en, String fr) => _subLabel(context, ar, en, fr);
+    Widget label(String title) => Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 12, 8),
+          child: Text(title,
+              style: TextStyle(
+                  color: cs.primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700)),
+        );
+
+    Widget viewRow(String title, bool grid, ValueChanged<bool> onChanged) =>
+        ListTile(
+          title: Text(title),
+          trailing: SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(
+                value: false,
+                icon: const Icon(Symbols.view_list_rounded),
+                tooltip: tr('قائمة', 'List', 'Liste'),
+              ),
+              ButtonSegment(
+                value: true,
+                icon: const Icon(Symbols.grid_view_rounded),
+                tooltip: tr('شبكة', 'Grid', 'Grille'),
+              ),
+            ],
+            selected: {grid},
+            onSelectionChanged: (v) => onChanged(v.first),
+          ),
+        );
+
     return [
+      label(tr('ترتيب الفيديوهات', 'Video sorting', 'Tri des vidéos')),
       _card(context, [
-        _choiceTile(context, Symbols.sort_rounded, t.sortByOption,
-            sortName(s.sortBy, t), () => showSortPicker(context, s)),
-        _divider(),
-        _switchTile(context, Symbols.arrow_downward_rounded,
-            t.sortDescOption, '', s.sortDesc, s.setSortDesc),
-        _divider(),
-        _switchTile(context, Symbols.grid_view_rounded,
-            t.libraryGridViewOption, '', s.libraryGridView,
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final key in const ['date', 'name', 'size', 'duration'])
+                    ChoiceChip(
+                      label: Text(sortName(key, t)),
+                      selected: s.sortBy == key,
+                      shape: const StadiumBorder(),
+                      onSelected: (_) => s.setSortBy(key),
+                    ),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: t.sortDescOption,
+                isSelected: s.sortDesc,
+                icon: const Icon(Symbols.arrow_upward_rounded),
+                selectedIcon: const Icon(Symbols.arrow_downward_rounded),
+                onPressed: () => s.setSortDesc(!s.sortDesc),
+              ),
+            ],
+          ),
+        ),
+      ]),
+      label(tr('طريقة العرض', 'View', 'Affichage')),
+      _viewPreview(cs, s.libraryGridView),
+      const SizedBox(height: 8),
+      _card(context, [
+        viewRow(tr('الفيديوهات', 'Videos', 'Vidéos'), s.libraryGridView,
             s.setLibraryGridView),
-        _divider(),
-        _switchTile(context, Symbols.grid_view_rounded,
-            t.foldersGridViewOption, '', s.foldersGridView,
+        viewRow(tr('المجلدات', 'Folders', 'Dossiers'), s.foldersGridView,
             s.setFoldersGridView),
-        _divider(),
-        _switchTile(context, Symbols.grid_view_rounded,
-            t.recentGridViewOption, '', s.recentGridView,
+        viewRow(tr('الأخيرة', 'Recent', 'Récents'), s.recentGridView,
             s.setRecentGridView),
-        _divider(),
+      ]),
+      label(tr('الخصوصية', 'Privacy', 'Confidentialité')),
+      _card(context, [
         _choiceTile(
             context,
             Symbols.visibility_off_rounded,
@@ -1533,6 +1680,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     builder: (_) => const HiddenFilesScreen()))),
       ]),
     ];
+  }
+
+  /// Sketch of how the videos tab is laid out.
+  Widget _viewPreview(ColorScheme cs, bool grid) {
+    Widget block(Color color) => Expanded(
+          child: Container(
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        );
+    Widget row() => Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: grid
+                ? [
+                    block(cs.primaryContainer),
+                    const SizedBox(width: 8),
+                    block(cs.secondaryContainer),
+                    const SizedBox(width: 8),
+                    block(cs.tertiaryContainer),
+                  ]
+                : [
+                    SizedBox(
+                      width: 56,
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [block(cs.primaryContainer)]),
+                    ),
+                    const SizedBox(width: 8),
+                    block(cs.surfaceContainerHighest),
+                  ],
+          ),
+        );
+
+    return Container(
+      height: 132,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(32),
+      ),
+      child: Column(children: [row(), const SizedBox(height: 8), row()]),
+    );
   }
 
   List<Widget> _groupBody5(BuildContext context, SettingsProvider s,

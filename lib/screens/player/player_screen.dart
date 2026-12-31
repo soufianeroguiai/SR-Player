@@ -669,6 +669,34 @@ class _PlayerScreenState extends State<PlayerScreen>
     } catch (_) {}
   }
 
+  final GlobalKey _subtitleBoundsKey = GlobalKey();
+
+  Future<void> _stepSubtitle(int direction) async {
+    final native = _player.platform;
+    if (native is! NativePlayer) return;
+    try {
+      await native.command(['sub-seek', '$direction']);
+    } catch (_) {}
+  }
+
+  /// Gesture timing change for this session; the saved default is untouched.
+  double _nudgeSubtitleSync(double delta) {
+    final value = ((_state.subtitleSync + delta) * 10).round() / 10;
+    _state.subtitleSync = value;
+    _state.notifyListeners();
+    _syncDebounce?.cancel();
+    _syncDebounce = Timer(const Duration(milliseconds: 180), () {
+      final native = _player.platform;
+      // Embedded tracks have no parsed entries, so mpv delays them itself.
+      final external = _state.lastSubtitleEntries?.isNotEmpty ?? false;
+      if (native is NativePlayer) {
+        native.setProperty('sub-delay', external ? '0' : '$value');
+      }
+      _applySubtitleSyncOffset();
+    });
+    return value;
+  }
+
   void _onSubtitleSyncChanged(double v) {
     _state.subtitleSync = v;
     _state.notifyListeners();
@@ -1526,6 +1554,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                       zoomScale: _state.zoomScale,
                       panOffset: _state.panOffset,
                       onToggleControls: _toggleControls,
+                      subtitleBoundsKey: _subtitleBoundsKey,
+                      onSubtitleStep: _stepSubtitle,
+                      onSubtitleSync: _nudgeSubtitleSync,
                       onVolumeChanged: _service.onVolumeChanged,
                       onPlayPause: () =>
                           _state.isPlaying ? _player.pause() : _player.play(),
@@ -1592,6 +1623,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                           fitMode: _state.fitMode,
                         );
                         return SubtitleRenderer(
+                          boundsKey: _subtitleBoundsKey,
                           currentEntry: SubtitleEntry(
                             start: Duration.zero,
                             end: const Duration(hours: 1),

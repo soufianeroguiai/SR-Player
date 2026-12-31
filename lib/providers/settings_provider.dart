@@ -35,6 +35,10 @@ class SettingsProvider extends ChangeNotifier {
   void setColorFormat(String v) { _colorFormat = v; notifyListeners(); _save(); }
   void setDoubleTapSeekSeconds(int v) { _doubleTapSeekSeconds = v; notifyListeners(); _save(); }
   void setUseSystemColor(bool v) { _useSystemColor = v; notifyListeners(); _save(); }
+  void setSubGestureResize(bool v) { _subGestureResize = v; notifyListeners(); _save(); }
+  void setSubGestureSwipe(bool v) { _subGestureSwipe = v; notifyListeners(); _save(); }
+  void setSubGestureSync(bool v) { _subGestureSync = v; notifyListeners(); _save(); }
+  void setSubGestureRepeat(bool v) { _subGestureRepeat = v; notifyListeners(); _save(); }
   void setPureBlack(bool v) { _pureBlack = v; notifyListeners(); _save(); }
   void setThemeSeedColor(Color c) { _themeSeedColorValue = c.toARGB32(); notifyListeners(); _save(); }
   void setControlsHideSeconds(int v) { _controlsHideSeconds = v; notifyListeners(); _save(); }
@@ -405,6 +409,14 @@ class SettingsProvider extends ChangeNotifier {
 
   bool _useSystemColor = false;
   bool get useSystemColor => _useSystemColor;
+  bool _subGestureResize = true;
+  bool get subGestureResize => _subGestureResize;
+  bool _subGestureSwipe = true;
+  bool get subGestureSwipe => _subGestureSwipe;
+  bool _subGestureSync = true;
+  bool get subGestureSync => _subGestureSync;
+  bool _subGestureRepeat = true;
+  bool get subGestureRepeat => _subGestureRepeat;
   bool _pureBlack = false;
   bool get pureBlack => _pureBlack;
   int _themeSeedColorValue = 0xFF6750A4;
@@ -545,6 +557,10 @@ class SettingsProvider extends ChangeNotifier {
     _musicGridColumns = (p.getInt('musicGridColumns') ?? 2).clamp(2, 3).toInt();
     _themeSeedColorValue = p.getInt('themeSeedColorValue') ?? 0xFF6750A4;
     _pureBlack = p.getBool('pureBlack') ?? false;
+    _subGestureResize = p.getBool('subGestureResize') ?? true;
+    _subGestureSwipe = p.getBool('subGestureSwipe') ?? true;
+    _subGestureSync = p.getBool('subGestureSync') ?? true;
+    _subGestureRepeat = p.getBool('subGestureRepeat') ?? true;
     _useSystemColor = p.getBool('useSystemColor') ?? false;
     _silentResume = p.getBool('silentResume') ?? false;
     _autoPipOnBackground = p.getBool('autoPipOnBackground') ?? false;
@@ -669,6 +685,10 @@ class SettingsProvider extends ChangeNotifier {
     await p.setBool('recentGridView', _recentGridView);
     await p.setInt('themeSeedColorValue', _themeSeedColorValue);
     await p.setBool('pureBlack', _pureBlack);
+    await p.setBool('subGestureResize', _subGestureResize);
+    await p.setBool('subGestureSwipe', _subGestureSwipe);
+    await p.setBool('subGestureSync', _subGestureSync);
+    await p.setBool('subGestureRepeat', _subGestureRepeat);
     await p.setBool('useSystemColor', _useSystemColor);
     await p.setBool('silentResume', _silentResume);
     await p.setBool('autoPipOnBackground', _autoPipOnBackground);
@@ -778,6 +798,10 @@ class SettingsProvider extends ChangeNotifier {
     _recentGridView = false;
     _themeSeedColorValue = 0xFF6750A4;
     _pureBlack = false;
+    _subGestureResize = true;
+    _subGestureSwipe = true;
+    _subGestureSync = true;
+    _subGestureRepeat = true;
     _useSystemColor = false;
     _silentResume = false;
     _autoPipOnBackground = false;
@@ -880,6 +904,10 @@ class SettingsProvider extends ChangeNotifier {
       'recentGridView': _recentGridView,
       'themeSeedColorValue': _themeSeedColorValue,
       'pureBlack': _pureBlack,
+      'subGestureResize': _subGestureResize,
+      'subGestureSwipe': _subGestureSwipe,
+      'subGestureSync': _subGestureSync,
+      'subGestureRepeat': _subGestureRepeat,
       'useSystemColor': _useSystemColor,
       'silentResume': _silentResume,
       'autoPipOnBackground': _autoPipOnBackground,
@@ -1007,6 +1035,10 @@ class SettingsProvider extends ChangeNotifier {
     _foldersGridView = read('foldersGridView', _foldersGridView);
     _recentGridView = read('recentGridView', _recentGridView);
     _pureBlack = read('pureBlack', _pureBlack);
+    _subGestureResize = read('subGestureResize', _subGestureResize);
+    _subGestureSwipe = read('subGestureSwipe', _subGestureSwipe);
+    _subGestureSync = read('subGestureSync', _subGestureSync);
+    _subGestureRepeat = read('subGestureRepeat', _subGestureRepeat);
     _useSystemColor = read('useSystemColor', _useSystemColor);
     _themeSeedColorValue =
         read('themeSeedColorValue', _themeSeedColorValue);

@@ -9,7 +9,7 @@ import '../../providers/settings_provider.dart';
 import 'player_fit_mode.dart';
 import 'player_indicators.dart';
 
-enum GestureType { none, seek, volume, brightness, subtitle, zoomPan }
+enum GestureType { none, seek, volume, brightness, subtitle, zoomPan, subtitleStep }
 
 class PlayerGestureLayer extends StatefulWidget {
   final Player player;
@@ -34,6 +34,11 @@ class PlayerGestureLayer extends StatefulWidget {
   final VoidCallback? onLongPressRewindEnd;
   final void Function(double scale, Offset offset)? onZoomPanChanged;
   final Widget child;
+  final GlobalKey subtitleBoundsKey;
+  /// -1 previous line, 0 repeat the current one, 1 next line.
+  final ValueChanged<int> onSubtitleStep;
+  /// Shifts subtitle timing and returns the new offset in seconds.
+  final double Function(double delta) onSubtitleSync;
 
   const PlayerGestureLayer({
     super.key,
@@ -59,6 +64,9 @@ class PlayerGestureLayer extends StatefulWidget {
     this.onLongPressRewindEnd,
     this.onZoomPanChanged,
     required this.child,
+    required this.subtitleBoundsKey,
+    required this.onSubtitleStep,
+    required this.onSubtitleSync,
   });
 
   @override
@@ -89,6 +97,29 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   Offset _startZoomPanOffset = Offset.zero;
   bool _longPressIsRewind = false;
 
+  bool _onSubtitle = false;
+  double _stepDx = 0;
+  bool? _twoFingerSync; // null until a two-finger gesture picks its meaning
+  int _syncSteps = 0;
+  String? _subHint;
+  Timer? _subHintTimer;
+
+  /// True only while a subtitle line is on screen under [point].
+  bool _hitsSubtitle(Offset point) {
+    final box = widget.subtitleBoundsKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    return rect.inflate(24).contains(point);
+  }
+
+  void _showSubHint(String text) {
+    setState(() => _subHint = text);
+    _subHintTimer?.cancel();
+    _subHintTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _subHint = null);
+    });
+  }
+
   Duration get _position => widget.positionListenable.value;
   Duration get _duration => widget.durationListenable.value;
 
@@ -99,6 +130,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
     _showSeekNotifier.dispose();
     _indicatorTimer?.cancel();
     _seekHintTimer?.cancel();
+    _subHintTimer?.cancel();
     super.dispose();
   }
 
@@ -142,12 +174,18 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
     return Stack(
       children: [
         GestureDetector(
-          onTap: widget.isLocked
-              ? widget.onToggleControls
-              : (s.tapToPause ? widget.onToggleControls : null),
-          onDoubleTapDown: widget.isLocked || !s.doubleTapSeek
+          // Always available: without it the controls cannot be reached.
+          onTap: widget.onToggleControls,
+          onDoubleTapDown: widget.isLocked ||
+                  (!s.doubleTapSeek && !s.subGestureRepeat)
               ? null
               : (details) {
+                  if (s.subGestureRepeat &&
+                      _hitsSubtitle(details.globalPosition)) {
+                    widget.onSubtitleStep(0);
+                    return;
+                  }
+                  if (!s.doubleTapSeek) return;
                   final seekSeconds = s.doubleTapSeekSeconds;
                   final x = details.localPosition.dx;
                   final pos = _position;
@@ -197,18 +235,21 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
             _isPanLocked = false;
             _startPanOffset = details.focalPoint;
 
-            if (details.pointerCount == 3) {
-              _startSubtitleScale = sub.subtitleScale;
-              _activeGesture = GestureType.subtitle;
-              return;
-            }
+            _twoFingerSync = null;
+            _syncSteps = 0;
+            _stepDx = 0;
+            _onSubtitle = details.pointerCount == 1 &&
+                s.subGestureSwipe &&
+                _hitsSubtitle(details.focalPoint);
             if (details.pointerCount == 2 && widget.isPlaying) {
               _startZoomScale = widget.zoomScale;
               _startZoomPanOffset = widget.panOffset;
               _activeGesture = GestureType.zoomPan;
               return;
             }
-            if (details.pointerCount == 2 && !widget.isPlaying) {
+            if (details.pointerCount == 2 &&
+                !widget.isPlaying &&
+                s.subGestureResize) {
               _startSubtitleSize = sub.fontSize;
               _startBottomPadding = sub.bottomMargin;
               _startFocalPoint = details.focalPoint;
@@ -224,13 +265,29 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
             if (widget.isLocked) return;
             final sub = s.subtitleSettings;
 
-            if (details.pointerCount == 3 &&
-                _activeGesture == GestureType.subtitle) {
-              final newScale =
-                  (_startSubtitleScale * details.scale).clamp(0.5, 3.0);
-              s.updateSubtitleSettings(
-                  sub.copyWith(subtitleScale: newScale));
-              return;
+            if (details.pointerCount == 2 && s.subGestureSync) {
+              final d = details.focalPoint - _startPanOffset;
+              if (_twoFingerSync == null) {
+                if ((details.scale - 1).abs() > 0.08 || d.dy.abs() > 30) {
+                  _twoFingerSync = false;
+                } else if (d.dx.abs() > 40) {
+                  _twoFingerSync = true;
+                } else {
+                  return;
+                }
+              }
+              if (_twoFingerSync!) {
+                // 0.1 s for every 60 px of travel
+                final steps = (d.dx / 60).truncate();
+                if (steps != _syncSteps) {
+                  final value =
+                      widget.onSubtitleSync((steps - _syncSteps) * 0.1);
+                  _syncSteps = steps;
+                  _showSubHint(
+                      '${value > 0 ? '+' : ''}${value.toStringAsFixed(1)} s');
+                }
+                return;
+              }
             }
 
             if (details.pointerCount == 2 &&
@@ -271,7 +328,9 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
 
               if (totalDx > 10 || totalDy > 10) {
                 _isPanLocked = true;
-                if (totalDx > totalDy && s.gestureSeek) {
+                if (totalDx > totalDy && _onSubtitle) {
+                  _activeGesture = GestureType.subtitleStep;
+                } else if (totalDx > totalDy && s.gestureSeek) {
                   _activeGesture = GestureType.seek;
                 } else if (totalDx <= totalDy) {
                   _activeGesture = details.focalPoint.dx > screenWidth / 2
@@ -286,7 +345,9 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
             }
 
             if (_isPanLocked) {
-              if (_activeGesture == GestureType.seek) {
+              if (_activeGesture == GestureType.subtitleStep) {
+                _stepDx = details.focalPoint.dx - _startPanOffset.dx;
+              } else if (_activeGesture == GestureType.seek) {
                 final seekFactor = (_duration.inMilliseconds * 0.25)
                     .clamp(30000.0, 600000.0);
                 final change =
@@ -332,12 +393,39 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
               _showSeekNotifier.value = false;
             }
 
+            // Swipe right for the next line, like seeking forward. A second
+            // finger landing ends the gesture early, so require a full lift.
+            if (_activeGesture == GestureType.subtitleStep &&
+                details.pointerCount == 0 &&
+                _stepDx.abs() > 60) {
+              widget.onSubtitleStep(_stepDx > 0 ? 1 : -1);
+            }
+
             _subtitleGestureActive = false;
             _activeGesture = GestureType.none;
             _isPanLocked = false;
           },
           child: widget.child,
         ),
+        if (_subHint != null)
+          IgnorePointer(
+            child: Center(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                decoration: ShapeDecoration(
+                  color: Colors.black.withValues(alpha: 0.75),
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(_subHint!,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                        color: cs.primary,
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ),
         ValueListenableBuilder<bool>(
           valueListenable: _showSeekNotifier,
           builder: (context, show, _) {
