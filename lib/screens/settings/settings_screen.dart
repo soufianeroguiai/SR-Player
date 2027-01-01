@@ -753,73 +753,94 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   List<Widget> _groupBody0(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
     const seeds = <int>[0xFF6750A4, 0xFF0061A4, 0xFF006C4C, 0xFF9C4146, 0xFF7D5700];
-    const shapes = <ShapeBorder>[
-      StarBorder(points: 9, innerRadiusRatio: 0.82, pointRounding: 0.5, valleyRounding: 0.3),
-      StarBorder(points: 4, innerRadiusRatio: 0.65, pointRounding: 0.8, valleyRounding: 0.2),
-      CircleBorder(),
-      StarBorder(points: 8, innerRadiusRatio: 0.75, pointRounding: 0.3, valleyRounding: 0.3),
-      StarBorder(points: 6, innerRadiusRatio: 0.8, pointRounding: 0.5, valleyRounding: 0.4),
-    ];
     final systemOn = s.useSystemColor && AppTheme.systemColorAvailable;
-    // No swatch is marked while the system color is in use.
     final current = systemOn ? 0 : s.themeSeedColor.toARGB32();
 
-    Widget swatch(Color color, ShapeBorder shape, bool selected,
-            IconData? icon, VoidCallback onTap) =>
-        InkResponse(
-          onTap: onTap,
-          radius: 28,
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: ShapeDecoration(color: color, shape: shape),
-            child: selected || icon != null
-                ? Icon(icon ?? Symbols.check_rounded,
-                    size: 22, color: Colors.white)
-                : null,
+    Widget label(String title) => Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 12, 8),
+          child: Text(title,
+              style: TextStyle(
+                  color: cs.primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700)),
+        );
+
+    // Connected button group: filled tiles, the selected one becomes a pill.
+    Widget modeButton(ThemeMode mode, IconData icon) {
+      final selected = s.themeMode == mode;
+      final color = selected ? cs.onPrimary : cs.onSurfaceVariant;
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Semantics(
+            button: true,
+            selected: selected,
+            child: GestureDetector(
+              onTap: () => s.setThemeMode(mode),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
+                height: 84,
+                decoration: BoxDecoration(
+                  color: selected ? cs.primary : cs.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(selected ? 42 : 16),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, color: color),
+                    const SizedBox(height: 4),
+                    Text(themeName(mode, t),
+                        style: TextStyle(
+                            color: color, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // One shape for all colors; only the selection changes it.
+    Widget swatch(Color color, bool selected, IconData? icon, String name,
+            VoidCallback onTap) =>
+        Semantics(
+          button: true,
+          selected: selected,
+          label: name,
+          child: GestureDetector(
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(selected ? 14 : 22),
+              ),
+              child: selected || icon != null
+                  ? Icon(icon ?? Symbols.check_rounded,
+                      size: 22,
+                      color: ThemeData.estimateBrightnessForColor(color) ==
+                              Brightness.dark
+                          ? Colors.white
+                          : Colors.black)
+                  : null,
+            ),
           ),
         );
 
+    final custom = current != 0 && !seeds.contains(current);
+
     return [
-      SegmentedButton<ThemeMode>(
-        segments: [
-          for (final mode in [ThemeMode.system, ThemeMode.light, ThemeMode.dark])
-            ButtonSegment(value: mode, label: Text(themeName(mode, t))),
-        ],
-        selected: {s.themeMode},
-        showSelectedIcon: false,
-        onSelectionChanged: (v) => s.setThemeMode(v.first),
-      ),
-      const SizedBox(height: 12),
+      Row(children: [
+        modeButton(ThemeMode.system, Symbols.brightness_auto_rounded),
+        modeButton(ThemeMode.light, Symbols.light_mode_rounded),
+        modeButton(ThemeMode.dark, Symbols.dark_mode_rounded),
+      ]),
+      label(t.themeColorOption),
       _card(context, [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(t.themeColorOption,
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 12),
-              Wrap(spacing: 10, runSpacing: 10, children: [
-                for (var i = 0; i < seeds.length; i++)
-                  swatch(Color(seeds[i]), shapes[i], current == seeds[i], null,
-                      () {
-                    s.setUseSystemColor(false);
-                    s.setThemeSeedColor(Color(seeds[i]));
-                  }),
-                swatch(
-                    seeds.contains(current) ? cs.outline : s.themeSeedColor,
-                    const CircleBorder(),
-                    false,
-                    Symbols.colorize_rounded,
-                    () {
-                      s.setUseSystemColor(false);
-                      showThemeColorPicker(context, s);
-                    }),
-              ]),
-            ],
-          ),
-        ),
         if (AppTheme.systemColorAvailable)
           _switchTile(
               context,
@@ -830,6 +851,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'Selon le fond d’écran'),
               s.useSystemColor,
               s.setUseSystemColor),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final seed in seeds)
+                swatch(Color(seed), current == seed, null,
+                    '#${seed.toRadixString(16)}', () {
+                  s.setUseSystemColor(false);
+                  s.setThemeSeedColor(Color(seed));
+                }),
+              swatch(
+                  custom ? s.themeSeedColor : cs.surfaceContainerHighest,
+                  custom,
+                  Symbols.colorize_rounded,
+                  _subLabel(context, 'لون مخصص', 'Custom color',
+                      'Couleur personnalisée'), () {
+                s.setUseSystemColor(false);
+                showThemeColorPicker(context, s);
+              }),
+            ],
+          ),
+        ),
         _switchTile(
             context,
             Symbols.contrast_rounded,
@@ -837,6 +881,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _subLabel(context, 'للوضع الداكن', 'In dark mode', 'En mode sombre'),
             s.pureBlack,
             s.setPureBlack),
+      ]),
+      label(t.languageOption),
+      _card(context, [
         _choiceTile(context, Symbols.language_rounded, t.languageOption,
             languageDisplayName(s.appLanguageCode, t),
             () => showLanguagePicker(context, s)),
