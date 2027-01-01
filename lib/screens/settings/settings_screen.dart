@@ -21,21 +21,40 @@ import 'settings_pages.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  // Accordion state: group index currently expanded (-1 = all closed)
+  int _openAccordion = 1;
+  bool _searchOpen = false;
+  bool _inAccordion = false;
+
   int _openSection = -1;
   int? _cacheSizeBytes;
   bool _leaving = false;
   int? _dragTargetTab;
   int? _navPointer;
 
+  final ScrollController _scrollCtrl = ScrollController();
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+  int _group = -1;
+  int _subTab = 0;
+
   @override
   void initState() {
     super.initState();
     _loadCacheSize();
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _loadCacheSize() async {
@@ -61,18 +80,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return t.trashItemCountShort(count);
   }
 
-  final TextEditingController _searchCtrl = TextEditingController();
-  String _query = '';
-  int _group = -1;
-  int _subTab = 0;
-
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  static final List<({int group, int id, String Function(AppLocalizations) title})> _searchIndex = [
+  static final List<
+      ({int group, int id, String Function(AppLocalizations) title})>
+      _searchIndex = [
     (group: 1, id: 100, title: (t) => t.playbackSection),
     (group: 1, id: 102, title: (t) => t.videoDisplaySection),
     (group: 7, id: 103, title: (t) => t.gesturesSection),
@@ -189,7 +199,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _groupRow(ColorScheme cs, int i, int count, String title,
-      String? subtitle, VoidCallback onTap, {IconData? iconOverride}) {
+      String? subtitle, VoidCallback onTap,
+      {IconData? iconOverride}) {
     final colors = _groupColors(cs, i);
     final first = i == 0;
     final last = i == count - 1;
@@ -261,215 +272,654 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  List<Widget> _hubTiles(
-      ColorScheme cs, SettingsProvider s, AppLocalizations t) {
-    Widget tile(int g, Color bg, Color fg, StarBorder shape,
-        {bool wide = false}) {
-      final subtitle = _groupSubtitle(g, s, t);
-      final icon = Container(
-        width: 52,
-        height: 52,
-        decoration: ShapeDecoration(color: fg, shape: shape),
-        child: Icon(_groupIcons[g], size: 26, color: bg),
-      );
-      final labels = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(_groupTitle(g, t),
-              style: TextStyle(
-                  color: fg, fontSize: 17, fontWeight: FontWeight.w700)),
-          if (subtitle != null && subtitle.isNotEmpty)
-            Text(subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: fg, fontSize: 12.5)),
-        ],
-      );
-      return Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(32),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => setState(() {
-            _group = g;
-            _openSection = -1;
-          }),
-          child: Container(
-            constraints: BoxConstraints(minHeight: wide ? 96 : 140),
-            padding: const EdgeInsets.all(16),
-            child: wide
-                ? Row(children: [
-                    icon,
-                    const SizedBox(width: 14),
-                    Expanded(child: labels),
-                  ])
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [icon, const SizedBox(height: 12), labels],
+  // ==================== HEADER ====================
+
+  Widget _buildHeader(BuildContext context, SettingsProvider s, ColorScheme cs,
+      AppLocalizations t) {
+    if (_searchOpen) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Row(
+          children: [
+            _roundBtn(cs, Symbols.close_rounded, () {
+              setState(() {
+                _searchOpen = false;
+                _query = '';
+                _searchCtrl.clear();
+              });
+            }),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Material(
+                color: cs.surfaceContainerHigh,
+                shape: const StadiumBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: SizedBox(
+                  height: 52,
+                  child: TextField(
+                    controller: _searchCtrl,
+                    autofocus: true,
+                    onChanged: (v) => setState(() => _query = v),
+                    style: TextStyle(color: cs.onSurface, fontSize: 14.5),
+                    decoration: InputDecoration(
+                      hintText: t.searchSettingsHint,
+                      hintStyle: TextStyle(
+                          color: cs.onSurfaceVariant, fontSize: 14.5),
+                      prefixIcon: Icon(Symbols.search_rounded,
+                          color: cs.onSurfaceVariant),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 15),
+                    ),
                   ),
-          ),
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
 
-    Widget pair(Widget a, Widget b) => IntrinsicHeight(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              t.settingsTitle,
+              style: TextStyle(
+                color: cs.onSurface,
+                fontSize: 32,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
+                height: 1.15,
+              ),
+            ),
+          ),
+          _roundBtn(cs, Symbols.search_rounded, () {
+            setState(() {
+              _searchOpen = true;
+              _query = '';
+              _searchCtrl.clear();
+            });
+          }),
+        ],
+      ),
+    );
+  }
+
+  // ==================== BENTO GRID ====================
+
+  Widget _buildBentoGrid(BuildContext context, SettingsProvider s,
+      ColorScheme cs, AppLocalizations t) {
+    return Column(
+      children: [
+        _bentoAppearCard(context, s, cs, t),
+        const SizedBox(height: 10),
+        IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: a),
+              Expanded(
+                child: _bentoToggleCard(
+                  context,
+                  cs,
+                  icon: Symbols.dark_mode_rounded,
+                  label: _subLabel(context, 'Dark mode', 'Dark mode', 'Mode sombre'),
+                  value: s.themeMode == ThemeMode.dark,
+                  onChanged: (v) =>
+                      s.setThemeMode(v ? ThemeMode.dark : ThemeMode.light),
+                ),
+              ),
               const SizedBox(width: 10),
-              Expanded(child: b),
+              Expanded(
+                child: _bentoToggleCard(
+                  context,
+                  cs,
+                  icon: Symbols.play_arrow_rounded,
+                  label: t.autoPlayOption,
+                  value: s.autoPlay,
+                  onChanged: s.setAutoPlay,
+                  secondary: true,
+                ),
+              ),
             ],
           ),
-        );
-
-    const cookie = StarBorder(
-        points: 9,
-        innerRadiusRatio: 0.82,
-        pointRounding: 0.5,
-        valleyRounding: 0.3);
-    const clover = StarBorder(
-        points: 4,
-        innerRadiusRatio: 0.65,
-        pointRounding: 0.8,
-        valleyRounding: 0.2);
-    const sunny = StarBorder(
-        points: 8,
-        innerRadiusRatio: 0.75,
-        pointRounding: 0.3,
-        valleyRounding: 0.3);
-
-    return [
-      tile(1, cs.primary, cs.onPrimary, cookie, wide: true),
-      const SizedBox(height: 10),
-      pair(
-        tile(3, cs.primaryContainer, cs.onPrimaryContainer, clover),
-        tile(2, cs.tertiaryContainer, cs.onTertiaryContainer, sunny),
-      ),
-      const SizedBox(height: 10),
-      pair(
-        tile(7, cs.secondaryContainer, cs.onSecondaryContainer, sunny),
-        tile(0, cs.secondaryContainer, cs.onSecondaryContainer, cookie),
-      ),
-      const SizedBox(height: 10),
-      pair(
-        tile(4, cs.surfaceContainerHigh, cs.onSurface, cookie),
-        tile(5, cs.surfaceContainerHigh, cs.onSurface, clover),
-      ),
-      const SizedBox(height: 10),
-      tile(6, cs.surfaceContainerHigh, cs.onSurface, clover, wide: true),
-    ];
+        ),
+        const SizedBox(height: 10),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _bentoSplitCard(
+                  context,
+                  cs,
+                  icon: Symbols.subtitles_rounded,
+                  label: t.subtitlesSection,
+                  value: s.subtitleSettings.autoLanguage.toUpperCase(),
+                  onMainTap: () {
+                    setState(() => _openAccordion = 3);
+                  },
+                  onChevronTap: () => showSubtitleLanguagePicker(context, s),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _bentoSplitCard(
+                  context,
+                  cs,
+                  icon: Symbols.speed_rounded,
+                  label: t.defaultSpeedOption,
+                  value: '${s.defaultSpeed}x',
+                  onMainTap: () => showSpeedPicker(context, s),
+                  onChevronTap: () => showSpeedPicker(context, s),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
-  Widget _buildMainPage(BuildContext context, SettingsProvider s,
+  Widget _bentoAppearCard(BuildContext context, SettingsProvider s,
       ColorScheme cs, AppLocalizations t) {
-    final q = _query.trim().toLowerCase();
+    final modeIcon = switch (s.themeMode) {
+      ThemeMode.dark => Symbols.dark_mode_rounded,
+      ThemeMode.light => Symbols.light_mode_rounded,
+      ThemeMode.system => Symbols.brightness_auto_rounded,
+    };
+    final modeText = themeName(s.themeMode, t);
+    final colorText = (s.useSystemColor && AppTheme.systemColorAvailable)
+        ? _subLabel(
+            context, 'System colors', 'System colors', 'Couleurs système')
+        : _subLabel(context, 'Custom color', 'Custom color', 'Couleur perso');
 
-    final searchField = Material(
-      color: cs.surfaceContainerHigh,
-      shape: const StadiumBorder(),
+    return Material(
+      color: cs.primary,
+      borderRadius: BorderRadius.circular(26),
       clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        height: 52,
-        child: TextField(
-          controller: _searchCtrl,
-          onChanged: (v) => setState(() => _query = v),
-          style: TextStyle(color: cs.onSurface, fontSize: 14),
-          decoration: InputDecoration(
-            hintText: t.searchSettingsHint,
-            hintStyle: TextStyle(color: cs.onSurfaceVariant, fontSize: 14),
-            prefixIcon: Icon(Symbols.search_rounded, color: cs.onSurfaceVariant),
-            suffixIcon: q.isEmpty
-                ? null
-                : IconButton(
-                    icon: const Icon(Symbols.close_rounded),
-                    onPressed: () {
-                      _searchCtrl.clear();
-                      setState(() => _query = '');
-                    },
-                  ),
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-            contentPadding: const EdgeInsets.symmetric(vertical: 15),
+      child: InkWell(
+        onTap: () => _showAppearanceSheet(context, s),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(modeIcon, color: Colors.white, size: 23),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _subLabel(
+                          context, 'Appearance', 'Appearance', 'Apparence'),
+                      style: TextStyle(
+                        color: cs.onPrimary,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: cs.primaryContainer,
+                            shape: BoxShape.circle,
+                            border:
+                                Border.all(color: Colors.white70, width: 1.5),
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            '$modeText • $colorText',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: cs.onPrimary.withValues(alpha: 0.92),
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Symbols.chevron_left_rounded,
+                  color: cs.onPrimary.withValues(alpha: 0.85), size: 22),
+            ],
           ),
         ),
       ),
     );
+  }
 
-    final List<Widget> content;
-    if (q.isNotEmpty) {
-      final results = <({int group, int id, String title})>[];
-      for (var g = 0; g < _groupIcons.length; g++) {
-        final title = _groupTitle(g, t);
-        if (title.toLowerCase().contains(q)) {
-          results.add((group: g, id: -1, title: title));
-        }
-      }
-      for (final e in _searchIndex) {
-        final title = e.title(t);
-        if (title.toLowerCase().contains(q)) {
-          results.add((group: e.group, id: e.id, title: title));
-        }
-      }
-      if (results.isEmpty) {
-        content = [
-          Padding(
-            padding: const EdgeInsets.only(top: 48),
-            child: Center(
-              child: Text(t.noSettingsFound,
-                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 14)),
+  Widget _bentoToggleCard(
+    BuildContext context,
+    ColorScheme cs, {
+    required IconData icon,
+    required String label,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    bool secondary = false,
+  }) {
+    final iconBg = secondary ? cs.secondaryContainer : cs.primaryContainer;
+    final iconFg = secondary ? cs.onSecondaryContainer : cs.onPrimaryContainer;
+
+    return Material(
+      color: cs.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(26),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 104),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: iconBg,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(icon, size: 20, color: iconFg),
+                    ),
+                    Switch(
+                      value: value,
+                      onChanged: onChanged,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: cs.onSurface,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ];
-      } else {
-        content = [
-          for (var i = 0; i < results.length; i++)
-            _groupRow(
-              cs,
-              results[i].group,
-              results.length,
-              results[i].title,
-              results[i].id == -1 ? null : _groupTitle(results[i].group, t),
-              () => setState(() {
-                _group = results[i].group;
-                _openSection = results[i].id;
-                if (results[i].group == 3) {
-                  _subTab = const {1: 3, 2: 4, 3: 6}[results[i].id] ?? 0;
-                }
-                _query = '';
-                _searchCtrl.clear();
-              }),
-            ),
-        ];
-      }
-    } else {
-      content = [
-        ..._hubTiles(cs, s, t),
-        const SizedBox(height: 24),
-        FilledButton.tonalIcon(
-          onPressed: () => _confirmReset(context, s),
-          icon: const Icon(Symbols.restart_alt_rounded),
-          label: Text(t.resetAllButton),
-          style: FilledButton.styleFrom(
-            backgroundColor: cs.errorContainer,
-            foregroundColor: cs.onErrorContainer,
-            minimumSize: const Size.fromHeight(54),
-            shape: const StadiumBorder(),
-            textStyle:
-                const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
           ),
         ),
-        const SizedBox(height: 32),
-      ];
+      ),
+    );
+  }
+
+  Widget _bentoSplitCard(
+    BuildContext context,
+    ColorScheme cs, {
+    required IconData icon,
+    required String label,
+    required String value,
+    required VoidCallback onMainTap,
+    required VoidCallback onChevronTap,
+  }) {
+    return Material(
+      color: cs.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(26),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 88),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: onMainTap,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 8, 14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child:
+                            Icon(icon, size: 20, color: cs.onSurfaceVariant),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: cs.onSurfaceVariant,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              value,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(
+                                color: cs.onSurface,
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Container(
+                width: 1,
+                color: cs.outlineVariant.withValues(alpha: 0.6),
+              ),
+            ),
+            InkWell(
+              onTap: onChevronTap,
+              child: SizedBox(
+                width: 40,
+                child: Center(
+                  child: Icon(Symbols.expand_more_rounded,
+                      size: 20, color: cs.onSurfaceVariant),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showAppearanceSheet(BuildContext context, SettingsProvider s) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetCtx) => SafeArea(
+        child: ListenableBuilder(
+          listenable: s,
+          builder: (ctx, _) {
+            final cs = Theme.of(ctx).colorScheme;
+            final t = AppLocalizations.of(ctx)!;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SheetHeader(
+                    title: _subLabel(ctx, 'Appearance & Language',
+                        'Appearance & Language', 'Apparence et langue'),
+                    icon: Symbols.palette_rounded,
+                  ),
+                  ..._groupBody0(ctx, s, cs, t),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  // ==================== ACCORDION ====================
+
+  List<Widget> _buildAccordionList(BuildContext context, SettingsProvider s,
+      ColorScheme cs, AppLocalizations t) {
+    final items = <
+        ({
+          int group,
+          IconData icon,
+          String title,
+          String? subtitle
+        })>[
+      (
+        group: 1,
+        icon: Symbols.play_circle_rounded,
+        title: t.playerSection,
+        subtitle: '${t.defaultSpeedOption}: ${s.defaultSpeed}x'
+      ),
+      (
+        group: 2,
+        icon: Symbols.graphic_eq_rounded,
+        title: t.audioSection,
+        subtitle: '${s.defaultAudioBoost.round()}%'
+      ),
+      (
+        group: 3,
+        icon: Symbols.subtitles_rounded,
+        title: t.subtitlesSection,
+        subtitle: s.subtitleSettings.autoLanguage.toUpperCase()
+      ),
+      (
+        group: 7,
+        icon: Symbols.swipe_rounded,
+        title: t.gesturesSection,
+        subtitle: _subLabel(context, 'Enabled', 'Enabled', 'Enabled')
+      ),
+      (
+        group: 4,
+        icon: Symbols.video_library_rounded,
+        title: t.librarySection,
+        subtitle: null
+      ),
+      (
+        group: 5,
+        icon: Symbols.storage_rounded,
+        title: t.storageSection,
+        subtitle: null
+      ),
+      (
+        group: 6,
+        icon: Symbols.backup_rounded,
+        title: t.backupSection,
+        subtitle: null
+      ),
+      (
+        group: 0,
+        icon: Symbols.settings_rounded,
+        title: t.generalSection,
+        subtitle: languageDisplayName(s.appLanguageCode, t)
+      ),
+    ];
+
+    return Column(
+      children: [
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _AccordionSection(
+              title: item.title,
+              subtitle: item.subtitle ?? '',
+              icon: item.icon,
+              isOpen: _openAccordion == item.group,
+              onTap: () {
+                setState(() {
+                  _openAccordion =
+                      _openAccordion == item.group ? -1 : item.group;
+                });
+              },
+              builder: () {
+                if (item.group == 3) {
+                  return Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: SizedBox(
+                            height: 120,
+                            width: double.infinity,
+                            child: SubtitlePreview(
+                                settings: s.subtitleSettings),
+                          ),
+                        ),
+                      ),
+                      ..._buildEmbeddedChildren(
+                          context, item.group, s, cs, t),
+                    ],
+                  );
+                }
+                return Column(
+                  children:
+                      _buildEmbeddedChildren(context, item.group, s, cs, t),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _buildEmbeddedChildren(BuildContext context, int group,
+      SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+    _inAccordion = true;
+    final children = _groupChildren(group, context, s, cs, t);
+    _inAccordion = false;
+    return children;
+  }
+
+  // ==================== MAIN PAGE ====================
+
+  Widget _buildMainPage(BuildContext context, SettingsProvider s,
+      ColorScheme cs, AppLocalizations t) {
+    return ListView(
+      controller: _scrollCtrl,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 130),
+      children: [
+        _buildBentoGrid(context, s, cs, t),
+        const SizedBox(height: 14),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+          child: Text(
+            _subLabel(context, 'Sections', 'Sections', 'Sections'),
+            style: TextStyle(
+              color: cs.primary,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ),
+        _buildAccordionList(context, s, cs, t),
+      ],
+    );
+  }
+
+  Widget _buildSearchResults(BuildContext context, SettingsProvider s,
+      ColorScheme cs, AppLocalizations t) {
+    final q = _query.trim().toLowerCase();
+
+    final results = <({int group, int id, String title})>[];
+    for (var g = 0; g < _groupIcons.length; g++) {
+      final title = _groupTitle(g, t);
+      if (title.toLowerCase().contains(q)) {
+        results.add((group: g, id: -1, title: title));
+      }
+    }
+    for (final e in _searchIndex) {
+      final title = e.title(t);
+      if (title.toLowerCase().contains(q)) {
+        results.add((group: e.group, id: e.id, title: title));
+      }
+    }
+
+    if (results.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            t.noSettingsFound,
+            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 14.5),
+          ),
+        ),
+      );
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-      children: [searchField, const SizedBox(height: 12), ...content],
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+      children: [
+        for (var i = 0; i < results.length; i++)
+          _groupRow(
+            cs,
+            results[i].group,
+            results.length,
+            results[i].title,
+            results[i].id == -1 ? null : _groupTitle(results[i].group, t),
+            () {
+              setState(() {
+                _searchOpen = false;
+                _query = '';
+                _searchCtrl.clear();
+                _openAccordion = results[i].group;
+                if (results[i].group == 3 && results[i].id != -1) {
+                  _subTab = const {1: 3, 2: 4, 3: 6}[results[i].id] ?? 0;
+                }
+              });
+            },
+          ),
+      ],
+    );
+  }
+
+  // ==================== FAB & SCAFFOLD ====================
+
+  Widget _buildResetFab(BuildContext context, SettingsProvider s) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.secondaryContainer,
+      borderRadius: BorderRadius.circular(17),
+      elevation: 3,
+      shadowColor: Colors.black26,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _confirmReset(context, s),
+        child: SizedBox(
+          width: 52,
+          height: 52,
+          child: Icon(
+            Symbols.restart_alt_rounded,
+            color: cs.onSecondaryContainer,
+            size: 23,
+          ),
+        ),
+      ),
     );
   }
 
@@ -527,7 +977,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               final total = constraints.maxWidth;
               final selectedWidth = math.max(total * 0.34, 92.0);
               final otherWidth = (total - selectedWidth) / (items.length - 1);
-              double widthOf(int i) => i == selected ? selectedWidth : otherWidth;
+              double widthOf(int i) =>
+                  i == selected ? selectedWidth : otherWidth;
 
               int indexAt(double dx) {
                 final clampedDx = dx.clamp(0.0, total - 0.01);
@@ -642,112 +1093,90 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final s = context.watch<SettingsProvider>();
     final cs = Theme.of(context).colorScheme;
     final t = AppLocalizations.of(context)!;
-    final inGroup = _group >= 0;
+    final searching = _searchOpen || _query.trim().isNotEmpty;
 
     void back() {
-      if (inGroup) {
+      if (_searchOpen || _query.isNotEmpty) {
         setState(() {
-          _group = -1;
-          _openSection = -1;
+          _searchOpen = false;
+          _query = '';
+          _searchCtrl.clear();
         });
+      } else if (_openAccordion != -1) {
+        setState(() => _openAccordion = -1);
       } else {
         Navigator.pop(context);
       }
     }
 
-
     return PopScope(
-      canPop: !inGroup,
+      canPop: !(_searchOpen || _query.isNotEmpty),
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && inGroup) back();
+        if (!didPop) back();
       },
       child: Scaffold(
         extendBody: true,
         body: SafeArea(
           bottom: false,
-          child: Column(
+          child: Stack(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-                child: Row(
-                  children: [
-                    _roundBtn(cs, Symbols.arrow_back_rounded, back),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            inGroup ? _groupTitle(_group, t) : t.settingsTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: cs.onSurface,
-                              fontSize: inGroup ? 24 : 32,
-                              fontWeight: FontWeight.w600,
-                              height: 1.15,
-                            ),
-                          ),
-                        ],
+              Column(
+                children: [
+                  _buildHeader(context, s, cs, t),
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeOut,
+                      child: KeyedSubtree(
+                        key: ValueKey('$searching-$_openAccordion'),
+                        child: searching
+                            ? _buildSearchResults(context, s, cs, t)
+                            : _buildMainPage(context, s, cs, t),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeOut,
-                  transitionBuilder: (child, anim) => FadeTransition(
-                    opacity: anim,
-                    child: ScaleTransition(
-                      scale: Tween<double>(begin: 0.985, end: 1.0).animate(anim),
-                      child: child,
-                    ),
                   ),
-                  child: KeyedSubtree(
-                    key: ValueKey(_group),
-                    child: inGroup
-                        ? Column(
-                            children: [
-                              if (_group == 3)
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(28),
-                                    child: SizedBox(
-                                      height: 140,
-                                      width: double.infinity,
-                                      child: SubtitlePreview(
-                                          settings: s.subtitleSettings),
-                                    ),
-                                  ),
-                                ),
-                              Expanded(
-                                child: ListView(
-                                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
-                                  children: _groupChildren(_group, context, s, cs, t),
-                                ),
-                              ),
-                            ],
-                          )
-                        : _buildMainPage(context, s, cs, t),
-                  ),
-                ),
+                ],
               ),
+              if (!searching)
+                Positioned(
+                  left: 20,
+                  bottom: 84,
+                  child: _buildResetFab(context, s),
+                ),
             ],
           ),
         ),
-        bottomNavigationBar:
-            _buildFloatingNavBar(context, t, onSettingsTap: inGroup ? back : null),
+        bottomNavigationBar: _buildFloatingNavBar(
+          context,
+          t,
+          onSettingsTap: () {
+            if (_searchOpen || _query.isNotEmpty) {
+              setState(() {
+                _searchOpen = false;
+                _query = '';
+                _searchCtrl.clear();
+              });
+            } else if (_openAccordion != -1) {
+              setState(() => _openAccordion = -1);
+            }
+          },
+        ),
       ),
     );
   }
 
-  List<Widget> _groupBody0(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
-    const seeds = <int>[0xFF6750A4, 0xFF0061A4, 0xFF006C4C, 0xFF9C4146, 0xFF7D5700];
+  // ==================== GROUP BODY 0 (Appearance & Language) ====================
+
+  List<Widget> _groupBody0(BuildContext context, SettingsProvider s,
+      ColorScheme cs, AppLocalizations t) {
+    const seeds = <int>[
+      0xFF6750A4,
+      0xFF0061A4,
+      0xFF006C4C,
+      0xFF9C4146,
+      0xFF7D5700
+    ];
     final systemOn = s.useSystemColor && AppTheme.systemColorAvailable;
     final current = systemOn ? 0 : s.themeSeedColor.toARGB32();
 
@@ -755,12 +1184,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 12, 8),
           child: Text(title,
               style: TextStyle(
-                  color: cs.primary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700)),
+                  color: cs.primary, fontSize: 13, fontWeight: FontWeight.w700)),
         );
 
-    // Connected button group: filled tiles, the selected one becomes a pill.
     Widget modeButton(ThemeMode mode, IconData icon) {
       final selected = s.themeMode == mode;
       final color = selected ? cs.onPrimary : cs.onSurfaceVariant;
@@ -797,7 +1223,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     }
 
-    // One shape for all colors; only the selection changes it.
     Widget swatch(Color color, bool selected, IconData? icon, String name,
             VoidCallback onTap) =>
         Semantics(
@@ -815,12 +1240,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 borderRadius: BorderRadius.circular(selected ? 14 : 22),
               ),
               child: selected || icon != null
-                  ? Icon(icon ?? Symbols.check_rounded,
+                  ? Icon(
+                      icon ?? Symbols.check_rounded,
                       size: 22,
                       color: ThemeData.estimateBrightnessForColor(color) ==
                               Brightness.dark
                           ? Colors.white
-                          : Colors.black)
+                          : Colors.black,
+                    )
                   : null,
             ),
           ),
@@ -838,22 +1265,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _card(context, [
         if (AppTheme.systemColorAvailable)
           _switchTile(
-              context,
-              Symbols.wallpaper_rounded,
-              _subLabel(context, 'ألوان النظام', 'System colors',
-                  'Couleurs du système'),
-              _subLabel(context, 'من خلفية الهاتف', 'From your wallpaper',
-                  'Selon le fond d’écran'),
-              s.useSystemColor,
-              s.setUseSystemColor),
+            context,
+            Symbols.wallpaper_rounded,
+            _subLabel(context, 'System colors', 'System colors',
+                'Couleurs du système'),
+            _subLabel(context, 'From your wallpaper', 'From your wallpaper',
+                'Selon le fond d’écran'),
+            s.useSystemColor,
+            s.setUseSystemColor,
+          ),
         Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (final seed in seeds)
-                swatch(Color(seed), current == seed, null,
-                    '#${seed.toRadixString(16)}', () {
+                swatch(
+                    Color(seed), current == seed, null, '#${seed.toRadixString(16)}', () {
                   s.setUseSystemColor(false);
                   s.setThemeSeedColor(Color(seed));
                 }),
@@ -861,7 +1289,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   custom ? s.themeSeedColor : cs.surfaceContainerHighest,
                   custom,
                   Symbols.colorize_rounded,
-                  _subLabel(context, 'لون مخصص', 'Custom color',
+                  _subLabel(context, 'Custom color', 'Custom color',
                       'Couleur personnalisée'), () {
                 s.setUseSystemColor(false);
                 showThemeColorPicker(context, s);
@@ -870,108 +1298,137 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         _switchTile(
-            context,
-            Symbols.contrast_rounded,
-            _subLabel(context, 'أسود خالص', 'Pure black', 'Noir pur'),
-            _subLabel(context, 'للوضع الداكن', 'In dark mode', 'En mode sombre'),
-            s.pureBlack,
-            s.setPureBlack),
+          context,
+          Symbols.contrast_rounded,
+          _subLabel(context, 'Pure black', 'Pure black', 'Noir pur'),
+          _subLabel(context, 'In dark mode', 'In dark mode', 'En mode sombre'),
+          s.pureBlack,
+          s.setPureBlack,
+        ),
       ]),
       label(t.languageOption),
       _card(context, [
-        _choiceTile(context, Symbols.language_rounded, t.languageOption,
-            languageDisplayName(s.appLanguageCode, t),
-            () => showLanguagePicker(context, s)),
+        _choiceTile(
+          context,
+          Symbols.language_rounded,
+          t.languageOption,
+          languageDisplayName(s.appLanguageCode, t),
+          () => showLanguagePicker(context, s),
+        ),
       ]),
     ];
   }
+
+  // ==================== GESTURES ====================
 
   List<Widget> _gesturesBody(BuildContext context, SettingsProvider s) {
     final t = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    String tr(String ar, String en, String fr) => _subLabel(context, ar, en, fr);
+    String tr(String en, String fr) => _subLabel(context, en, en, fr);
+
     Widget label(String title) => Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 12, 8),
           child: Text(title,
               style: TextStyle(
-                  color: cs.primary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700)),
+                  color: cs.primary, fontSize: 13, fontWeight: FontWeight.w700)),
         );
 
     return [
       _gestureMap(context, s),
-      label(tr('السحب', 'Swipe', 'Glisser')),
+      label(tr('Swipe', 'Glisser')),
       _card(context, [
-        _switchTile(context, Symbols.volume_up_rounded, t.gestureVolumeOption,
-            tr('عمودياً على يمين الشاشة', 'Vertically on the right half',
-                'Verticalement à droite'),
-            s.gestureVolume, s.setGestureVolume),
-        _switchTile(context, Symbols.brightness_6_rounded,
-            t.gestureBrightnessOption,
-            tr('عمودياً على يسار الشاشة', 'Vertically on the left half',
-                'Verticalement à gauche'),
-            s.gestureBrightness, s.setGestureBrightness),
-        _switchTile(context, Symbols.fast_forward_rounded, t.gestureSeekOption,
-            tr('أفقياً في أي مكان', 'Horizontally anywhere',
-                'Horizontalement, partout'),
-            s.gestureSeek, s.setGestureSeek),
-      ]),
-      label(tr('اللمس', 'Touch', 'Toucher')),
-      _card(context, [
-        _switchTile(context, Symbols.double_arrow_rounded, t.doubleTapOption,
-            tr('الطرفان للتقديم والإرجاع، والوسط للإيقاف والتشغيل',
-                'Sides seek, center plays or pauses',
-                'Côtés : avancer/reculer, centre : lecture/pause'),
-            s.doubleTapSeek, s.setDoubleTapSeek),
-        _choiceTile(context, Symbols.timeline_rounded, t.seekDurationOption,
-            '${s.doubleTapSeekSeconds} s',
-            () => showSeekSecondsPicker(context, s)),
         _switchTile(
-            context,
-            Symbols.speed_rounded,
-            tr('الضغط المطول', 'Long press', 'Appui long'),
-            tr('اليمين يسرّع، واليسار يُرجع',
-                'Right half speeds up, left half rewinds',
-                'Droite : accélérer, gauche : reculer'),
-            s.longPressSpeed,
-            s.setLongPressSpeed),
+          context,
+          Symbols.volume_up_rounded,
+          t.gestureVolumeOption,
+          tr('Vertically on the right half', 'Verticalement à droite'),
+          s.gestureVolume,
+          s.setGestureVolume,
+        ),
+        _switchTile(
+          context,
+          Symbols.brightness_6_rounded,
+          t.gestureBrightnessOption,
+          tr('Vertically on the left half', 'Verticalement à gauche'),
+          s.gestureBrightness,
+          s.setGestureBrightness,
+        ),
+        _switchTile(
+          context,
+          Symbols.fast_forward_rounded,
+          t.gestureSeekOption,
+          tr('Horizontally anywhere', 'Horizontalement, partout'),
+          s.gestureSeek,
+          s.setGestureSeek,
+        ),
+      ]),
+      label(tr('Touch', 'Toucher')),
+      _card(context, [
+        _switchTile(
+          context,
+          Symbols.double_arrow_rounded,
+          t.doubleTapOption,
+          tr('Sides seek, center plays or pauses',
+              'Côtés : avancer/reculer, centre : lecture/pause'),
+          s.doubleTapSeek,
+          s.setDoubleTapSeek,
+        ),
+        _choiceTile(
+          context,
+          Symbols.timeline_rounded,
+          t.seekDurationOption,
+          '${s.doubleTapSeekSeconds} s',
+          () => showSeekSecondsPicker(context, s),
+        ),
+        _switchTile(
+          context,
+          Symbols.speed_rounded,
+          tr('Long press', 'Appui long'),
+          tr('Right half speeds up, left half rewinds',
+              'Droite : accélérer, gauche : reculer'),
+          s.longPressSpeed,
+          s.setLongPressSpeed,
+        ),
       ]),
       label(t.subtitlesSection),
       _card(context, [
         _switchTile(
-            context,
-            Symbols.format_size_rounded,
-            tr('التكبير والموضع', 'Size and position', 'Taille et position'),
-            tr('أثناء الإيقاف: القرص أو السحب بإصبعين', 'While paused: pinch or drag with two fingers', 'En pause : pincer ou glisser à deux doigts'),
-            s.subGestureResize,
-            s.setSubGestureResize),
+          context,
+          Symbols.format_size_rounded,
+          tr('Size and position', 'Taille et position'),
+          tr('While paused: pinch or drag with two fingers',
+              'En pause : pincer ou glisser à deux doigts'),
+          s.subGestureResize,
+          s.setSubGestureResize,
+        ),
         _switchTile(
-            context,
-            Symbols.swap_horiz_rounded,
-            tr('التنقل بين الجمل', 'Jump between lines', 'Changer de réplique'),
-            tr('سحب أفقي على الترجمة', 'Swipe across the subtitle', 'Glisser sur le sous-titre'),
-            s.subGestureSwipe,
-            s.setSubGestureSwipe),
+          context,
+          Symbols.swap_horiz_rounded,
+          tr('Jump between lines', 'Changer de réplique'),
+          tr('Swipe across the subtitle', 'Glisser sur le sous-titre'),
+          s.subGestureSwipe,
+          s.setSubGestureSwipe,
+        ),
         _switchTile(
-            context,
-            Symbols.sync_rounded,
-            tr('ضبط التزامن', 'Adjust timing', 'Ajuster la synchro'),
-            tr('سحب أفقي بإصبعين', 'Swipe sideways with two fingers', 'Glisser à deux doigts'),
-            s.subGestureSync,
-            s.setSubGestureSync),
+          context,
+          Symbols.sync_rounded,
+          tr('Adjust timing', 'Ajuster la synchro'),
+          tr('Swipe sideways with two fingers', 'Glisser à deux doigts'),
+          s.subGestureSync,
+          s.setSubGestureSync,
+        ),
         _switchTile(
-            context,
-            Symbols.replay_rounded,
-            tr('تكرار الجملة', 'Repeat line', 'Répéter la réplique'),
-            tr('نقر مزدوج على الترجمة', 'Double tap the subtitle', 'Double appui sur le sous-titre'),
-            s.subGestureRepeat,
-            s.setSubGestureRepeat),
+          context,
+          Symbols.replay_rounded,
+          tr('Repeat line', 'Répéter la réplique'),
+          tr('Double tap the subtitle', 'Double appui sur le sous-titre'),
+          s.subGestureRepeat,
+          s.setSubGestureRepeat,
+        ),
       ]),
     ];
   }
 
-  /// Screen zones as the player reads them, so it stays left-to-right in Arabic.
   Widget _gestureMap(BuildContext context, SettingsProvider s) {
     final cs = Theme.of(context).colorScheme;
     Widget zone(IconData icon, bool on, Color bg, Color fg) => Expanded(
@@ -982,8 +1439,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               borderRadius: BorderRadius.circular(on ? 36 : 16),
             ),
             child: Center(
-              child: Icon(icon,
-                  size: 30, color: on ? fg : cs.onSurfaceVariant),
+              child: Icon(icon, size: 30, color: on ? fg : cs.onSurfaceVariant),
             ),
           ),
         );
@@ -1014,236 +1470,231 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  List<Widget> _groupBody1(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+  // ==================== GROUP BODY 1 (Player) ====================
+
+  List<Widget> _groupBody1(BuildContext context, SettingsProvider s,
+      ColorScheme cs, AppLocalizations t) {
     Widget label(String title) => Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 12, 8),
           child: Text(title,
               style: TextStyle(
-                  color: cs.primary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700)),
+                  color: cs.primary, fontSize: 13, fontWeight: FontWeight.w700)),
         );
 
     return [
       label(t.playbackSection),
       _card(context, [
-        _switchTile(context, Symbols.play_arrow_rounded,
-                t.autoPlayOption, '', s.autoPlay, s.setAutoPlay),
+        _switchTile(context, Symbols.play_arrow_rounded, t.autoPlayOption, '',
+            s.autoPlay, s.setAutoPlay),
         _divider(),
-        _switchTile(context, Symbols.resume_rounded,
-                t.resumePositionOption, '', s.rememberPosition,
-                s.setRememberPosition),
+        _switchTile(context, Symbols.resume_rounded, t.resumePositionOption,
+            '', s.rememberPosition, s.setRememberPosition),
         _divider(),
-        _choiceTile(context, Symbols.repeat_rounded,
-                t.repeatModeOption, loopModeName(s.loopMode, t),
-                () => _showLoopModePicker(context, s)),
+        _choiceTile(context, Symbols.repeat_rounded, t.repeatModeOption,
+            loopModeName(s.loopMode, t), () => _showLoopModePicker(context, s)),
         _divider(),
-        _switchTile(context, Symbols.skip_next_rounded,
-                t.autoNextOption, '', s.autoNextVideo,
-                s.setAutoNextVideo),
+        _switchTile(context, Symbols.skip_next_rounded, t.autoNextOption, '',
+            s.autoNextVideo, s.setAutoNextVideo),
         _divider(),
-        _switchTile(context, Symbols.picture_in_picture_rounded,
-                t.autoPipOption, '', s.autoPipOnBackground,
-                s.setAutoPipOnBackground),
+        _switchTile(
+            context,
+            Symbols.picture_in_picture_rounded,
+            t.autoPipOption,
+            '',
+            s.autoPipOnBackground,
+            s.setAutoPipOnBackground),
         _divider(),
-        _choiceTile(context, Symbols.speed_rounded,
-                t.defaultSpeedOption, '${s.defaultSpeed}x',
-                () => showSpeedPicker(context, s)),
+        _choiceTile(context, Symbols.speed_rounded, t.defaultSpeedOption,
+            '${s.defaultSpeed}x', () => showSpeedPicker(context, s)),
         _divider(),
-        _switchTile(context, Symbols.history_rounded,
-          t.rememberLastSpeedOption, '',
-          s.rememberSpeed || s.rememberPlaybackSpeed, (v) {
-        s.setRememberSpeed(v);
-        s.setRememberPlaybackSpeed(v);
-      }),
+        _switchTile(
+          context,
+          Symbols.history_rounded,
+          t.rememberLastSpeedOption,
+          '',
+          s.rememberSpeed || s.rememberPlaybackSpeed,
+          (v) {
+            s.setRememberSpeed(v);
+            s.setRememberPlaybackSpeed(v);
+          },
+        ),
         _divider(),
-        _switchTile(context, Symbols.fast_forward_rounded,
-                t.allow4xOption, '', s.allowSpeedUpTo4x,
-                s.setAllowSpeedUpTo4x),
+        _switchTile(context, Symbols.fast_forward_rounded, t.allow4xOption, '',
+            s.allowSpeedUpTo4x, s.setAllowSpeedUpTo4x),
         _divider(),
         _switchTile(context, Symbols.music_note_rounded,
-                t.pitchCorrectionOption, '', s.pitchCorrection,
-                s.setPitchCorrection),
+            t.pitchCorrectionOption, '', s.pitchCorrection, s.setPitchCorrection),
         _divider(),
         _switchTile(context, Symbols.auto_mode_rounded,
-                t.continuousPlaybackOption, '', s.continuousPlayback,
-                s.setContinuousPlayback),
+            t.continuousPlaybackOption, '', s.continuousPlayback,
+            s.setContinuousPlayback),
         _divider(),
-        _switchTile(context, Symbols.shuffle_rounded,
-                t.shufflePlaylistOption, '', s.shufflePlaylist,
-                s.setShufflePlaylist),
+        _switchTile(context, Symbols.shuffle_rounded, t.shufflePlaylistOption,
+            '', s.shufflePlaylist, s.setShufflePlaylist),
         _divider(),
-        _switchTile(context, Symbols.history_rounded,
-                t.rememberPlaylistOption, '', s.rememberLastPlaylist,
-                s.setRememberLastPlaylist),
+        _switchTile(context, Symbols.history_rounded, t.rememberPlaylistOption,
+            '', s.rememberLastPlaylist, s.setRememberLastPlaylist),
         _divider(),
-        _switchTile(context, Symbols.save_rounded,
-                t.savePlaylistOrderOption, '', s.savePlaylistOrder,
-                s.setSavePlaylistOrder),
+        _switchTile(context, Symbols.save_rounded, t.savePlaylistOrderOption,
+            '', s.savePlaylistOrder, s.setSavePlaylistOrder),
         _divider(),
-        _switchTile(context, Symbols.delete_rounded,
-                t.removeAfterPlaybackOption, '',
-                s.removeVideoAfterPlayback,
-                s.setRemoveVideoAfterPlayback),
+        _switchTile(
+            context,
+            Symbols.delete_rounded,
+            t.removeAfterPlaybackOption,
+            '',
+            s.removeVideoAfterPlayback,
+            s.setRemoveVideoAfterPlayback),
         _divider(),
-        _switchTile(context, Symbols.vibration_rounded,
-                t.vibrateOnEndOption, '', s.vibrateOnEnd, s.setVibrateOnEnd),
+        _switchTile(context, Symbols.vibration_rounded, t.vibrateOnEndOption,
+            '', s.vibrateOnEnd, s.setVibrateOnEnd),
         _divider(),
-        _switchTile(context, Symbols.stop_rounded,
-                t.stopAfterVideoOption, '', s.stopAfterVideo,
-                s.setStopAfterVideo),
+        _switchTile(context, Symbols.stop_rounded, t.stopAfterVideoOption, '',
+            s.stopAfterVideo, s.setStopAfterVideo),
         _divider(),
         _choiceTile(
-                context,
-                Symbols.bedtime_rounded,
-                t.sleepTimerOption,
-                s.sleepTimerMinutes == 0
-                    ? t.sleepTimerDisabled
-                    : t.sleepTimerMinutes(s.sleepTimerMinutes),
-                () => _showSleepTimerPicker(context, s)),
+            context,
+            Symbols.bedtime_rounded,
+            t.sleepTimerOption,
+            s.sleepTimerMinutes == 0
+                ? t.sleepTimerDisabled
+                : t.sleepTimerMinutes(s.sleepTimerMinutes),
+            () => _showSleepTimerPicker(context, s)),
       ]),
       label(t.videoDisplaySection),
       _card(context, [
-        _choiceTile(context, Symbols.aspect_ratio_rounded,
-                t.defaultVideoModeOption,
-                _videoModeName(s.defaultVideoMode, t),
-                () => _showVideoModePicker(context, s)),
+        _choiceTile(
+            context,
+            Symbols.aspect_ratio_rounded,
+            t.defaultVideoModeOption,
+            _videoModeName(s.defaultVideoMode, t),
+            () => _showVideoModePicker(context, s)),
         _divider(),
-        _switchTile(context, Symbols.history_rounded,
-                t.rememberVideoModeOption, '', s.rememberVideoMode,
-                s.setRememberVideoMode),
+        _switchTile(context, Symbols.history_rounded, t.rememberVideoModeOption,
+            '', s.rememberVideoMode, s.setRememberVideoMode),
         _divider(),
-        _switchTile(context, Symbols.screen_rotation_rounded,
-                t.autoRotateOption, '', s.autoRotate, s.setAutoRotate),
+        _switchTile(context, Symbols.screen_rotation_rounded, t.autoRotateOption,
+            '', s.autoRotate, s.setAutoRotate),
         _divider(),
-        _switchTile(context, Symbols.fullscreen_rounded,
-                t.autoFullscreenOption, '', s.autoFullscreen,
-                s.setAutoFullscreen),
+        _switchTile(context, Symbols.fullscreen_rounded, t.autoFullscreenOption,
+            '', s.autoFullscreen, s.setAutoFullscreen),
         _divider(),
-        _switchTile(context, Symbols.screen_lock_landscape_rounded,
-          t.keepScreenOnOption, '',
-          s.keepScreenOn && s.preventScreenLock, (v) {
-        // keepScreenOn stays on so the in-player toggle keeps working
-        s.setKeepScreenOn(true);
-        s.setPreventScreenLock(v);
-      }),
+        _switchTile(
+          context,
+          Symbols.screen_lock_landscape_rounded,
+          t.keepScreenOnOption,
+          '',
+          s.keepScreenOn && s.preventScreenLock,
+          (v) {
+            // keepScreenOn stays on so the in-player toggle keeps working
+            s.setKeepScreenOn(true);
+            s.setPreventScreenLock(v);
+          },
+        ),
         _divider(),
-        _switchTile(context, Symbols.brightness_4_rounded,
-                t.reduceBrightnessOption, '',
-                s.reduceBrightnessOnPause,
-                s.setReduceBrightnessOnPause),
+        _switchTile(
+            context,
+            Symbols.brightness_4_rounded,
+            t.reduceBrightnessOption,
+            '',
+            s.reduceBrightnessOnPause,
+            s.setReduceBrightnessOnPause),
       ]),
       label(t.controlSection),
       _card(context, [
-        _switchTile(context, Symbols.image_rounded,
-                t.seekPreviewOption, '', s.showSeekPreview,
-                s.setShowSeekPreview),
+        _switchTile(context, Symbols.image_rounded, t.seekPreviewOption, '',
+            s.showSeekPreview, s.setShowSeekPreview),
         _divider(),
-        _switchTile(context, Symbols.timer_rounded,
-                t.seekTimeOption, '', s.showSeekTime,
-                s.setShowSeekTime),
+        _switchTile(context, Symbols.timer_rounded, t.seekTimeOption, '',
+            s.showSeekTime, s.setShowSeekTime),
         _divider(),
-        _switchTile(context, Symbols.volume_up_rounded,
-                t.volumeKeysSeekOption, '', s.volumeKeysSeek,
-                s.setVolumeKeysSeek),
+        _switchTile(context, Symbols.volume_up_rounded, t.volumeKeysSeekOption,
+            '', s.volumeKeysSeek, s.setVolumeKeysSeek),
         _divider(),
-        _switchTile(context, Symbols.keyboard_rounded,
-                t.keyboardSupportOption, '', s.keyboardSupport,
-                s.setKeyboardSupport),
+        _switchTile(context, Symbols.keyboard_rounded, t.keyboardSupportOption,
+            '', s.keyboardSupport, s.setKeyboardSupport),
         _divider(),
-        _switchTile(context, Symbols.gamepad_rounded,
-                t.gamepadSupportOption, '', s.gamepadSupport,
-                s.setGamepadSupport),
+        _switchTile(context, Symbols.gamepad_rounded, t.gamepadSupportOption,
+            '', s.gamepadSupport, s.setGamepadSupport),
       ]),
       label(t.uiSection),
       _card(context, [
         _switchTile(context, Symbols.visibility_off_rounded,
-                t.autoHideControlsOption, '', s.autoHideControls,
-                s.setAutoHideControls),
+            t.autoHideControlsOption, '', s.autoHideControls, s.setAutoHideControls),
         if (s.autoHideControls) ...[
-              _divider(),
-              _choiceTile(context, Symbols.timer_rounded,
-                  t.hideDelayOption, '${s.controlsHideSeconds} s',
-                  () => showHideDelayPicker(context, s)),
-            ],
+          _divider(),
+          _choiceTile(context, Symbols.timer_rounded, t.hideDelayOption,
+              '${s.controlsHideSeconds} s', () => showHideDelayPicker(context, s)),
+        ],
         _divider(),
         _switchTile(context, Symbols.timer_off_rounded,
-                t.showRemainingTimeOption, '', s.showRemainingTime,
-                s.setShowRemainingTime),
+            t.showRemainingTimeOption, '', s.showRemainingTime, s.setShowRemainingTime),
         _divider(),
-        _switchTile(context, Symbols.timer_rounded,
-                t.showElapsedTimeOption, '', s.showElapsedTime,
-                s.setShowElapsedTime),
+        _switchTile(context, Symbols.timer_rounded, t.showElapsedTimeOption, '',
+            s.showElapsedTime, s.setShowElapsedTime),
         _divider(),
-        _switchTile(context, Symbols.title_rounded,
-                t.showVideoTitleOption, '', s.showVideoTitle,
-                s.setShowVideoTitle),
+        _switchTile(context, Symbols.title_rounded, t.showVideoTitleOption, '',
+            s.showVideoTitle, s.setShowVideoTitle),
         _divider(),
-        _switchTile(context, Symbols.battery_full_rounded,
-                t.showBatteryOption, '', s.showBattery,
-                s.setShowBattery),
+        _switchTile(context, Symbols.battery_full_rounded, t.showBatteryOption,
+            '', s.showBattery, s.setShowBattery),
         _divider(),
-        _switchTile(context, Symbols.schedule_rounded,
-                t.showClockOption, '', s.showClock, s.setShowClock),
+        _switchTile(context, Symbols.schedule_rounded, t.showClockOption, '',
+            s.showClock, s.setShowClock),
       ]),
       label(t.advancedSection),
       _card(context, [
-        _choiceTile(context, Symbols.memory_rounded,
-                t.decoderModeOption, hwDecoderName(s.hwDecoderMode, t),
-                () => _showDecoderPicker(context, s)),
+        _choiceTile(context, Symbols.memory_rounded, t.decoderModeOption,
+            hwDecoderName(s.hwDecoderMode, t), () => _showDecoderPicker(context, s)),
         _divider(),
         _switchTile(context, Symbols.auto_fix_high_rounded,
-                t.fallbackSoftwareOption, '', s.fallbackToSoftware,
-                s.setFallbackToSoftware),
+            t.fallbackSoftwareOption, '', s.fallbackToSoftware, s.setFallbackToSoftware),
         _divider(),
-        _switchTile(context, Symbols.speed_rounded,
-                t.lowLatencyOption, '', s.lowLatencyPlayback,
-                s.setLowLatencyPlayback),
+        _switchTile(context, Symbols.speed_rounded, t.lowLatencyOption, '',
+            s.lowLatencyPlayback, s.setLowLatencyPlayback),
         _divider(),
-        _switchTile(context, Symbols.video_stable_rounded,
-                t.frameDroppingOption, '', s.frameDropping,
-                s.setFrameDropping),
+        _switchTile(context, Symbols.video_stable_rounded, t.frameDroppingOption,
+            '', s.frameDropping, s.setFrameDropping),
         _divider(),
-        _switchTile(context, Symbols.video_settings_rounded,
-                t.vsyncOption, '', s.vsync, s.setVsync),
+        _switchTile(context, Symbols.video_settings_rounded, t.vsyncOption, '',
+            s.vsync, s.setVsync),
         _divider(),
-        _switchTile(context, Symbols.bug_report_rounded,
-                t.loggingOption, '', s.loggingEnabled,
-                s.setLoggingEnabled),
+        _switchTile(context, Symbols.bug_report_rounded, t.loggingOption, '',
+            s.loggingEnabled, s.setLoggingEnabled),
         _divider(),
-        _switchTile(context, Symbols.info_rounded,
-                t.showVideoInfoOption, '', s.showVideoInfo,
-                s.setShowVideoInfo),
+        _switchTile(context, Symbols.info_rounded, t.showVideoInfoOption, '',
+            s.showVideoInfo, s.setShowVideoInfo),
       ]),
     ];
   }
 
-  List<Widget> _groupBody2(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+  // ==================== GROUP BODY 2 (Audio) ====================
+
+  List<Widget> _groupBody2(BuildContext context, SettingsProvider s,
+      ColorScheme cs, AppLocalizations t) {
     Widget label(String title) => Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 12, 8),
           child: Text(title,
               style: TextStyle(
-                  color: cs.primary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700)),
+                  color: cs.primary, fontSize: 13, fontWeight: FontWeight.w700)),
         );
 
     return [
       label(t.audioGeneralSection),
       _card(context, [
-        _choiceTile(context, Symbols.volume_up_rounded,
-                t.audioBoostOption, '${s.defaultAudioBoost.round()}%',
-                () => showBoostDialog(context, s)),
-        _switchTile(context, Symbols.volume_up_rounded,
-                t.rememberVolumeOption, '',
-                s.rememberVolumePerVideo, s.setRememberVolumePerVideo),
-        if (s.rememberVolumePerVideo) _switchTile(context, Symbols.restart_alt_rounded,
-                t.resetVolumeOption, '', s.resetVolumePerVideo,
-                s.setResetVolumePerVideo),
-        _choiceTile(context, Symbols.language_rounded,
-                t.preferredAudioLanguageOption,
-                langName(s.preferredAudioLanguage),
-                () => showAudioLanguagePicker(context, s)),
+        _choiceTile(context, Symbols.volume_up_rounded, t.audioBoostOption,
+            '${s.defaultAudioBoost.round()}%', () => showBoostDialog(context, s)),
+        _switchTile(context, Symbols.volume_up_rounded, t.rememberVolumeOption,
+            '', s.rememberVolumePerVideo, s.setRememberVolumePerVideo),
+        if (s.rememberVolumePerVideo)
+          _switchTile(context, Symbols.restart_alt_rounded, t.resetVolumeOption,
+              '', s.resetVolumePerVideo, s.setResetVolumePerVideo),
+        _choiceTile(
+            context,
+            Symbols.language_rounded,
+            t.preferredAudioLanguageOption,
+            langName(s.preferredAudioLanguage),
+            () => showAudioLanguagePicker(context, s)),
         ValueSettingTile(
           title: t.audioDelayOption,
           icon: Icons.timer_rounded,
@@ -1253,17 +1704,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           step: 50,
           defaultValue: 0,
           format: (v) => '${v.toInt()} ms',
-          onChanged: (v) => s.setAudioDelayMs(v.toInt())),
+          onChanged: (v) => s.setAudioDelayMs(v.toInt()),
+        ),
       ]),
       label(t.audioOutputSection),
       _card(context, [
-        _choiceTile(context, Symbols.speaker_rounded,
-                t.audioOutputModeOption,
-                audioModeName(s.audioOutputMode, t),
-                () => _showAudioModePicker(context, s)),
-        if (s.audioOutputMode != 'surround') _switchTile(context, Symbols.surround_sound_rounded,
-                t.surroundSoundOption, t.surroundSoundSubtitle,
-                s.surroundSound, s.setSurroundSound),
+        _choiceTile(context, Symbols.speaker_rounded, t.audioOutputModeOption,
+            audioModeName(s.audioOutputMode, t), () => _showAudioModePicker(context, s)),
+        if (s.audioOutputMode != 'surround')
+          _switchTile(context, Symbols.surround_sound_rounded,
+              t.surroundSoundOption, t.surroundSoundSubtitle, s.surroundSound,
+              s.setSurroundSound),
         ValueSettingTile(
           title: t.audioBalanceOption,
           icon: Icons.balance_rounded,
@@ -1273,97 +1724,97 @@ class _SettingsScreenState extends State<SettingsScreen> {
           step: 0.1,
           defaultValue: 0,
           format: (v) => v.toStringAsFixed(1),
-          onChanged: (v) => s.setAudioBalance(v)),
-        _switchTile(context, Symbols.equalizer_rounded,
-                t.bassBoostOption, t.bassBoostSubtitle, s.bassBoost,
-                s.setBassBoost),
-        _switchTile(context, Symbols.graphic_eq_rounded,
-          t.normalizeVolumeLabel, t.normalizeVolumeDesc, s.normalizeVolume, s.setNormalizeVolume),
-        _switchTile(context, Symbols.volume_up_rounded,
-          t.replayGainLabel, t.replayGainDesc, s.replayGain, s.setReplayGain),
-        _switchTile(context, Symbols.fast_forward_rounded,
-          t.skipSilenceLabel, t.skipSilenceDesc, s.skipSilence, s.setSkipSilence),
+          onChanged: (v) => s.setAudioBalance(v),
+        ),
+        _switchTile(context, Symbols.equalizer_rounded, t.bassBoostOption,
+            t.bassBoostSubtitle, s.bassBoost, s.setBassBoost),
+        _switchTile(context, Symbols.graphic_eq_rounded, t.normalizeVolumeLabel,
+            t.normalizeVolumeDesc, s.normalizeVolume, s.setNormalizeVolume),
+        _switchTile(context, Symbols.volume_up_rounded, t.replayGainLabel,
+            t.replayGainDesc, s.replayGain, s.setReplayGain),
+        _switchTile(context, Symbols.fast_forward_rounded, t.skipSilenceLabel,
+            t.skipSilenceDesc, s.skipSilence, s.setSkipSilence),
       ]),
       label(t.equalizerSection),
       _card(context, [
-        _switchTile(context, Symbols.equalizer_rounded,
-                t.equalizerEnabledOption, '', s.equalizerPreset != 'off',
-                (v) => s.setEqualizerPreset(v ? 'custom' : 'off')),
+        _switchTile(
+          context,
+          Symbols.equalizer_rounded,
+          t.equalizerEnabledOption,
+          '',
+          s.equalizerPreset != 'off',
+          (v) => s.setEqualizerPreset(v ? 'custom' : 'off'),
+        ),
         if (s.equalizerPreset != 'off') ...[
-              
-              _choiceTile(context, Symbols.tune_rounded,
-                  t.openEqualizerOption, t.equalizerBandsSubtitle,
-                  () => _showEqualizerDialog(context, s)),
-            ],
+          _choiceTile(context, Symbols.tune_rounded, t.openEqualizerOption,
+              t.equalizerBandsSubtitle, () => _showEqualizerDialog(context, s)),
+        ],
       ]),
     ];
   }
 
-  List<Widget> _groupBody3(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+  // ==================== GROUP BODY 3 (Subtitles) ====================
+
+  List<Widget> _groupBody3(BuildContext context, SettingsProvider s,
+      ColorScheme cs, AppLocalizations t) {
     final sub = s.subtitleSettings;
     final names = [
-      _subLabel(context, 'النص', 'Text', 'Texte'),
-      _subLabel(context, 'الألوان', 'Colors', 'Couleurs'),
-      _subLabel(context, 'الحدود والظل', 'Outline', 'Contour'),
+      _subLabel(context, 'Text', 'Text', 'Texte'),
+      _subLabel(context, 'Colors', 'Colors', 'Couleurs'),
+      _subLabel(context, 'Outline', 'Outline', 'Contour'),
       t.subPositionSection,
-      _subLabel(context, 'العرض', 'Display', 'Affichage'),
-      _subLabel(context, 'الملفات', 'Files', 'Fichiers'),
+      _subLabel(context, 'Display', 'Display', 'Affichage'),
+      _subLabel(context, 'Files', 'Files', 'Fichiers'),
       t.subCompatibilitySection,
     ];
     final tabs = <List<Widget>>[
       <Widget>[
         _fontSection(context, s, sub),
-        _switchTile(
-                context,
-                Symbols.format_italic_rounded,
-                t.italicOption,
-                t.italicSubtitle,
-                s.subtitleItalic,
-                s.setSubtitleItalic),
+        _switchTile(context, Symbols.format_italic_rounded, t.italicOption,
+            t.italicSubtitle, s.subtitleItalic, s.setSubtitleItalic),
         Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Center(
-                child: TextButton.icon(
-                  onPressed: () {
-                    s.updateSubtitleSettings(sub.copyWith(
-                      fontSize: 30.0,
-                      subtitleScale: 1.0,
-                      fontFamily: 'Roboto',
-                      textColor: const Color(0xFFFFFFFF),
-                      textOpacity: 1.0,
-                      fontWeightIndex: 2,
-                      outlineColor: const Color(0xFF000000),
-                      outlineWidth: 2.0,
-                      outlineScale: 1.0,
-                      shadowEnabled: false,
-                      shadowColor: const Color(0xFF000000),
-                      shadowOpacity: 0.5,
-                      shadowOffsetX: 2.0,
-                      shadowOffsetY: 2.0,
-                      shadowBlurRadius: 4.0,
-                      bgColor: const Color(0xFF000000),
-                      bgOpacity: 0.0,
-                      bgBorderRadius: 4.0,
-                      bgBorderColor: const Color(0xFFFFFFFF),
-                      bgBorderWidth: 0.0,
-                      bgPadding: 8.0,
-                      bgShape: SubtitleBgShape.rounded,
-                      letterSpacing: 0.0,
-                      wordSpacing: 0.0,
-                      lineHeight: 1.2,
-                      lineSpacing: 1.0,
-                      autoWrap: true,
-                      maxLines: 2,
-                    ));
-                    s.setSubtitleItalic(false);
-                  },
-                  icon: Icon(Symbols.restart_alt_rounded,
-                      color: cs.primary),
-                  label: Text(t.resetAppearanceButton,
-                      style: TextStyle(color: cs.primary)),
-                ),
-              ),
+          padding: const EdgeInsets.only(bottom: 8.0),
+          child: Center(
+            child: TextButton.icon(
+              onPressed: () {
+                s.updateSubtitleSettings(sub.copyWith(
+                  fontSize: 30.0,
+                  subtitleScale: 1.0,
+                  fontFamily: 'Roboto',
+                  textColor: const Color(0xFFFFFFFF),
+                  textOpacity: 1.0,
+                  fontWeightIndex: 2,
+                  outlineColor: const Color(0xFF000000),
+                  outlineWidth: 2.0,
+                  outlineScale: 1.0,
+                  shadowEnabled: false,
+                  shadowColor: const Color(0xFF000000),
+                  shadowOpacity: 0.5,
+                  shadowOffsetX: 2.0,
+                  shadowOffsetY: 2.0,
+                  shadowBlurRadius: 4.0,
+                  bgColor: const Color(0xFF000000),
+                  bgOpacity: 0.0,
+                  bgBorderRadius: 4.0,
+                  bgBorderColor: const Color(0xFFFFFFFF),
+                  bgBorderWidth: 0.0,
+                  bgPadding: 8.0,
+                  bgShape: SubtitleBgShape.rounded,
+                  letterSpacing: 0.0,
+                  wordSpacing: 0.0,
+                  lineHeight: 1.2,
+                  lineSpacing: 1.0,
+                  autoWrap: true,
+                  maxLines: 2,
+                ));
+                s.setSubtitleItalic(false);
+              },
+              icon: Icon(Symbols.restart_alt_rounded, color: cs.primary),
+              label: Text(t.resetAppearanceButton,
+                  style: TextStyle(color: cs.primary)),
             ),
+          ),
+        ),
       ],
       <Widget>[
         _colorSection(context, s, sub),
@@ -1376,138 +1827,143 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _positionSection(context, s, sub),
         _alignmentChips(context, s, sub, t),
         Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Center(
-                child: TextButton.icon(
-                  onPressed: () {
-                    s.updateSubtitleSettings(sub.copyWith(
-                      position: SubtitlePosition.bottom,
-                      bottomMargin: 48.0,
-                      alignment: SubtitleAlignment.center,
-                      horizontalMargin: 24.0,
-                      verticalMargin: 24.0,
-                      safeAreaPadding: 20.0,
-                      respectNotch: true,
-                      keepInsideVideo: true,
-                    ));
-                  },
-                  icon: Icon(Symbols.restart_alt_rounded,
-                      color: cs.primary),
-                  label: Text(t.resetPositionButton,
-                      style: TextStyle(color: cs.primary)),
-                ),
-              ),
+          padding: const EdgeInsets.only(bottom: 8.0),
+          child: Center(
+            child: TextButton.icon(
+              onPressed: () {
+                s.updateSubtitleSettings(sub.copyWith(
+                  position: SubtitlePosition.bottom,
+                  bottomMargin: 48.0,
+                  alignment: SubtitleAlignment.center,
+                  horizontalMargin: 24.0,
+                  verticalMargin: 24.0,
+                  safeAreaPadding: 20.0,
+                  respectNotch: true,
+                  keepInsideVideo: true,
+                ));
+              },
+              icon: Icon(Symbols.restart_alt_rounded, color: cs.primary),
+              label: Text(t.resetPositionButton,
+                  style: TextStyle(color: cs.primary)),
             ),
+          ),
+        ),
       ],
       <Widget>[
         _switchTile(
-                context,
-                Symbols.subtitles_rounded,
-                t.autoShowSubtitlesOption,
-                t.autoShowSubtitlesSubtitle,
-                s.showSubtitlesByDefault,
-                s.setShowSubtitlesByDefault),
+          context,
+          Symbols.subtitles_rounded,
+          t.autoShowSubtitlesOption,
+          t.autoShowSubtitlesSubtitle,
+          s.showSubtitlesByDefault,
+          s.setShowSubtitlesByDefault,
+        ),
         _choiceTile(
-                context,
-                Symbols.language_rounded,
-                t.preferredSubtitleLanguageOption,
-                langName(s.preferredSubtitleLanguage),
-                () => showSubtitleLanguagePicker(context, s)),
+          context,
+          Symbols.language_rounded,
+          t.preferredSubtitleLanguageOption,
+          langName(s.preferredSubtitleLanguage),
+          () => showSubtitleLanguagePicker(context, s),
+        ),
         _choiceTile(
-                context,
-                Symbols.timeline_rounded,
-                t.defaultSyncOption,
-                '${s.defaultSubtitleSync.toStringAsFixed(1)} s',
-                () => showSyncDialog(context, s)),
+          context,
+          Symbols.timeline_rounded,
+          t.defaultSyncOption,
+          '${s.defaultSubtitleSync.toStringAsFixed(1)} s',
+          () => showSyncDialog(context, s),
+        ),
         _behaviorSection(context, s, sub),
         Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Center(
-                child: TextButton.icon(
-                  onPressed: () {
-                    s.setShowSubtitlesByDefault(true);
-                    s.setExternalSubtitlesEnabled(true);
-                    s.updateSubtitleSettings(sub.copyWith(
-                      scaleMode: SubtitleScaleMode.smart,
-                      autoShow: true,
-                      autoLanguage: 'ara',
-                      loadLastUsed: true,
-                      hideWhenNoDialog: false,
-                    ));
-                  },
-                  icon: Icon(Symbols.restart_alt_rounded,
-                      color: cs.primary),
-                  label: Text(t.resetBehaviorButton,
-                      style: TextStyle(color: cs.primary)),
-                ),
-              ),
+          padding: const EdgeInsets.only(bottom: 8.0),
+          child: Center(
+            child: TextButton.icon(
+              onPressed: () {
+                s.setShowSubtitlesByDefault(true);
+                s.setExternalSubtitlesEnabled(true);
+                s.updateSubtitleSettings(sub.copyWith(
+                  scaleMode: SubtitleScaleMode.smart,
+                  autoShow: true,
+                  autoLanguage: 'ara',
+                  loadLastUsed: true,
+                  hideWhenNoDialog: false,
+                ));
+              },
+              icon: Icon(Symbols.restart_alt_rounded, color: cs.primary),
+              label: Text(t.resetBehaviorButton,
+                  style: TextStyle(color: cs.primary)),
             ),
+          ),
+        ),
       ],
       <Widget>[
         _switchTile(
-                context,
-                Symbols.subtitles_off_rounded,
-                StreamStrings.of(context).externalSubtitlesOption,
-                StreamStrings.of(context).externalSubtitlesHint,
-                s.externalSubtitlesEnabled,
-                s.setExternalSubtitlesEnabled),
+          context,
+          Symbols.subtitles_off_rounded,
+          StreamStrings.of(context).externalSubtitlesOption,
+          StreamStrings.of(context).externalSubtitlesHint,
+          s.externalSubtitlesEnabled,
+          s.setExternalSubtitlesEnabled,
+        ),
         _switchTile(
-                context,
-                Symbols.link_rounded,
-                StreamStrings.of(context).actAutoPairTitle,
-                StreamStrings.of(context).actAutoPairHint,
-                s.autoPairSubtitles,
-                s.setAutoPairSubtitles),
+          context,
+          Symbols.link_rounded,
+          StreamStrings.of(context).actAutoPairTitle,
+          StreamStrings.of(context).actAutoPairHint,
+          s.autoPairSubtitles,
+          s.setAutoPairSubtitles,
+        ),
         _choiceTile(
-                context,
-                Symbols.folder_open_rounded,
-                t.subtitleFolderOption,
-                s.subtitleFolder.isEmpty ? '---' : s.subtitleFolder,
-                () async {
-              final uri = await FilePicker.pickDirectory();
-              if (uri == null) return;
-              s.setSubtitleFolder(uri.toString());
-            }),
+          context,
+          Symbols.folder_open_rounded,
+          t.subtitleFolderOption,
+          s.subtitleFolder.isEmpty ? '---' : s.subtitleFolder,
+          () async {
+            final uri = await FilePicker.pickDirectory();
+            if (uri == null) return;
+            s.setSubtitleFolder(uri.toString());
+          },
+        ),
         _choiceTile(
-                context,
-                Symbols.text_fields_rounded,
-                t.subtitleEncodingOption,
-                s.subtitleEncoding,
-                () => showEncodingPicker(context, s)),
+          context,
+          Symbols.text_fields_rounded,
+          t.subtitleEncodingOption,
+          s.subtitleEncoding,
+          () => showEncodingPicker(context, s),
+        ),
         _choiceTile(
-                context,
-                Symbols.vpn_key_rounded,
-                t.openSubtitlesApiKeyOption,
-                s.openSubtitlesApiKey.isEmpty
-                    ? t.openSubtitlesApiKeyNotSet
-                    : t.openSubtitlesApiKeySet,
-                () => showOpenSubtitlesApiKeyDialog(context, s)),
+          context,
+          Symbols.vpn_key_rounded,
+          t.openSubtitlesApiKeyOption,
+          s.openSubtitlesApiKey.isEmpty
+              ? t.openSubtitlesApiKeyNotSet
+              : t.openSubtitlesApiKeySet,
+          () => showOpenSubtitlesApiKeyDialog(context, s),
+        ),
       ],
       <Widget>[
         _renderingSection(context, s, sub),
         Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Center(
-                child: TextButton.icon(
-                  onPressed: () {
-                    s.updateSubtitleSettings(sub.copyWith(
-                      improveAnimation: true,
-                      complexTextRendering: true,
-                      improveSsaAss: true,
-                      ignoreAssFonts: false,
-                      ignoreAssEffects: false,
-                      fullUnicodeRtlSupport: true,
-                      improveAntiAliasing: true,
-                      hdrSupport: false,
-                    ));
-                  },
-                  icon: Icon(Symbols.restart_alt_rounded,
-                      color: cs.primary),
-                  label: Text(t.resetCompatibilityButton,
-                      style: TextStyle(color: cs.primary)),
-                ),
-              ),
+          padding: const EdgeInsets.only(bottom: 8.0),
+          child: Center(
+            child: TextButton.icon(
+              onPressed: () {
+                s.updateSubtitleSettings(sub.copyWith(
+                  improveAnimation: true,
+                  complexTextRendering: true,
+                  improveSsaAss: true,
+                  ignoreAssFonts: false,
+                  ignoreAssEffects: false,
+                  fullUnicodeRtlSupport: true,
+                  improveAntiAliasing: true,
+                  hdrSupport: false,
+                ));
+              },
+              icon: Icon(Symbols.restart_alt_rounded, color: cs.primary),
+              label: Text(t.resetCompatibilityButton,
+                  style: TextStyle(color: cs.primary)),
             ),
+          ),
+        ),
       ],
     ];
 
@@ -1542,25 +1998,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ];
   }
 
-  String _subLabel(BuildContext context, String ar, String en, String fr) {
+  String _subLabel(BuildContext context, String a, String b, String c) {
     switch (Localizations.localeOf(context).languageCode) {
       case 'ar':
-        return ar;
+        return a;
       case 'fr':
-        return fr;
+        return c;
       default:
-        return en;
+        return b;
     }
   }
 
   Widget _presetChips(
       BuildContext context, SettingsProvider s, SubtitleSettings sub) {
     // Each preset sets the same four properties, so presets never stack.
-    SubtitleSettings preset(
-            {Color color = const Color(0xFFFFFFFF),
-            double size = 30,
-            double bg = 0,
-            double outline = 2}) =>
+    SubtitleSettings preset({
+      Color color = const Color(0xFFFFFFFF),
+      double size = 30,
+      double bg = 0,
+      double outline = 2,
+    }) =>
         sub.copyWith(
           textColor: color,
           fontSize: size,
@@ -1569,14 +2026,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           outlineColor: const Color(0xFF000000),
           outlineWidth: outline,
         );
+
     final presets = <(String, SubtitleSettings)>[
-      (_subLabel(context, 'كلاسيكي', 'Classic', 'Classique'), preset()),
-      (_subLabel(context, 'أصفر', 'Yellow', 'Jaune'),
+      (_subLabel(context, 'Classic', 'Classic', 'Classique'), preset()),
+      (_subLabel(context, 'Yellow', 'Yellow', 'Jaune'),
           preset(color: const Color(0xFFFFE45C))),
-      (_subLabel(context, 'بخلفية', 'Boxed', 'Encadré'),
+      (_subLabel(context, 'Boxed', 'Boxed', 'Encadré'),
           preset(bg: 0.65, outline: 0)),
-      (_subLabel(context, 'كبير', 'Large', 'Grand'), preset(size: 42)),
+      (_subLabel(context, 'Large', 'Large', 'Grand'), preset(size: 42)),
     ];
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Wrap(spacing: 8, children: [
@@ -1598,27 +2057,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
       SubtitleAlignment.left,
     ];
     return _chipsRow(
-        context,
-        _subLabel(context, 'المحاذاة', 'Alignment', 'Alignement'),
-        [
-          _subLabel(context, 'يمين', 'Right', 'Droite'),
-          t.positionCenter,
-          _subLabel(context, 'يسار', 'Left', 'Gauche'),
-        ],
-        values.indexOf(sub.alignment),
-        (i) =>
-            s.updateSubtitleSettings(sub.copyWith(alignment: values[i])));
+      context,
+      _subLabel(context, 'Alignment', 'Alignment', 'Alignement'),
+      [
+        _subLabel(context, 'Right', 'Right', 'Droite'),
+        t.positionCenter,
+        _subLabel(context, 'Left', 'Left', 'Gauche'),
+      ],
+      values.indexOf(sub.alignment),
+      (i) => s.updateSubtitleSettings(sub.copyWith(alignment: values[i])),
+    );
   }
 
-  List<Widget> _groupBody4(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
-    String tr(String ar, String en, String fr) => _subLabel(context, ar, en, fr);
+  // ==================== GROUP BODY 4 (Library) ====================
+
+  List<Widget> _groupBody4(BuildContext context, SettingsProvider s,
+      ColorScheme cs, AppLocalizations t) {
+    String tr(String en, String fr) => _subLabel(context, en, en, fr);
+
     Widget label(String title) => Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 12, 8),
           child: Text(title,
               style: TextStyle(
-                  color: cs.primary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700)),
+                  color: cs.primary, fontSize: 13, fontWeight: FontWeight.w700)),
         );
 
     Widget viewRow(String title, bool grid, ValueChanged<bool> onChanged) =>
@@ -1630,12 +2091,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ButtonSegment(
                 value: false,
                 icon: const Icon(Symbols.view_list_rounded),
-                tooltip: tr('قائمة', 'List', 'Liste'),
+                tooltip: tr('List', 'Liste'),
               ),
               ButtonSegment(
                 value: true,
                 icon: const Icon(Symbols.grid_view_rounded),
-                tooltip: tr('شبكة', 'Grid', 'Grille'),
+                tooltip: tr('Grid', 'Grille'),
               ),
             ],
             selected: {grid},
@@ -1644,7 +2105,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
 
     return [
-      label(tr('ترتيب الفيديوهات', 'Video sorting', 'Tri des vidéos')),
+      label(tr('Video sorting', 'Tri des vidéos')),
       _card(context, [
         Padding(
           padding: const EdgeInsets.all(16),
@@ -1674,28 +2135,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ]),
-      label(tr('طريقة العرض', 'View', 'Affichage')),
+      label(tr('View', 'Affichage')),
       _viewPreview(cs, s.libraryGridView),
       const SizedBox(height: 8),
       _card(context, [
-        viewRow(tr('الفيديوهات', 'Videos', 'Vidéos'), s.libraryGridView,
-            s.setLibraryGridView),
-        viewRow(tr('المجلدات', 'Folders', 'Dossiers'), s.foldersGridView,
+        viewRow(tr('Videos', 'Vidéos'), s.libraryGridView, s.setLibraryGridView),
+        viewRow(tr('Folders', 'Dossiers'), s.foldersGridView,
             s.setFoldersGridView),
-        viewRow(tr('الأخيرة', 'Recent', 'Récents'), s.recentGridView,
-            s.setRecentGridView),
+        viewRow(tr('Recent', 'Récents'), s.recentGridView, s.setRecentGridView),
       ]),
-      label(tr('الخصوصية', 'Privacy', 'Confidentialité')),
+      label(tr('Privacy', 'Confidentialité')),
       _card(context, [
         _choiceTile(
+          context,
+          Symbols.visibility_off_rounded,
+          t.hiddenFilesOption,
+          '',
+          () => Navigator.push(
             context,
-            Symbols.visibility_off_rounded,
-            t.hiddenFilesOption,
-            '',
-            () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => const HiddenFilesScreen()))),
+            MaterialPageRoute(builder: (_) => const HiddenFilesScreen()),
+          ),
+        ),
       ]),
     ];
   }
@@ -1725,8 +2185,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     SizedBox(
                       width: 56,
                       child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [block(cs.primaryContainer)]),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [block(cs.primaryContainer)],
+                      ),
                     ),
                     const SizedBox(width: 8),
                     block(cs.surfaceContainerHighest),
@@ -1745,6 +2206,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // ==================== GROUP BODY 5 (Storage) ====================
+
   List<Widget> _groupBody5(BuildContext context, SettingsProvider s,
       ColorScheme cs, AppLocalizations t) {
     return [
@@ -1756,8 +2219,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-                color: cs.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12)),
+              color: cs.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Icon(Symbols.image_rounded,
                 color: cs.onSurfaceVariant, size: 22),
           ),
@@ -1776,8 +2240,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-                color: cs.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12)),
+              color: cs.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Icon(Symbols.delete_rounded,
                 color: cs.onSurfaceVariant, size: 22),
           ),
@@ -1788,8 +2253,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               if (TrashService.instance.count > 0)
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: cs.errorContainer,
                     borderRadius: BorderRadius.circular(10),
@@ -1797,9 +2262,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Text(
                     '${TrashService.instance.count}',
                     style: TextStyle(
-                        color: cs.onErrorContainer,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600),
+                      color: cs.onErrorContainer,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               const SizedBox(width: 4),
@@ -1829,7 +2295,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ];
   }
 
-  List<Widget> _groupBody6(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+  // ==================== GROUP BODY 6 (Backup) ====================
+
+  List<Widget> _groupBody6(BuildContext context, SettingsProvider s,
+      ColorScheme cs, AppLocalizations t) {
     Widget big(IconData icon, String title, String body, Color bg, Color fg,
             VoidCallback onTap) =>
         Padding(
@@ -1866,25 +2335,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return [
       big(
-          Symbols.upload_rounded,
-          t.exportSettingsOption,
-          _subLabel(context, 'الإعدادات، وبيانات المكتبة إن اخترت. دون رمز PIN.',
-              'Settings, plus library data if chosen. No PIN.',
-              'Réglages, et bibliothèque au choix. Sans code PIN.'),
-          cs.primaryContainer,
-          cs.onPrimaryContainer,
-          _exportSettings),
+        Symbols.upload_rounded,
+        t.exportSettingsOption,
+        _subLabel(
+          context,
+          'Settings, plus library data if chosen. No PIN.',
+          'Settings, plus library data if chosen. No PIN.',
+          'Réglages, et bibliothèque au choix. Sans code PIN.',
+        ),
+        cs.primaryContainer,
+        cs.onPrimaryContainer,
+        _exportSettings,
+      ),
       big(
-          Symbols.download_rounded,
-          t.importSettingsOption,
-          _subLabel(context, 'يستبدل الحالي بعد تأكيدك.',
-              'Replaces current data after you confirm.',
-              'Remplace les données après confirmation.'),
-          cs.secondaryContainer,
-          cs.onSecondaryContainer,
-          _importSettings),
+        Symbols.download_rounded,
+        t.importSettingsOption,
+        _subLabel(
+          context,
+          'Replaces current data after you confirm.',
+          'Replaces current data after you confirm.',
+          'Remplace les données après confirmation.',
+        ),
+        cs.secondaryContainer,
+        cs.onSecondaryContainer,
+        _importSettings,
+      ),
     ];
   }
+
+  // ==================== DIALOGS & ACTIONS ====================
 
   void _confirmReset(BuildContext context, SettingsProvider s) {
     final t = AppLocalizations.of(context)!;
@@ -1949,9 +2428,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
     Widget legend(String name, int bytes, Color color) => Row(children: [
           Container(
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
           const SizedBox(width: 8),
           Expanded(child: Text(name)),
           Text(_formatBytes(bytes), textDirection: TextDirection.ltr),
@@ -1966,10 +2446,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(_formatBytes(cache + trash),
-              textDirection: TextDirection.ltr,
-              style:
-                  const TextStyle(fontSize: 32, fontWeight: FontWeight.w700)),
+          Text(
+            _formatBytes(cache + trash),
+            textDirection: TextDirection.ltr,
+            style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 12),
           if (cache + trash > 0)
             ClipRRect(
@@ -1981,19 +2462,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           const SizedBox(height: 12),
           legend(
-              _subLabel(context, 'الصور المصغرة', 'Thumbnails', 'Miniatures'),
-              cache,
-              cs.primary),
-          legend(_subLabel(context, 'سلة المحذوفات', 'Trash', 'Corbeille'),
-              trash, cs.tertiary),
+            _subLabel(context, 'Thumbnails', 'Thumbnails', 'Miniatures'),
+            cache,
+            cs.primary,
+          ),
+          legend(
+            _subLabel(context, 'Trash', 'Trash', 'Corbeille'),
+            trash,
+            cs.tertiary,
+          ),
           const SizedBox(height: 8),
           Text(
-              _subLabel(
-                  context,
-                  'حذف التطبيق يمحو محتوى السلة نهائياً.',
-                  'Uninstalling the app erases the trash for good.',
-                  'Désinstaller l’application vide la corbeille.'),
-              style: TextStyle(color: cs.error, fontSize: 12.5)),
+            _subLabel(
+              context,
+              'Uninstalling the app erases the trash for good.',
+              'Uninstalling the app erases the trash for good.',
+              'Désinstaller l’application vide la corbeille.',
+            ),
+            style: TextStyle(color: cs.error, fontSize: 12.5),
+          ),
         ],
       ),
     );
@@ -2012,21 +2499,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
             contentPadding: EdgeInsets.zero,
             value: withLibrary,
             onChanged: (v) => setDialogState(() => withLibrary = v ?? false),
-            title: Text(_subLabel(context, 'تضمين بيانات المكتبة',
-                'Include library data', 'Inclure la bibliothèque')),
+            title: Text(_subLabel(
+              context,
+              'Include library data',
+              'Include library data',
+              'Inclure la bibliothèque',
+            )),
             subtitle: Text(_subLabel(
-                context,
-                'المفضلة والقوائم والعلامات ومواضع المشاهدة والملفات المخفية',
-                'Favorites, playlists, bookmarks, positions, hidden files',
-                'Favoris, listes, signets, positions, fichiers masqués')),
+              context,
+              'Favorites, playlists, bookmarks, positions, hidden files',
+              'Favorites, playlists, bookmarks, positions, hidden files',
+              'Favoris, listes, signets, positions, fichiers masqués',
+            )),
           ),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx),
                 child: Text(t.cancelButton)),
             FilledButton(
-                onPressed: () => Navigator.pop(ctx, withLibrary),
-                child: Text(t.okButton)),
+              onPressed: () => Navigator.pop(ctx, withLibrary),
+              child: Text(t.okButton),
+            ),
           ],
         ),
       ),
@@ -2039,24 +2532,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t.importSettingsOption),
-        content: Text(hasLibrary
-            ? _subLabel(
-                context,
-                'ستُستبدل إعداداتك وبيانات مكتبتك الحالية.',
-                'Your current settings and library data will be replaced.',
-                'Vos réglages et votre bibliothèque seront remplacés.')
-            : _subLabel(
-                context,
-                'ستُستبدل إعداداتك الحالية.',
-                'Your current settings will be replaced.',
-                'Vos réglages actuels seront remplacés.')),
+        content: Text(
+          hasLibrary
+              ? _subLabel(
+                  context,
+                  'Your current settings and library data will be replaced.',
+                  'Your current settings and library data will be replaced.',
+                  'Vos réglages et votre bibliothèque seront remplacés.',
+                )
+              : _subLabel(
+                  context,
+                  'Your current settings will be replaced.',
+                  'Your current settings will be replaced.',
+                  'Vos réglages actuels seront remplacés.',
+                ),
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(t.cancelButton)),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t.cancelButton),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(t.okButton)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t.okButton),
+          ),
         ],
       ),
     );
@@ -2126,9 +2625,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(library == null
+          content: Text(
+            library == null
                 ? t.importSuccessMessage
-                : '${t.importSuccessMessage} ${_subLabel(context, 'أعد تشغيل التطبيق.', 'Restart the app.', 'Redémarrez l’application.')}')));
+                : '${t.importSuccessMessage} ${_subLabel(context, 'Restart the app.', 'Restart the app.', 'Redémarrez l’application.')}',
+          ),
+        ));
       }
     } catch (e) {
       if (mounted) {
@@ -2146,7 +2648,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       (value: 'hw', label: t.decoderHW),
       (value: 'sw', label: t.decoderSW),
     ];
-    _showSimpleMenu(context, items, s.hwDecoderMode, (v) => s.setHwDecoderMode(v));
+    _showSimpleMenu(
+        context, items, s.hwDecoderMode, (v) => s.setHwDecoderMode(v));
   }
 
   void _showSimpleMenu(
@@ -2190,89 +2693,113 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  // ==================== SUBTITLE SECTIONS ====================
+
   Widget _fontSection(
       BuildContext context, SettingsProvider s, SubtitleSettings sub) {
     final t = AppLocalizations.of(context)!;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sliderRow(
-          context,
-          t.fontSizeOption,
-          sub.fontSize,
-          10,
-          100,
-          '${sub.fontSize.toInt()} px',
-          (v) => s.updateSubtitleSettings(sub.copyWith(fontSize: v))),
+        context,
+        t.fontSizeOption,
+        sub.fontSize,
+        10,
+        100,
+        '${sub.fontSize.toInt()} px',
+        (v) => s.updateSubtitleSettings(sub.copyWith(fontSize: v)),
+      ),
       const SizedBox(height: 8),
       _choiceTile(context, Symbols.font_download_rounded, t.fontFamilyOption,
           sub.fontFamily, () => showFontPicker(context, s)),
       const SizedBox(height: 8),
       ValueSettingTile(
-          title: t.subScaleOption,
-          icon: Icons.zoom_in_rounded,
-          value: sub.subtitleScale,
-          min: 0.5,
-          max: 3.0,
-          step: 0.1,
-          defaultValue: 1,
-          format: (v) => '${v.toStringAsFixed(1)}x',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(subtitleScale: v))),
+        title: t.subScaleOption,
+        icon: Icons.zoom_in_rounded,
+        value: sub.subtitleScale,
+        min: 0.5,
+        max: 3.0,
+        step: 0.1,
+        defaultValue: 1,
+        format: (v) => '${v.toStringAsFixed(1)}x',
+        onChanged: (v) =>
+            s.updateSubtitleSettings(sub.copyWith(subtitleScale: v)),
+      ),
       const SizedBox(height: 8),
       ValueSettingTile(
-          title: t.lineSpacingOption,
-          icon: Icons.format_line_spacing_rounded,
-          value: sub.lineSpacing,
-          min: 0.8,
-          max: 2.0,
-          step: 0.1,
-          defaultValue: 1,
-          format: (v) => '${v.toStringAsFixed(1)}x',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(lineSpacing: v))),
+        title: t.lineSpacingOption,
+        icon: Icons.format_line_spacing_rounded,
+        value: sub.lineSpacing,
+        min: 0.8,
+        max: 2.0,
+        step: 0.1,
+        defaultValue: 1,
+        format: (v) => '${v.toStringAsFixed(1)}x',
+        onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(lineSpacing: v)),
+      ),
       const SizedBox(height: 8),
-      _chipsRow(context, t.maxLinesOption, const ['1', '2', '3', '4', '5', '6'],
-          sub.maxLines - 1,
-          (i) => s.updateSubtitleSettings(sub.copyWith(maxLines: i + 1))),
+      _chipsRow(
+        context,
+        t.maxLinesOption,
+        const ['1', '2', '3', '4', '5', '6'],
+        sub.maxLines - 1,
+        (i) => s.updateSubtitleSettings(sub.copyWith(maxLines: i + 1)),
+      ),
       const SizedBox(height: 8),
-      _switchTile(context, Symbols.wrap_text_rounded, t.wrapTextOption,
-          t.wrapTextSubtitle, sub.autoWrap,
-          (v) => s.updateSubtitleSettings(sub.copyWith(autoWrap: v))),
-      const SizedBox(height: 8),
-      ValueSettingTile(
-          title: t.letterSpacingOption,
-          icon: Icons.text_fields_rounded,
-          value: sub.letterSpacing,
-          min: -2,
-          max: 10,
-          step: 0.5,
-          defaultValue: 0,
-          format: (v) => v.toStringAsFixed(1),
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(letterSpacing: v))),
-      const SizedBox(height: 8),
-      ValueSettingTile(
-          title: t.wordSpacingOption,
-          icon: Icons.space_bar_rounded,
-          value: sub.wordSpacing,
-          min: -5,
-          max: 20,
-          step: 0.5,
-          defaultValue: 0,
-          format: (v) => v.toStringAsFixed(1),
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(wordSpacing: v))),
-      const SizedBox(height: 8),
-      _chipsRow(context, t.fontWeightOption,
-          [for (var i = 0; i < 4; i++) _fontWeightName(i, t)],
-          sub.fontWeightIndex,
-          (i) => s.updateSubtitleSettings(sub.copyWith(fontWeightIndex: i))),
+      _switchTile(
+        context,
+        Symbols.wrap_text_rounded,
+        t.wrapTextOption,
+        t.wrapTextSubtitle,
+        sub.autoWrap,
+        (v) => s.updateSubtitleSettings(sub.copyWith(autoWrap: v)),
+      ),
       const SizedBox(height: 8),
       ValueSettingTile(
-          title: t.textOpacityOption,
-          icon: Icons.opacity_rounded,
-          value: sub.textOpacity,
-          min: 0.1,
-          max: 1.0,
-          step: 0.05,
-          defaultValue: 1,
-          format: (v) => '${(v * 100).toInt()}%',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(textOpacity: v))),
+        title: t.letterSpacingOption,
+        icon: Icons.text_fields_rounded,
+        value: sub.letterSpacing,
+        min: -2,
+        max: 10,
+        step: 0.5,
+        defaultValue: 0,
+        format: (v) => v.toStringAsFixed(1),
+        onChanged: (v) =>
+            s.updateSubtitleSettings(sub.copyWith(letterSpacing: v)),
+      ),
+      const SizedBox(height: 8),
+      ValueSettingTile(
+        title: t.wordSpacingOption,
+        icon: Icons.space_bar_rounded,
+        value: sub.wordSpacing,
+        min: -5,
+        max: 20,
+        step: 0.5,
+        defaultValue: 0,
+        format: (v) => v.toStringAsFixed(1),
+        onChanged: (v) =>
+            s.updateSubtitleSettings(sub.copyWith(wordSpacing: v)),
+      ),
+      const SizedBox(height: 8),
+      _chipsRow(
+        context,
+        t.fontWeightOption,
+        [for (var i = 0; i < 4; i++) _fontWeightName(i, t)],
+        sub.fontWeightIndex,
+        (i) => s.updateSubtitleSettings(sub.copyWith(fontWeightIndex: i)),
+      ),
+      const SizedBox(height: 8),
+      ValueSettingTile(
+        title: t.textOpacityOption,
+        icon: Icons.opacity_rounded,
+        value: sub.textOpacity,
+        min: 0.1,
+        max: 1.0,
+        step: 0.05,
+        defaultValue: 1,
+        format: (v) => '${(v * 100).toInt()}%',
+        onChanged: (v) =>
+            s.updateSubtitleSettings(sub.copyWith(textOpacity: v)),
+      ),
     ]);
   }
 
@@ -2299,13 +2826,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           (c) => s.updateSubtitleSettings(sub.copyWith(textColor: c))),
       const SizedBox(height: 8),
       _switchTile(
-          context,
-          Symbols.format_paint_rounded,
-          t.backgroundSwitch,
-          '',
-          sub.bgOpacity > 0,
-          (v) => s.updateSubtitleSettings(
-              sub.copyWith(bgOpacity: v ? 0.65 : 0.0))),
+        context,
+        Symbols.format_paint_rounded,
+        t.backgroundSwitch,
+        '',
+        sub.bgOpacity > 0,
+        (v) => s.updateSubtitleSettings(
+            sub.copyWith(bgOpacity: v ? 0.65 : 0.0)),
+      ),
       if (sub.bgOpacity > 0) ...[
         const SizedBox(height: 8),
         _colorRow(context, t.backgroundColorOption, sub.bgColor,
@@ -2320,7 +2848,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           step: 0.05,
           defaultValue: 0.65,
           format: (v) => '${(v * 100).toInt()}%',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(bgOpacity: v))),
+          onChanged: (v) =>
+              s.updateSubtitleSettings(sub.copyWith(bgOpacity: v)),
+        ),
         const SizedBox(height: 8),
         ValueSettingTile(
           title: t.backgroundRadiusOption,
@@ -2331,7 +2861,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           step: 1,
           defaultValue: 4,
           format: (v) => '${v.toInt()}',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(bgBorderRadius: v))),
+          onChanged: (v) =>
+              s.updateSubtitleSettings(sub.copyWith(bgBorderRadius: v)),
+        ),
       ],
     ]);
   }
@@ -2341,13 +2873,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final t = AppLocalizations.of(context)!;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _switchTile(
-          context,
-          Symbols.border_color_rounded,
-          t.outlineSwitch,
-          t.outlineSubtitle,
-          sub.outlineWidth > 0,
-          (v) => s.updateSubtitleSettings(
-              sub.copyWith(outlineWidth: v ? 2.0 : 0.0))),
+        context,
+        Symbols.border_color_rounded,
+        t.outlineSwitch,
+        t.outlineSubtitle,
+        sub.outlineWidth > 0,
+        (v) => s.updateSubtitleSettings(
+            sub.copyWith(outlineWidth: v ? 2.0 : 0.0)),
+      ),
       if (sub.outlineWidth > 0) ...[
         const SizedBox(height: 8),
         _colorRow(context, t.outlineColorOption, sub.outlineColor,
@@ -2362,7 +2895,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           step: 0.5,
           defaultValue: 2,
           format: (v) => v.toStringAsFixed(1),
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(outlineWidth: v))),
+          onChanged: (v) =>
+              s.updateSubtitleSettings(sub.copyWith(outlineWidth: v)),
+        ),
         const SizedBox(height: 8),
         ValueSettingTile(
           title: t.outlineScaleOption,
@@ -2373,12 +2908,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
           step: 0.1,
           defaultValue: 1,
           format: (v) => '${v.toStringAsFixed(1)}x',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(outlineScale: v))),
+          onChanged: (v) =>
+              s.updateSubtitleSettings(sub.copyWith(outlineScale: v)),
+        ),
       ],
       const SizedBox(height: 8),
-      _switchTile(context, Symbols.blur_on_rounded, t.shadowSwitch,
-          t.shadowSubtitle, sub.shadowEnabled,
-          (v) => s.updateSubtitleSettings(sub.copyWith(shadowEnabled: v))),
+      _switchTile(
+        context,
+        Symbols.blur_on_rounded,
+        t.shadowSwitch,
+        t.shadowSubtitle,
+        sub.shadowEnabled,
+        (v) => s.updateSubtitleSettings(sub.copyWith(shadowEnabled: v)),
+      ),
       if (sub.shadowEnabled) ...[
         const SizedBox(height: 8),
         _colorRow(context, t.shadowColorOption, sub.shadowColor,
@@ -2393,7 +2935,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           step: 0.05,
           defaultValue: 0.5,
           format: (v) => '${(v * 100).toInt()}%',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(shadowOpacity: v))),
+          onChanged: (v) =>
+              s.updateSubtitleSettings(sub.copyWith(shadowOpacity: v)),
+        ),
         const SizedBox(height: 8),
         ValueSettingTile(
           title: t.shadowOffsetXOption,
@@ -2404,7 +2948,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           step: 1,
           defaultValue: 2,
           format: (v) => '${v.toInt()}',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(shadowOffsetX: v))),
+          onChanged: (v) =>
+              s.updateSubtitleSettings(sub.copyWith(shadowOffsetX: v)),
+        ),
         const SizedBox(height: 8),
         ValueSettingTile(
           title: t.shadowOffsetYOption,
@@ -2415,7 +2961,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           step: 1,
           defaultValue: 2,
           format: (v) => '${v.toInt()}',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(shadowOffsetY: v))),
+          onChanged: (v) =>
+              s.updateSubtitleSettings(sub.copyWith(shadowOffsetY: v)),
+        ),
         const SizedBox(height: 8),
         ValueSettingTile(
           title: t.shadowBlurOption,
@@ -2426,7 +2974,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           step: 1,
           defaultValue: 4,
           format: (v) => '${v.toInt()}',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(shadowBlurRadius: v))),
+          onChanged: (v) =>
+              s.updateSubtitleSettings(sub.copyWith(shadowBlurRadius: v)),
+        ),
       ],
     ]);
   }
@@ -2435,24 +2985,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
       BuildContext context, SettingsProvider s, SubtitleSettings sub) {
     final t = AppLocalizations.of(context)!;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(t.backgroundSection,
-          style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 12,
-              fontWeight: FontWeight.w600)),
+      Text(
+        t.backgroundSection,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
       const SizedBox(height: 8),
-      _choiceTile(context, Symbols.shape_line_rounded,
-          t.backgroundShapeOption, _bgShapeName(sub.bgShape, t),
-          () => _showBgShapePicker(context, s, sub)),
+      _choiceTile(context, Symbols.shape_line_rounded, t.backgroundShapeOption,
+          _bgShapeName(sub.bgShape, t), () => _showBgShapePicker(context, s, sub)),
       const SizedBox(height: 8),
       _switchTile(
-          context,
-          Symbols.border_style_rounded,
-          t.backgroundBorderSwitch,
-          '',
-          sub.bgBorderWidth > 0,
-          (v) => s.updateSubtitleSettings(
-              sub.copyWith(bgBorderWidth: v ? 2.0 : 0.0))),
+        context,
+        Symbols.border_style_rounded,
+        t.backgroundBorderSwitch,
+        '',
+        sub.bgBorderWidth > 0,
+        (v) => s.updateSubtitleSettings(
+            sub.copyWith(bgBorderWidth: v ? 2.0 : 0.0)),
+      ),
       if (sub.bgBorderWidth > 0) ...[
         const SizedBox(height: 8),
         _colorRow(context, t.backgroundBorderColorOption, sub.bgBorderColor,
@@ -2467,19 +3020,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
           step: 0.5,
           defaultValue: 2,
           format: (v) => v.toStringAsFixed(1),
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(bgBorderWidth: v))),
+          onChanged: (v) =>
+              s.updateSubtitleSettings(sub.copyWith(bgBorderWidth: v)),
+        ),
       ],
       const SizedBox(height: 8),
       ValueSettingTile(
-          title: t.backgroundPaddingOption,
-          icon: Icons.padding_rounded,
-          value: sub.bgPadding,
-          min: 0,
-          max: 20,
-          step: 1,
-          defaultValue: 8,
-          format: (v) => '${v.toInt()} px',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(bgPadding: v))),
+        title: t.backgroundPaddingOption,
+        icon: Icons.padding_rounded,
+        value: sub.bgPadding,
+        min: 0,
+        max: 20,
+        step: 1,
+        defaultValue: 8,
+        format: (v) => '${v.toInt()} px',
+        onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(bgPadding: v)),
+      ),
     ]);
   }
 
@@ -2559,60 +3115,74 @@ class _SettingsScreenState extends State<SettingsScreen> {
           () => _showPositionPicker(context, s, sub)),
       const SizedBox(height: 8),
       ValueSettingTile(
-          title: t.bottomMarginOption,
-          icon: Icons.vertical_align_bottom_rounded,
-          value: sub.bottomMargin,
-          min: 0,
-          max: 300,
-          step: 2,
-          defaultValue: 48,
-          format: (v) => '${v.toInt()} px',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(bottomMargin: v))),
+        title: t.bottomMarginOption,
+        icon: Icons.vertical_align_bottom_rounded,
+        value: sub.bottomMargin,
+        min: 0,
+        max: 300,
+        step: 2,
+        defaultValue: 48,
+        format: (v) => '${v.toInt()} px',
+        onChanged: (v) =>
+            s.updateSubtitleSettings(sub.copyWith(bottomMargin: v)),
+      ),
       const SizedBox(height: 8),
       ValueSettingTile(
-          title: t.horizontalMarginOption,
-          icon: Icons.swap_horiz_rounded,
-          value: sub.horizontalMargin,
-          min: 0,
-          max: 120,
-          step: 2,
-          defaultValue: 24,
-          format: (v) => '${v.toInt()} px',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(horizontalMargin: v))),
+        title: t.horizontalMarginOption,
+        icon: Icons.swap_horiz_rounded,
+        value: sub.horizontalMargin,
+        min: 0,
+        max: 120,
+        step: 2,
+        defaultValue: 24,
+        format: (v) => '${v.toInt()} px',
+        onChanged: (v) =>
+            s.updateSubtitleSettings(sub.copyWith(horizontalMargin: v)),
+      ),
       const SizedBox(height: 8),
       ValueSettingTile(
-          title: t.verticalMarginOption,
-          icon: Icons.swap_vert_rounded,
-          value: sub.verticalMargin,
-          min: 0,
-          max: 120,
-          step: 2,
-          defaultValue: 24,
-          format: (v) => '${v.toInt()} px',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(verticalMargin: v))),
+        title: t.verticalMarginOption,
+        icon: Icons.swap_vert_rounded,
+        value: sub.verticalMargin,
+        min: 0,
+        max: 120,
+        step: 2,
+        defaultValue: 24,
+        format: (v) => '${v.toInt()} px',
+        onChanged: (v) =>
+            s.updateSubtitleSettings(sub.copyWith(verticalMargin: v)),
+      ),
       const SizedBox(height: 8),
       ValueSettingTile(
-          title: t.safeAreaPaddingOption,
-          icon: Icons.padding_rounded,
-          value: sub.safeAreaPadding,
-          min: 0,
-          max: 60,
-          step: 1,
-          defaultValue: 20,
-          format: (v) => '${v.toInt()} px',
-          onChanged: (v) => s.updateSubtitleSettings(sub.copyWith(safeAreaPadding: v))),
+        title: t.safeAreaPaddingOption,
+        icon: Icons.padding_rounded,
+        value: sub.safeAreaPadding,
+        min: 0,
+        max: 60,
+        step: 1,
+        defaultValue: 20,
+        format: (v) => '${v.toInt()} px',
+        onChanged: (v) =>
+            s.updateSubtitleSettings(sub.copyWith(safeAreaPadding: v)),
+      ),
       const SizedBox(height: 8),
       _switchTile(
-          context,
-          Symbols.videocam_rounded,
-          t.keepInsideVideoOption,
-          t.keepInsideVideoSubtitle,
-          sub.keepInsideVideo,
-          (v) => s.updateSubtitleSettings(sub.copyWith(keepInsideVideo: v))),
+        context,
+        Symbols.videocam_rounded,
+        t.keepInsideVideoOption,
+        t.keepInsideVideoSubtitle,
+        sub.keepInsideVideo,
+        (v) => s.updateSubtitleSettings(sub.copyWith(keepInsideVideo: v)),
+      ),
       const SizedBox(height: 8),
-      _switchTile(context, Symbols.smartphone_rounded, t.respectNotchOption,
-          t.respectNotchSubtitle, sub.respectNotch,
-          (v) => s.updateSubtitleSettings(sub.copyWith(respectNotch: v))),
+      _switchTile(
+        context,
+        Symbols.smartphone_rounded,
+        t.respectNotchOption,
+        t.respectNotchSubtitle,
+        sub.respectNotch,
+        (v) => s.updateSubtitleSettings(sub.copyWith(respectNotch: v)),
+      ),
     ]);
   }
 
@@ -2688,20 +3258,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final t = AppLocalizations.of(context)!;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _choiceTile(context, Symbols.aspect_ratio_rounded, t.scaleModeOption,
-          _scaleModeName(sub.scaleMode, t),
-          () => _showScaleModePicker(context, s, sub)),
+          _scaleModeName(sub.scaleMode, t), () => _showScaleModePicker(context, s, sub)),
       const SizedBox(height: 8),
       _switchTile(context, Symbols.history_rounded, t.loadLastUsedOption, '',
           sub.loadLastUsed,
           (v) => s.updateSubtitleSettings(sub.copyWith(loadLastUsed: v))),
       const SizedBox(height: 8),
       _switchTile(
-          context,
-          Symbols.voice_over_off_rounded,
-          t.hideWhenNoDialogOption,
-          '',
-          sub.hideWhenNoDialog,
-          (v) => s.updateSubtitleSettings(sub.copyWith(hideWhenNoDialog: v))),
+        context,
+        Symbols.voice_over_off_rounded,
+        t.hideWhenNoDialogOption,
+        '',
+        sub.hideWhenNoDialog,
+        (v) => s.updateSubtitleSettings(sub.copyWith(hideWhenNoDialog: v)),
+      ),
     ]);
   }
 
@@ -2827,6 +3397,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ]);
   }
 
+  // ==================== THEME ====================
+
   ThemeData _expressiveTheme(ThemeData base) {
     final cs = base.colorScheme;
     return base.copyWith(
@@ -2843,9 +3415,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         horizontalTitleGap: 16,
         iconColor: cs.onSurfaceVariant,
         titleTextStyle: TextStyle(
-            color: cs.onSurface, fontSize: 15, fontWeight: FontWeight.w500),
-        subtitleTextStyle:
-            TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5, height: 1.3),
+          color: cs.onSurface,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+        ),
+        subtitleTextStyle: TextStyle(
+          color: cs.onSurfaceVariant,
+          fontSize: 12.5,
+          height: 1.3,
+        ),
       ),
       dividerTheme: DividerThemeData(
         color: cs.outlineVariant.withValues(alpha: 0.35),
@@ -2867,6 +3445,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // ==================== HELPERS ====================
+
   Widget _leading(BuildContext ctx, IconData icon, {bool active = false}) {
     final cs = Theme.of(ctx).colorScheme;
     final c = _groupColors(cs, _group < 0 ? 0 : _group);
@@ -2879,8 +3459,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         color: active ? c.bg : cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(active ? 20 : 14),
       ),
-      child: Icon(icon,
-          size: 21, color: active ? c.fg : cs.onSurfaceVariant),
+      child: Icon(icon, size: 21, color: active ? c.fg : cs.onSurfaceVariant),
     );
   }
 
@@ -2945,8 +3524,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// صف واحد داخل مجموعة متصلة: زوايا 28 للأطراف و8 بين الصفوف.
+  /// Single row inside a connected group: 28 corners on ends, 8 between rows.
   Widget _connectedRow(ColorScheme cs, Widget child, bool first, bool last) {
+    if (_inAccordion) {
+      return child;
+    }
     return Padding(
       padding: EdgeInsets.only(bottom: last ? 0 : 3),
       child: Material(
@@ -2961,7 +3543,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// نافذة سفلية لقسم إعدادات؛ تُعاد بناؤها عند تغيّر الإعدادات لتبقى حية.
+  /// Bottom sheet for a settings section; rebuilt on settings change to stay live.
   void _showSectionSheet(
       String title, IconData icon, Widget Function() builder) {
     final settings = context.read<SettingsProvider>();
@@ -2989,7 +3571,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                     children: [
                       for (var i = 0; i < rows.length; i++)
-                        _connectedRow(cs, rows[i], i == 0, i == rows.length - 1),
+                        _connectedRow(
+                          cs,
+                          rows[i],
+                          i == 0,
+                          i == rows.length - 1,
+                        ),
                     ],
                   ),
                 ),
@@ -3004,6 +3591,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _card(BuildContext context, List<Widget> children) {
     final cs = Theme.of(context).colorScheme;
     final items = children.where((w) => w is! Divider).toList();
+
+    if (_inAccordion) {
+      return Column(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: 64,
+                endIndent: 16,
+                color: cs.outlineVariant.withValues(alpha: 0.35),
+              ),
+            _connectedRow(cs, items[i], i == 0, i == items.length - 1),
+          ],
+        ],
+      );
+    }
 
     final foldIdx = items.indexWhere((w) => w is _FoldBody);
     if (foldIdx == 1 && items.length == 2 && items[0] is _FoldHeader) {
@@ -3073,11 +3677,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           const SizedBox(width: 4),
           Icon(
-              Directionality.of(ctx) == TextDirection.rtl
-                  ? Symbols.chevron_left_rounded
-                  : Symbols.chevron_right_rounded,
-              color: cs.onSurfaceVariant,
-              size: 22),
+            Directionality.of(ctx) == TextDirection.rtl
+                ? Symbols.chevron_left_rounded
+                : Symbols.chevron_right_rounded,
+            color: cs.onSurfaceVariant,
+            size: 22,
+          ),
         ],
       ),
       onTap: onTap,
@@ -3459,34 +4064,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
-                      child: Text(t.equalizerDialogTitle,
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSurface,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 16)),
+                      child: Text(
+                        t.equalizerDialogTitle,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
                     ),
                     const Divider(height: 1),
                     for (int i = 0; i < bands.length; i++)
-                      _sliderRow(ctx, '${bandFrequencies[i]} Hz', bands[i], -20,
-                          20, '${bands[i].toStringAsFixed(1)} dB', (v) {
-                        bands[i] = v;
-                        setDialogState(() {});
-                      }),
+                      _sliderRow(
+                        ctx,
+                        '${bandFrequencies[i]} Hz',
+                        bands[i],
+                        -20,
+                        20,
+                        '${bands[i].toStringAsFixed(1)} dB',
+                        (v) {
+                          bands[i] = v;
+                          setDialogState(() {});
+                        },
+                      ),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         TextButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            child: Text(t.cancelButton)),
+                          onPressed: () => Navigator.pop(ctx),
+                          child: Text(t.cancelButton),
+                        ),
                         const SizedBox(width: 8),
                         ElevatedButton(
-                            onPressed: () {
-                              s.setEqualizerBands(bands);
-                              s.setEqualizerPreset('custom');
-                              Navigator.pop(ctx);
-                            },
-                            child: Text(t.applyButton)),
+                          onPressed: () {
+                            s.setEqualizerBands(bands);
+                            s.setEqualizerPreset('custom');
+                            Navigator.pop(ctx);
+                          },
+                          child: Text(t.applyButton),
+                        ),
                       ],
                     ),
                   ],
@@ -3500,8 +4117,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
-/// حامل لمحتوى قسم قابل للفتح: `_card` يقرؤه ويعرضه في نافذة سفلية.
-/// [builder] يُستدعى عند كل إعادة بناء للنافذة فتبقى القيم حية.
+/// Holder for expandable section content: `_card` reads it and displays it in a sheet.
+/// [builder] is called on each rebuild of the sheet so values stay live.
 class _FoldBody extends StatelessWidget {
   final bool open;
   final Widget Function() builder;
@@ -3511,7 +4128,7 @@ class _FoldBody extends StatelessWidget {
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
-/// رأس قسم: يحمل العنوان والأيقونة ليستعملهما `_card` في رأس النافذة.
+/// Section header: carries title and icon so `_card` can use them in the sheet header.
 class _FoldHeader extends StatelessWidget {
   final String title;
   final IconData icon;
@@ -3521,4 +4138,112 @@ class _FoldHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => child;
+}
+
+/// Expandable accordion section with animated size and rotating chevron.
+class _AccordionSection extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool isOpen;
+  final VoidCallback onTap;
+  final Widget Function() builder;
+
+  const _AccordionSection({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.isOpen,
+    required this.onTap,
+    required this.builder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(26),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: cs.primaryContainer,
+                      borderRadius: BorderRadius.circular(isOpen ? 22 : 15),
+                    ),
+                    child: Icon(icon, size: 22, color: cs.onPrimaryContainer),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: cs.onSurface,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: cs.onSurfaceVariant,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: isOpen ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutBack,
+                    child: Icon(
+                      Symbols.expand_more_rounded,
+                      color: cs.onSurfaceVariant,
+                      size: 22,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          ClipRect(
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: isOpen
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: builder(),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
