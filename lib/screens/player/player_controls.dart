@@ -831,14 +831,15 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                           milliseconds: (shown * totalMs).round());
 
                       return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 140.0), // محاذاة مع شريط التقدم بين الأيقونات
+                        padding: const EdgeInsets.symmetric(horizontal: 130.0),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             if (widget.showElapsedTime)
                               _TimeLabel(
                                 text: _fmt(_isSliding ? dragPosition : position),
-                                highlighted: _isSliding && widget.showSeekPreview,
+                                highlighted:
+                                    _isSliding && widget.showSeekPreview,
                                 cs: cs,
                               ),
                             if (widget.showRemainingTime)
@@ -864,11 +865,10 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                 },
               ),
               const SizedBox(height: 2),
-              // 2. السطر الموحد: 3 أيقونات على اليسار + شريط التقدم في المنتصف ممتد بالكامل + 3 أيقونات على اليمين
+              // 2. السطر الموحد: 3 أيقونات يسار + شريط ممتد في الوسط + 3 أيقونات يمين
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // الأيقونات الثلاثة على اليسار
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -891,16 +891,16 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                       ),
                       const SizedBox(width: 4),
                       _ExpressiveBtn(
-                        icon: Symbols.screen_rotation_rounded,
-                        activeIcon: Symbols.screen_rotation_rounded,
+                        icon: Symbols.speed_rounded,
+                        activeIcon: Symbols.speed_rounded,
+                        active: (widget.speed - 1.0).abs() > 0.001,
                         size: 38,
                         iconSize: 21,
-                        onTap: widget.onRotate,
+                        onTap: widget.onShowSpeed,
                       ),
                     ],
                   ),
                   const SizedBox(width: 8),
-                  // شريط التقدم الممتد بالكامل في المنتصف
                   Expanded(
                     child: ValueListenableBuilder<Duration>(
                       valueListenable: widget.durationListenable,
@@ -929,7 +929,8 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                               isPlaying: widget.isPlaying,
                               chapterRatios: chapterRatios,
                               activeColor: cs.primary,
-                              inactiveColor: Colors.white.withValues(alpha: 0.30),
+                              inactiveColor:
+                                  Colors.white.withValues(alpha: 0.30),
                               markColor: Colors.white.withValues(alpha: 0.9),
                               onSeekStart: (v) {
                                 _seekToken++;
@@ -948,16 +949,15 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  // الأيقونات الثلاثة على اليمين
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _ExpressiveBtn(
-                        icon: Symbols.subtitles_rounded,
-                        activeIcon: Symbols.subtitles_rounded,
+                        icon: Symbols.screen_rotation_rounded,
+                        activeIcon: Symbols.screen_rotation_rounded,
                         size: 38,
                         iconSize: 21,
-                        onTap: widget.onFit, // أو widget.onSubtitle
+                        onTap: widget.onRotate,
                       ),
                       const SizedBox(width: 4),
                       _ExpressiveBtn(
@@ -969,7 +969,7 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                       ),
                       const SizedBox(width: 4),
                       _ExpressiveBtn(
-                        icon: Symbols.zoom_out_map_rounded,
+                        icon: modeIcon(widget.fitMode),
                         alwaysFilled: widget.fitMode != VideoFitMode.contain,
                         active: widget.fitMode != VideoFitMode.contain,
                         size: 38,
@@ -1034,10 +1034,10 @@ class _PlayButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = PlayerPalette.of(context);
     return SizedBox(
-      width: 50,
-      height: 50,
+      width: 56,
+      height: 56,
       child: Material(
-        color: Colors.transparent,
+        color: Colors.black.withValues(alpha: 0.45),
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -1230,11 +1230,10 @@ class _SeekBarPainter extends CustomPainter {
 
 // ───────── player indicators ─────────
 
-/// مؤشرات بتصميم عمودي بسيط وهادئ مع أيقونة متغيرة.
 class PlayerIndicators {
   static Widget buildFloatingIndicator({
     required IconData icon,
-    required double displayValue, // 0.0 → 1.0
+    required double displayValue,
     required String labelText,
     required Color color,
   }) {
@@ -1247,7 +1246,6 @@ class PlayerIndicators {
   }
 }
 
-/// شريط عمودي بسيط (Vertical Pill) مع أيقونة تتغير حسب القيمة.
 class _VerticalPill extends StatelessWidget {
   final IconData icon;
   final double value;
@@ -1261,7 +1259,6 @@ class _VerticalPill extends StatelessWidget {
     required this.barColor,
   });
 
-  // أيقونات الصوت حسب المستوى
   IconData _volumeIcon(double vol) {
     if (vol == 0) return Icons.volume_off_rounded;
     if (vol < 0.33) return Icons.volume_mute_rounded;
@@ -1269,7 +1266,6 @@ class _VerticalPill extends StatelessWidget {
     return Icons.volume_up_rounded;
   }
 
-  // أيقونات السطوع حسب المستوى
   IconData _brightnessIcon(double bright) {
     if (bright < 0.25) return Icons.brightness_low_rounded;
     if (bright < 0.6) return Icons.brightness_medium_rounded;
@@ -1278,7 +1274,6 @@ class _VerticalPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // معرفة هل المؤشر للصوت أم للسطوع
     final bool isVolume = icon == Icons.volume_off_rounded ||
         icon == Icons.volume_up_rounded ||
         icon == Icons.volume_down_rounded ||
@@ -1306,7 +1301,6 @@ class _VerticalPill extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // أيقونة متغيرة مع حركة سلسة
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
             transitionBuilder: (Widget child, Animation<double> animation) {
@@ -1319,7 +1313,6 @@ class _VerticalPill extends StatelessWidget {
               key: ValueKey(currentIcon),
             ),
           ),
-          // شريط التقدم العمودي
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -1331,19 +1324,17 @@ class _VerticalPill extends StatelessWidget {
                     return Stack(
                       alignment: Alignment.bottomCenter,
                       children: [
-                        // الخلفية
                         Container(
                           width: 4,
                           height: barHeight,
                           color: Colors.white24,
                         ),
-                        // الممتلئ
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 100),
                           width: 4,
                           height: barHeight * value,
                           decoration: BoxDecoration(
-                            color: barColor.withOpacity(0.8),
+                            color: barColor.withValues(alpha: 0.8),
                             borderRadius: BorderRadius.circular(2),
                           ),
                         ),
@@ -1354,7 +1345,6 @@ class _VerticalPill extends StatelessWidget {
               ),
             ),
           ),
-          // النسبة
           Text(
             label,
             style: const TextStyle(
@@ -1476,6 +1466,10 @@ class PlayerGestureLayer extends StatefulWidget {
   final ValueListenable<Duration> positionListenable;
   final ValueListenable<Duration> durationListenable;
   final bool isPlaying;
+  final bool showCenterControls;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+  final List<double> chapterRatios;
   final bool isSpeedBoosted;
   final bool isLongPressRewinding;
   final VideoFitMode fitMode;
@@ -1504,6 +1498,10 @@ class PlayerGestureLayer extends StatefulWidget {
     required this.positionListenable,
     required this.durationListenable,
     required this.isPlaying,
+    this.showCenterControls = false,
+    this.onPrevious,
+    this.onNext,
+    this.chapterRatios = const [],
     this.isSpeedBoosted = false,
     this.isLongPressRewinding = false,
     this.fitMode = VideoFitMode.contain,
@@ -1529,15 +1527,16 @@ class PlayerGestureLayer extends StatefulWidget {
 
 class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   double _startSubtitleSize = 24.0;
-  double _startSubtitleScale = 1.0;
   double _startBottomPadding = 0.0;
   Offset _startFocalPoint = Offset.zero;
-  bool _subtitleGestureActive = false;
 
   final ValueNotifier<bool> _showVolNotifier = ValueNotifier(false);
   final ValueNotifier<bool> _showBrightNotifier = ValueNotifier(false);
   final ValueNotifier<bool> _showSeekNotifier = ValueNotifier(false);
   Timer? _indicatorTimer;
+
+  bool? _doubleTapPlayHint;
+  Timer? _doubleTapHintTimer;
 
   int? _hintSeconds;
   int _accumulatedSeekSeconds = 0;
@@ -1582,6 +1581,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
     _showBrightNotifier.dispose();
     _showSeekNotifier.dispose();
     _indicatorTimer?.cancel();
+    _doubleTapHintTimer?.cancel();
     _seekHintTimer?.cancel();
     _subHintTimer?.cancel();
     super.dispose();
@@ -1643,19 +1643,22 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                   final pos = _position;
                   final dur = _duration;
                   if (x < screenWidth / 3) {
-                    final target =
-                        pos - Duration(seconds: seekSeconds);
+                    final target = pos - Duration(seconds: seekSeconds);
                     widget.player
                         .seek(target.isNegative ? Duration.zero : target);
                     _showSeekHint(-seekSeconds);
                   } else if (x > screenWidth * 2 / 3) {
-                    final target =
-                        pos + Duration(seconds: seekSeconds);
-                    widget.player
-                        .seek(target > dur ? dur : target);
+                    final target = pos + Duration(seconds: seekSeconds);
+                    widget.player.seek(target > dur ? dur : target);
                     _showSeekHint(seekSeconds);
                   } else {
                     widget.onPlayPause();
+                    setState(() => _doubleTapPlayHint = !widget.isPlaying);
+                    _doubleTapHintTimer?.cancel();
+                    _doubleTapHintTimer =
+                        Timer(const Duration(milliseconds: 650), () {
+                      if (mounted) setState(() => _doubleTapPlayHint = null);
+                    });
                   }
                 },
           onLongPressStart: widget.isLocked || !s.longPressSpeed
@@ -1706,11 +1709,9 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
               _startBottomPadding = sub.bottomMargin;
               _startFocalPoint = details.focalPoint;
               _activeGesture = GestureType.subtitle;
-              _subtitleGestureActive = true;
             } else {
               widget.seekMsNotifier.value =
                   _position.inMilliseconds.toDouble();
-              _subtitleGestureActive = false;
             }
           },
           onScaleUpdate: (details) {
@@ -1759,8 +1760,8 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
               final dy = details.focalPoint.dy - _startFocalPoint.dy;
               final newPadding =
                   (_startBottomPadding - dy).clamp(0.0, screenHeight * 0.85);
-              s.updateSubtitleSettings(sub.copyWith(
-                  fontSize: newSize, bottomMargin: newPadding));
+              s.updateSubtitleSettings(
+                  sub.copyWith(fontSize: newSize, bottomMargin: newPadding));
               return;
             }
 
@@ -1850,12 +1851,61 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
               widget.onSubtitleStep(_stepDx > 0 ? 1 : -1);
             }
 
-            _subtitleGestureActive = false;
             _activeGesture = GestureType.none;
             _isPanLocked = false;
           },
           child: widget.child,
         ),
+        if (!widget.isLocked && widget.showCenterControls)
+          Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.onPrevious != null)
+                  _ExpressiveBtn(
+                    icon: Symbols.skip_previous_rounded,
+                    alwaysFilled: true,
+                    size: 52,
+                    iconSize: 32,
+                    onTap: widget.onPrevious!,
+                  ),
+                const SizedBox(width: 24),
+                _PlayButton(
+                  isPlaying: widget.isPlaying,
+                  onTap: widget.onPlayPause,
+                ),
+                const SizedBox(width: 24),
+                if (widget.onNext != null)
+                  _ExpressiveBtn(
+                    icon: Symbols.skip_next_rounded,
+                    alwaysFilled: true,
+                    size: 52,
+                    iconSize: 32,
+                    onTap: widget.onNext!,
+                  ),
+              ],
+            ),
+          ),
+        if (_doubleTapPlayHint != null)
+          IgnorePointer(
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.72),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: cs.primary.withValues(alpha: 0.45)),
+                ),
+                child: Icon(
+                  _doubleTapPlayHint!
+                      ? Symbols.play_arrow_rounded
+                      : Symbols.pause_rounded,
+                  color: cs.primary,
+                  size: 40,
+                ),
+              ),
+            ),
+          ),
         if (_subHint != null)
           IgnorePointer(
             child: Center(
@@ -1879,41 +1929,87 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
           valueListenable: _showSeekNotifier,
           builder: (context, show, _) {
             if (!show) return const SizedBox.shrink();
-            return ValueListenableBuilder<double>(
-              valueListenable: widget.seekMsNotifier,
-              builder: (context, seekMs, _) {
-                final isForward = seekMs > _position.inMilliseconds;
-                return Center(
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.75),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                          color: cs.primary.withValues(alpha: 0.4), width: 1.5),
-                    ),
-                    child:
-                        Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(
-                        isForward
-                            ? Icons.fast_forward_rounded
-                            : Icons.fast_rewind_rounded,
-                        color: cs.primary,
-                        size: 34,
+            return Positioned(
+              left: 16,
+              right: 16,
+              bottom: 24,
+              child: IgnorePointer(
+                child: ValueListenableBuilder<double>(
+                  valueListenable: widget.seekMsNotifier,
+                  builder: (context, seekMs, _) {
+                    final totalMs = _duration.inMilliseconds;
+                    final ratio = totalMs > 0
+                        ? (seekMs / totalMs).clamp(0.0, 1.0).toDouble()
+                        : 0.0;
+                    final isForward = seekMs > _position.inMilliseconds;
+                    return Container(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.82),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                            color: cs.primary.withValues(alpha: 0.35)),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _fmt(Duration(milliseconds: seekMs.toInt())),
-                        style: TextStyle(
-                            color: cs.primary,
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isForward
+                                        ? Icons.fast_forward_rounded
+                                        : Icons.fast_rewind_rounded,
+                                    color: cs.primary,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    _fmt(Duration(milliseconds: seekMs.toInt())),
+                                    style: TextStyle(
+                                      color: cs.primary,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                _fmt(_duration),
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 13,
+                                  fontFeatures: [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          ExpressiveSeekBar(
+                            value: ratio,
+                            dragging: true,
+                            isPlaying: widget.isPlaying,
+                            chapterRatios: widget.chapterRatios,
+                            activeColor: cs.primary,
+                            inactiveColor: Colors.white.withValues(alpha: 0.28),
+                            markColor: Colors.white.withValues(alpha: 0.9),
+                            onSeekStart: (_) {},
+                            onSeekUpdate: (_) {},
+                            onSeekEnd: (_) {},
+                          ),
+                        ],
                       ),
-                    ]),
-                  ),
-                );
-              },
+                    );
+                  },
+                ),
+              ),
             );
           },
         ),
