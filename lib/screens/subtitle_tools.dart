@@ -11,16 +11,14 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/stream_strings.dart';
 import '../l10n/studio_strings.dart';
-import '../models/subtitle_settings.dart';
-import '../models/video_item.dart';
+import '../models/models.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
-import '../services/smart_rename_service.dart';
+import '../services/file_services.dart';
 import '../services/subtitle_export.dart';
 import '../services/subtitles.dart';
-import '../widgets/expressive_header.dart';
-import '../widgets/video_thumbnail_loader.dart';
+import '../widgets/common.dart';
 
 // ───────── subtitle merge screen ─────────
 

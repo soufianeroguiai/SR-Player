@@ -1,4 +1,4 @@
-import '../../widgets/value_setting_tile.dart';
+import 'settings_widgets.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -9,20 +9,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../providers/settings_provider.dart';
-import '../../models/subtitle_settings.dart';
-import '../../services/nav_drag_relay.dart';
-import '../../services/thumbnail_service.dart';
-import '../../services/trash_service.dart';
+import '../../models/models.dart';
+import '../../services/media_services.dart';
+import '../../services/file_services.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/stream_strings.dart';
 import '../../widgets/subtitle_view.dart';
 import '../../theme/app_theme.dart';
-import '../../services/backup_service.dart';
 import '../../providers/library_provider.dart';
-import 'settings_widgets.dart';
-import 'settings_dialogs.dart';
-import 'hidden_files_screen.dart';
-import 'trash_screen.dart';
+import 'settings_pages.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});

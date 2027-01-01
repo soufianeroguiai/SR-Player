@@ -5,9 +5,9 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ffmpeg_kit_extended_flutter/ffmpeg_kit_extended_flutter.dart';
-import '../models/video_item.dart';
+import '../models/models.dart';
 import '../models/playlist.dart';
-import '../services/thumbnail_service.dart';
+import '../services/media_services.dart';
 
 enum LibraryError { none, permissionDenied, scanFailed }
 

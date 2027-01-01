@@ -11,22 +11,21 @@ import 'package:screen_brightness/screen_brightness.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import '../../models/video_item.dart';
+import '../../models/models.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../services/player_services.dart';
 import '../../services/subtitles.dart';
 import 'player_panels.dart';
-import '../../widgets/video_thumbnail_loader.dart';
+import '../../widgets/common.dart';
 import '../../widgets/subtitle_view.dart';
-import '../../widgets/playing_indicator.dart';
-import '../../services/video_layout_calculator.dart';
+import '../../services/media_services.dart';
 import '../../l10n/app_localizations.dart';
-import '../info_screen.dart';
+import '../library_screens.dart';
 import 'player_controls.dart';
 import 'package:media_kit/src/player/native/player/real.dart';
-import '../smart_rename_sheet.dart';
+import '../rename_screens.dart';
 
 class PlayerScreen extends StatefulWidget {
   final VideoItem video;

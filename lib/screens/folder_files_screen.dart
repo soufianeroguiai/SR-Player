@@ -1,4 +1,4 @@
-import '../widgets/expressive_header.dart';
+import '../widgets/common.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -7,21 +7,14 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/stream_strings.dart';
 import '../l10n/view_strings.dart';
-import '../widgets/view_options_sheet.dart';
-import '../models/folder_file.dart';
-import '../models/video_item.dart';
+import '../models/models.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
-import '../services/batch_rename_service.dart';
-import '../services/folder_scan_service.dart';
+import '../services/file_services.dart';
 import '../services/player_services.dart';
-import '../services/trash_service.dart';
-import '../services/smart_rename_service.dart';
-import '../widgets/video_actions.dart';
-import '../widgets/video_card.dart';
-import 'batch_rename_screen.dart';
-import 'info_screen.dart';
+import 'rename_screens.dart';
+import 'library_screens.dart';
 import 'subtitle_tools.dart';
 
 class FolderFilesScreen extends StatefulWidget {

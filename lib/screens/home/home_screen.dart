@@ -8,30 +8,25 @@ import 'package:provider/provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../models/video_item.dart';
+import '../../models/models.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/player_provider.dart';
-import '../../services/pin_hasher.dart';
-import '../../services/trash_service.dart';
+import '../../services/file_services.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/stream_strings.dart';
-import '../../services/nav_drag_relay.dart';
-import '../../widgets/view_options_sheet.dart';
+import '../../services/media_services.dart';
+import '../../widgets/common.dart';
 import '../../l10n/view_strings.dart';
-import '../../widgets/stream_url_dialog.dart';
 import '../clip_editor_screen.dart';
 import '../subtitle_tools.dart';
 import '../folder_files_screen.dart';
 import '../settings/settings_screen.dart';
-import '../info_screen.dart';
-import '../playlist_screen.dart';
-import '../smart_rename_sheet.dart';
-import '../batch_rename_screen.dart';
+import '../library_screens.dart';
+import '../rename_screens.dart';
 import 'home_tabs.dart';
 import '../../providers/music_provider.dart';
 import '../music/music_screens.dart';
-import 'home_search_delegate.dart';
 
 enum _LibrarySubFilter {
   videos,

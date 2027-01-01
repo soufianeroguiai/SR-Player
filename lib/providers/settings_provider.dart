@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../models/subtitle_settings.dart';
+import '../models/models.dart';
 
 class SettingsProvider extends ChangeNotifier {
   SubtitleSettings _subtitleSettings = SubtitleSettings();

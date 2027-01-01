@@ -15,16 +15,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../l10n/app_localizations.dart';
 import '../main.dart' show logGlobalError;
+import '../models/models.dart';
 import '../models/playlist.dart';
-import '../models/video_item.dart';
 import '../providers/library_provider.dart';
 import '../providers/settings_provider.dart';
 import '../screens/player/player_controls.dart';
-import 'equalizer_service.dart';
-import 'hdr_service.dart';
-import 'scaler_service.dart';
+import 'media_services.dart';
 import 'subtitles.dart';
-import 'video_info_service.dart';
+
+// ───────── player services ─────────
 
 // ───────── player control service ─────────
 
@@ -1622,5 +1621,300 @@ class SmartEnhanceService {
     _enabled = false;
     _appliedContrast   = 0;
     _appliedSaturation = 0;
+  }
+}
+
+// ───────── equalizer service ─────────
+
+class EqualizerService {
+  EqualizerService._();
+  static final EqualizerService instance = EqualizerService._();
+
+  static const List<int> frequencies = [
+    60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000
+  ];
+
+  static const Map<String, List<double>> presets = {
+    'off': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    'rock': [5, 4, 2, 0, -1, 0, 2, 4, 5, 5],
+    'pop': [-1, 2, 4, 3, 0, -1, -1, 2, 3, 3],
+    'movie': [4, 3, 2, 1, 0, 1, 2, 3, 3, 4],
+    'classical': [3, 2, 0, 0, -1, -1, 0, 2, 3, 4],
+    'jazz': [2, 1, 0, 1, 2, 2, 1, 1, 2, 3],
+    'speech': [-3, -2, 0, 3, 5, 5, 4, 2, 0, -1],
+    'bass': [6, 5, 4, 2, 0, 0, 0, 0, 0, 0],
+    'vocal': [-3, -2, 0, 3, 5, 5, 4, 2, 0, -1],
+  };
+
+  List<String> buildChain(List<double> gains, int sampleRate) {
+    final nyquist = (sampleRate <= 0 ? 44100 : sampleRate) / 2.0;
+    final parts = <String>[];
+    for (var i = 0; i < gains.length && i < frequencies.length; i++) {
+      final g = gains[i].clamp(-15.0, 15.0);
+      if (g.abs() < 0.1) continue;
+      if (frequencies[i] >= nyquist * 0.95) continue;
+      parts.add(
+          'equalizer=f=${frequencies[i]}:t=o:w=1:g=${g.toStringAsFixed(1)}');
+    }
+    return parts;
+  }
+
+  Future<bool> apply(
+    NativePlayer native, {
+    required List<double> gains,
+    required int sampleRate,
+  }) async {
+    try {
+      final parts = buildChain(gains, sampleRate);
+      final af = parts.isEmpty ? '' : 'lavfi=[${parts.join(',')}]';
+      await native.setProperty('af', af);
+      return true;
+    } catch (e) {
+      debugPrint('EqualizerService.apply: $e');
+      return false;
+    }
+  }
+
+  Future<bool> applyWithRetry(
+    NativePlayer native, {
+    required List<double> gains,
+    required int sampleRate,
+    Duration retryAfter = const Duration(milliseconds: 350),
+  }) async {
+    final ok = await apply(native, gains: gains, sampleRate: sampleRate);
+    if (!ok) return false;
+    try {
+      final applied = (await native.getProperty('af')).trim();
+      final parts = buildChain(gains, sampleRate);
+      final expected = parts.isEmpty ? '' : 'lavfi=[${parts.join(',')}]';
+      if (expected.isNotEmpty && applied.isEmpty) {
+        await Future.delayed(retryAfter);
+        return apply(native, gains: gains, sampleRate: sampleRate);
+      }
+    } catch (_) {}
+    return true;
+  }
+}
+
+// ───────── hdr service ─────────
+
+class HDRService {
+  HDRService._();
+
+  static bool _enabled = false;
+  static bool get isEnabled => _enabled;
+
+  static Future<void> enable(Player player) async {
+    final native = player.platform as NativePlayer;
+
+    // 💡 تشغيل الحساب الديناميكي للإضاءة (ممتاز وفارق جداً في جودة الصورة)
+    await native.setProperty('hdr-compute-peak', 'yes');
+    
+    // 💡 تحديث: خوارزمية 'spline' أو 'bt.2390' هما الأفضل
+    // خوارزمية bt.2390 ممتازة، ولكن spline تعطي تدرجاً أنعم للألوان (Gradient) في شاشات الهاتف
+    await native.setProperty('tone-mapping', 'bt.2390');
+    await native.setProperty('tone-mapping-param', 'default');
+    
+    // تأكيد تمرير البيانات الناتيف للشاشة لتتولى العرض السينمائي
+    await native.setProperty('target-peak', 'auto');
+    await native.setProperty('target-prim', 'auto');
+    await native.setProperty('target-trc', 'auto');
+    
+    // 💡 تحديث حرج لـ gamut-mapping: استخدام 'perceptual' بدلاً من 'clip'
+    // خيار perceptual يحافظ على تشبع الألوان الحقيقي (Saturation) دون أن تظهر الصورة باهتة
+    await native.setProperty('gamut-mapping', 'perceptual');
+
+    _enabled = true;
+  }
+
+  static Future<void> disable(Player player) async {
+    final native = player.platform as NativePlayer;
+
+    await native.setProperty('hdr-compute-peak', 'no');
+    await native.setProperty('tone-mapping', 'auto');
+    await native.setProperty('tone-mapping-param', 'default');
+    await native.setProperty('target-peak', 'auto');
+    await native.setProperty('target-prim', 'auto');
+    await native.setProperty('target-trc', 'auto');
+
+    try {
+      // 💡 تصحيح: العودة للقيمة الافتراضية 'auto' بدلاً من تمرير نص فارغ لتجنب الأخطاء
+      await native.setProperty('gamut-mapping', 'auto');
+    } catch (_) {}
+
+    _enabled = false;
+  }
+
+  static Future<void> toggle(Player player) async {
+    if (_enabled) {
+      await disable(player);
+    } else {
+      await enable(player);
+    }
+  }
+
+  static Future<void> reset(Player player) async {
+    await disable(player);
+  }
+}
+
+// ───────── hw decoder service ─────────
+
+class HWDecoderService {
+  HWDecoderService._();
+
+  static bool _enabled = true;
+  static bool get isEnabled => _enabled;
+
+  static Future<void> enable(Player player) async {
+    final native = player.platform as NativePlayer;
+    // 💡 تعديل جوهري: 'mediacodec-copy' هو الخيار الأقوى في أندرويد لمحاكاة وضع +HW في MX Player
+    // حيث يفتح فك التشفير عبر كرت الشاشة ويسمح بتطبيق فلاتر الـ Smart Enhance في نفس الوقت.
+    await native.setProperty('hwdec', 'mediacodec-copy');
+    _enabled = true;
+  }
+
+  static Future<void> disable(Player player) async {
+    final native = player.platform as NativePlayer;
+    await native.setProperty('hwdec', 'no');
+    _enabled = false;
+  }
+
+  static Future<void> toggle(Player player) async {
+    if (_enabled) {
+      await disable(player);
+    } else {
+      await enable(player);
+    }
+  }
+
+  static Future<String> currentDecoder(Player player) async {
+    final native = player.platform as NativePlayer;
+    try {
+      final value = (await native.getProperty('hwdec-current')).trim().toLowerCase();
+      // 💡 تصحيح: التحقق من كلمة 'no' لأن mpv يرجعها عند عمل الـ Software
+      if (value.isEmpty || value == 'no') return 'Software';
+      return value.toUpperCase(); // سيرجع لك اسم المود مثل MEDIACODEC
+    } catch (_) {
+      return 'Unknown';
+    }
+  }
+
+  static Future<String> currentMode(Player player) async {
+    final native = player.platform as NativePlayer;
+    try {
+      return await native.getProperty('hwdec');
+    } catch (_) {
+      return 'unknown';
+    }
+  }
+
+  static Future<bool> isHardwareActive(Player player) async {
+    final native = player.platform as NativePlayer;
+    try {
+      final value = (await native.getProperty('hwdec-current')).trim().toLowerCase();
+      // 💡 تصحيح حرج: العتاد يكون نشطاً فقط إذا لم تكن القيمة فارغة ولم تكن 'no'
+      return value.isNotEmpty && value != 'no';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> reset(Player player) async {
+    await enable(player);
+  }
+}
+
+// ───────── image enhancement service ─────────
+
+class ImageEnhancementService {
+  ImageEnhancementService._();
+
+  static Future<void> enable(Player player) async {
+    final native = player.platform as NativePlayer;
+
+    // ─── 1. تعديل الألوان والتباين ───────────────────
+    await native.setProperty('contrast', '12');
+    await native.setProperty('brightness', '2');
+    await native.setProperty('saturation', '10');
+    await native.setProperty('gamma', '1');
+    await native.setProperty('hue', '0');
+
+    // ─── 2. فلتر تنعيم ومنع تكتل البيكسلات ─────────────
+    await native.setProperty('deband', 'yes');
+    await native.setProperty('deband-iterations', '4');
+    await native.setProperty('deband-threshold', '64');
+    await native.setProperty('deband-range', '20');
+    await native.setProperty('deband-grain', '8'); // تشويش خفيف جداً يمنح الصورة مظهراً طبيعياً
+
+    // ─── 3. تنعيم حركة تدرج الألوان (Dithering) ─────────
+    await native.setProperty('temporal-dither', 'yes');
+    await native.setProperty('dither', 'ordered');
+  }
+
+  static Future<void> disable(Player player) async {
+    final native = player.platform as NativePlayer;
+
+    // ─── العودة إلى القيم الافتراضية الحقيقية لـ mpv ───
+    await native.setProperty('contrast', '0');
+    await native.setProperty('brightness', '0');
+    await native.setProperty('saturation', '0');
+    await native.setProperty('gamma', '0');
+    await native.setProperty('hue', '0');
+
+    // إيقاف الـ Deband بالكامل وإعادة القيم الافتراضية الآمنة
+    await native.setProperty('deband', 'no');
+    await native.setProperty('deband-iterations', '1');
+    await native.setProperty('deband-threshold', '32');
+    await native.setProperty('deband-range', '16');
+    await native.setProperty('deband-grain', '0'); // 💡 تصحيح: 0 لمنع ظهور تشويش ونقاط على الشاشة
+
+    // 💡 تصحيح الـ Dither للعودة للوضع التلقائي الآمن بدلاً من تعطيله تماماً
+    await native.setProperty('temporal-dither', 'no');
+    await native.setProperty('dither', 'fruit'); 
+  }
+
+  // 💡 تم دمج وظائف الـ HDR في ملف HDRService المخصص لضمان نظافة الكود وعدم التعارض
+}
+
+// ───────── scaler service ─────────
+
+class ScalerService {
+  ScalerService._();
+
+  /// إعداد الجودة القصوى (يعادل وضع المعالجة الفائقة في MX Player)
+  /// مناسب للفيديوهات عند تشغيل تسريع العتاد أو الهواتف القوية
+  static Future<void> applyBalanced(Player player) async {
+    final native = player.platform as NativePlayer;
+
+    await native.setProperty('scale', 'spline36');
+    await native.setProperty('dscale', 'mitchell');
+    await native.setProperty('cscale', 'spline36');
+
+    await native.setProperty('scale-antiring', '0.7');
+    await native.setProperty('cscale-antiring', '0.7');
+  }
+
+  /// إعداد الأداء السريع (هواتف ضعيفة أو عند غياب تسريع العتاد)
+  static Future<void> applyPerformance(Player player) async {
+    final native = player.platform as NativePlayer;
+
+    await native.setProperty('scale', 'bilinear');
+    await native.setProperty('dscale', 'bilinear');
+    await native.setProperty('cscale', 'bilinear');
+
+    await native.setProperty('scale-antiring', '0.0');
+    await native.setProperty('cscale-antiring', '0.0');
+  }
+
+  /// إعادة الإعدادات الافتراضية للمشغل عند إغلاق وضع التحسين الذكي
+  static Future<void> reset(Player player) async {
+    final native = player.platform as NativePlayer;
+
+    await native.setProperty('scale', 'lanczos');
+    await native.setProperty('dscale', 'hermite');
+    await native.setProperty('cscale', 'lanczos');
+    await native.setProperty('scale-antiring', '0.0');
+    await native.setProperty('cscale-antiring', '0.0');
   }
 }

@@ -11,9 +11,8 @@ import 'package:media_kit/src/player/native/player/real.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/equalizer_service.dart';
-import '../services/natural_sort.dart';
 import '../services/player_services.dart';
+import '../services/file_services.dart';
 
 // ───────── audio item ─────────
 

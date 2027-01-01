@@ -1,4 +1,4 @@
-import '../widgets/expressive_header.dart';
+import '../widgets/common.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -8,8 +8,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:provider/provider.dart';
 import '../l10n/stream_strings.dart';
 import '../providers/music_provider.dart';
-import '../services/audio_tools.dart';
-import '../services/clip_export_service.dart';
+import '../services/media_services.dart';
 
 /// video: قص فيديو · gif: استخراج GIF · audio: قص أغنية أو تحويل فيديو إلى
 /// موسيقى · ringtone: قص جزء من أغنية وتعيينه نغمة رنين/إشعار/منبّه.

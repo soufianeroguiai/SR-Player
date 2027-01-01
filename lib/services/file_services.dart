@@ -1,7 +1,571 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../models/video_item.dart';
+import '../models/models.dart';
+
+// ───────── natural sort ─────────
+
+/// مقارنة طبيعية للأسماء: "Ep2" قبل "Ep10" ولا تتأثر بحالة الأحرف.
+int naturalCompare(String a, String b) {
+  final re = RegExp(r'\d+|\D+');
+  final ta = re.allMatches(a.toLowerCase()).map((m) => m[0]!).toList();
+  final tb = re.allMatches(b.toLowerCase()).map((m) => m[0]!).toList();
+  final n = ta.length < tb.length ? ta.length : tb.length;
+  for (var i = 0; i < n; i++) {
+    final x = ta[i], y = tb[i];
+    final xd = x.codeUnitAt(0) >= 48 && x.codeUnitAt(0) <= 57;
+    final yd = y.codeUnitAt(0) >= 48 && y.codeUnitAt(0) <= 57;
+    int r;
+    if (xd && yd) {
+      final xs = x.replaceFirst(RegExp(r'^0+'), '');
+      final ys = y.replaceFirst(RegExp(r'^0+'), '');
+      r = xs.length != ys.length
+          ? xs.length.compareTo(ys.length)
+          : xs.compareTo(ys);
+    } else {
+      r = x.compareTo(y);
+    }
+    if (r != 0) return r;
+  }
+  return ta.length.compareTo(tb.length);
+}
+
+// ───────── media delete ─────────
+
+/// طلب حذف ملفات وسائط من النظام (أندرويد 11+): يُظهر نافذة تأكيد من النظام
+/// ثم يحذف الملفات حتى لو كانت تعود لتطبيق آخر (مثل كاميرا أو تيك توك).
+class MediaDelete {
+  static const MethodChannel _ch = MethodChannel('com.splayer.app/pip');
+
+  /// يعيد true إن وافق المستخدم (أو لم يلزم طلب). يُتحقق من وجود الملفات بعدها.
+  static Future<bool> request(List<String> paths) async {
+    if (paths.isEmpty) return true;
+    try {
+      return (await _ch.invokeMethod<bool>('requestDeleteFiles', {'paths': paths})) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+// ───────── trash service ─────────
+
+class TrashService {
+  TrashService._();
+  static final TrashService instance = TrashService._();
+
+  static const int maxAgeDays = 30;
+
+  Directory? _trashDir;
+  List<TrashItem> _items = [];
+  bool _loaded = false;
+  Future<void>? _loading;
+
+  List<TrashItem> get items => List.unmodifiable(_items);
+  int get count => _items.length;
+  bool get isEmpty => _items.isEmpty;
+  int get totalSize => _items.fold(0, (s, item) => s + item.size);
+
+  Future<void> ensureLoaded() async {
+    if (_loaded) return;
+    _loading ??= _load();
+    await _loading;
+  }
+
+  Future<Directory> _getTrashDir() async {
+    if (_trashDir != null) return _trashDir!;
+    final base = await getApplicationDocumentsDirectory();
+    final dir = Directory('${base.path}/trash');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    _trashDir = dir;
+    return dir;
+  }
+
+  Future<File> _getIndexFile() async {
+    final base = await getApplicationDocumentsDirectory();
+    return File('${base.path}/trash_index.json');
+  }
+
+  Future<void> _load() async {
+    try {
+      await _getTrashDir();
+      final f = await _getIndexFile();
+      if (await f.exists()) {
+        final raw = await f.readAsString();
+        final list = (jsonDecode(raw) as List)
+            .map((e) => TrashItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        _items = list
+            .where((item) => File(item.trashPath).existsSync())
+            .toList();
+      }
+      await _cleanupOld();
+    } catch (e) {
+      debugPrint('TrashService._load: $e');
+    }
+    _loaded = true;
+    _loading = null;
+  }
+
+  Future<void> _cleanupOld() async {
+    final cutoff =
+        DateTime.now().subtract(const Duration(days: maxAgeDays));
+    final toRemove = <TrashItem>[];
+    for (final item in _items) {
+      if (item.deletedAt.isBefore(cutoff)) {
+        try {
+          final f = File(item.trashPath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+        toRemove.add(item);
+      }
+    }
+    if (toRemove.isNotEmpty) {
+      _items.removeWhere((item) => toRemove.contains(item));
+      await _saveIndex();
+    }
+  }
+
+  Future<void> _saveIndex() async {
+    try {
+      final f = await _getIndexFile();
+      final data = _items.map((e) => e.toJson()).toList();
+      await f.writeAsString(jsonEncode(data));
+    } catch (e) {
+      debugPrint('TrashService._saveIndex: $e');
+    }
+  }
+
+  String _sanitizeName(String name) {
+    return name.replaceAll(RegExp(r'[^\w\-. ]'), '_');
+  }
+
+  Future<TrashItem?> moveToTrash(VideoItem video) async {
+    final r = await moveManyToTrash([video]);
+    return r.isEmpty ? null : r.first;
+  }
+
+  /// ينقل عدة ملفات إلى سلة التطبيق. على أندرويد 11+ لا يستطيع التطبيق حذف
+  /// ملفات تطبيقات أخرى مباشرة، فنحفظ نسخة في السلة ثم نطلب من النظام حذف
+  /// الأصول كلها بنافذة تأكيد واحدة. الملفات التي لم يُحذف أصلها تُزال نسختها.
+  Future<List<TrashItem>> moveManyToTrash(List<VideoItem> videos) async {
+    await ensureLoaded();
+    final done = <TrashItem>[];
+    final pending = <TrashItem>[];
+    final dir = await _getTrashDir();
+
+    for (final video in videos) {
+      File? dst;
+      try {
+        final src = File(video.path);
+        if (!await src.exists()) continue;
+
+        final id =
+            '${DateTime.now().microsecondsSinceEpoch}_${done.length + pending.length}';
+        final safeName = _sanitizeName(video.name);
+        final dotIdx = safeName.lastIndexOf('.');
+        final baseName = dotIdx > 0 ? safeName.substring(0, dotIdx) : safeName;
+        final ext = dotIdx > 0 ? safeName.substring(dotIdx) : '';
+        dst = File('${dir.path}/${id}_$baseName$ext');
+
+        var renamed = false;
+        try {
+          await src.rename(dst.path);
+          renamed = true;
+        } on FileSystemException {
+          await src.copy(dst.path);
+        }
+        if (!await dst.exists()) continue;
+
+        var originalGone = renamed;
+        if (!renamed) {
+          try {
+            await src.delete();
+          } on FileSystemException {
+            // لا صلاحية لحذف الملف مباشرة: سنطلبه من النظام لاحقاً
+          }
+          originalGone = !await src.exists();
+        }
+
+        final item = TrashItem(
+          id: id,
+          originalPath: video.path,
+          trashPath: dst.path,
+          name: video.name,
+          size: await dst.length(),
+          deletedAt: DateTime.now(),
+          folder: video.folder,
+        );
+        (originalGone ? done : pending).add(item);
+      } catch (e) {
+        debugPrint('TrashService.moveManyToTrash: $e');
+        try {
+          if (dst != null && await dst.exists()) await dst.delete();
+        } catch (_) {}
+      }
+    }
+
+    if (pending.isNotEmpty) {
+      await MediaDelete.request(pending.map((i) => i.originalPath).toList());
+      for (final item in pending) {
+        if (!await File(item.originalPath).exists()) {
+          done.add(item);
+        } else {
+          // رفض المستخدم أو فشل الحذف: لا نترك نسخة يتيمة في السلة
+          try {
+            await File(item.trashPath).delete();
+          } catch (_) {}
+        }
+      }
+    }
+
+    if (done.isNotEmpty) {
+      _items.insertAll(0, done);
+      await _saveIndex();
+    }
+    return done;
+  }
+
+  Future<bool> restoreItem(TrashItem item) async {
+    await ensureLoaded();
+    try {
+      final src = File(item.trashPath);
+      if (!await src.exists()) return false;
+
+      final originalDir = Directory(File(item.originalPath).parent.path);
+      String targetPath = item.originalPath;
+
+      if (!await originalDir.exists()) {
+        try {
+          await originalDir.create(recursive: true);
+        } catch (_) {}
+      }
+
+      if (await File(targetPath).exists()) {
+        final dot = item.name.lastIndexOf('.');
+        final base = dot > 0 ? item.name.substring(0, dot) : item.name;
+        final ext = dot > 0 ? item.name.substring(dot) : '';
+        final dirPath = File(item.originalPath).parent.path;
+        final ts = DateTime.now().millisecondsSinceEpoch;
+        targetPath = '$dirPath/${base}_restored_$ts$ext';
+      }
+
+      try {
+        await src.rename(targetPath);
+      } on FileSystemException {
+        try {
+          await src.copy(targetPath);
+          await src.delete();
+        } on FileSystemException {
+          // المجلد الأصلي غير قابل للكتابة (أندرويد 11+): نحفظه في المعرض
+          final asset = await PhotoManager.editor
+              .saveVideo(src, title: item.name);
+          if (asset == null) return false;
+          try {
+            await src.delete();
+          } catch (_) {}
+        }
+      }
+
+      _items.removeWhere((e) => e.id == item.id);
+      await _saveIndex();
+      return true;
+    } catch (e) {
+      debugPrint('TrashService.restoreItem: $e');
+      return false;
+    }
+  }
+
+  Future<bool> permanentlyDelete(TrashItem item) async {
+    await ensureLoaded();
+    try {
+      final f = File(item.trashPath);
+      if (await f.exists()) await f.delete();
+      _items.removeWhere((e) => e.id == item.id);
+      await _saveIndex();
+      return true;
+    } catch (e) {
+      debugPrint('TrashService.permanentlyDelete: $e');
+      return false;
+    }
+  }
+
+  Future<int> emptyTrash() async {
+    await ensureLoaded();
+    var deleted = 0;
+    for (final item in List<TrashItem>.from(_items)) {
+      try {
+        final f = File(item.trashPath);
+        if (await f.exists()) {
+          await f.delete();
+          deleted++;
+        }
+      } catch (_) {}
+    }
+    _items.clear();
+    await _saveIndex();
+    return deleted;
+  }
+}
+
+// ───────── batch rename service ─────────
+
+/// نتيجة عملية إعادة تسمية.
+class BatchRenameResult {
+  final int success;
+  final int failed;
+  final List<String> errors;
+
+  const BatchRenameResult({
+    required this.success,
+    required this.failed,
+    required this.errors,
+  });
+
+  bool get allOk => failed == 0;
+}
+
+/// معاينة تغيير واحد (قبل التنفيذ).
+class RenamePreview {
+  final FolderFile file;
+  final String newBaseName;
+  final String newName;
+  final bool conflict;
+  final String? error;
+
+  const RenamePreview({
+    required this.file,
+    required this.newBaseName,
+    required this.newName,
+    this.conflict = false,
+    this.error,
+  });
+
+  bool get canRename => !conflict && error == null && newName != file.name;
+}
+
+class BatchRenameService {
+  // ─────────────────────────── أنماط ───────────────────────────
+
+  /// ينسخ نمطاً إلى اسم. المتغيرات المدعومة:
+  /// `{name}`       : الاسم الأصلي (baseName)
+  /// `{n}`          : الرقم التسلسلي (يبدأ من 1)
+  /// `{n:03d}`      : رقم مع padding (01, 02, ...)
+  /// `{ext}`        : الامتداد الحالي (بدون النقطة)
+  /// `{season}`     : يُستخرج من الاسم مثل S01
+  /// `{episode}`    : يُستخرج من الاسم مثل E05
+  static String formatName({
+    required String pattern,
+    required String originalBase,
+    required int index, // 0-based
+    required String ext,
+  }) {
+    var out = pattern;
+
+    // {n:03d} أو {n}
+    out = out.replaceAllMapped(
+      RegExp(r'\{n(?::0(\d+)d)?\}'),
+      (m) {
+        final width = m.group(1) != null ? int.parse(m.group(1)!) : null;
+        final num = index + 1;
+        return width != null
+            ? num.toString().padLeft(width, '0')
+            : '$num';
+      },
+    );
+
+    // {name} = الاسم الأصلي
+    out = out.replaceAll('{name}', originalBase);
+
+    // {ext} = الامتداد
+    out = out.replaceAll('{ext}', ext);
+
+    // {season} = S01 (إن وُجد)
+    final seasonMatch =
+        RegExp(r'[Ss](\d{1,3})').firstMatch(originalBase);
+    out = out.replaceAll(
+        '{season}', seasonMatch != null ? 'S${seasonMatch.group(1)}' : '');
+
+    // {episode} = E05 (إن وُجد)
+    final epMatch =
+        RegExp(r'[Ee](\d{1,3})').firstMatch(originalBase);
+    out = out.replaceAll('{episode}',
+        epMatch != null ? 'E${epMatch.group(1)!.padLeft(2, '0')}' : '');
+
+    return out.trim();
+  }
+
+  // ─────────────────────── معاينة (dry run) ───────────────────────
+
+  /// يبني معاينة كاملة دون لمس القرص.
+  /// [nameBuilder] يستقبل (file, index) ويعيد الاسم الجديد (بدون امتداد).
+  static List<RenamePreview> preview({
+    required List<FolderFile> files,
+    required String Function(FolderFile file, int index) nameBuilder,
+  }) {
+    final results = <RenamePreview>[];
+
+    // مجموعة أسماء موجودة بالفعل في المجلد (لتفادي التعارض)
+    final existingNames = <String>{};
+    if (files.isNotEmpty) {
+      try {
+        final dir = Directory(files.first.parentDir);
+        if (dir.existsSync()) {
+          for (final e in dir.listSync()) {
+            if (e is File) {
+              existingNames.add(e.path.split('/').last.toLowerCase());
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    // أسماء سيتم إنشاؤها في هذه الدفعة (لتفادي تعارض داخلي)
+    final willCreate = <String>{};
+
+    for (var i = 0; i < files.length; i++) {
+      final file = files[i];
+      final newBase = nameBuilder(file, i).trim();
+      final newName = '$newBase.${file.ext}';
+
+      if (newBase.isEmpty) {
+        results.add(RenamePreview(
+          file: file,
+          newBaseName: newBase,
+          newName: file.name,
+          error: 'empty_name',
+        ));
+        continue;
+      }
+
+      if (newName == file.name) {
+        results.add(RenamePreview(
+          file: file,
+          newBaseName: newBase,
+          newName: newName,
+        ));
+        continue;
+      }
+
+      final lower = newName.toLowerCase();
+      final conflictWithExisting =
+          existingNames.contains(lower) && lower != file.name.toLowerCase();
+      final conflictWithBatch = willCreate.contains(lower);
+
+      willCreate.add(lower);
+      results.add(RenamePreview(
+        file: file,
+        newBaseName: newBase,
+        newName: newName,
+        conflict: conflictWithExisting || conflictWithBatch,
+      ));
+    }
+
+    return results;
+  }
+
+  // ─────────────────────── تنفيذ إعادة التسمية ───────────────────────
+
+  /// ينفذ إعادة التسمية.
+  ///
+  /// استراتيجية آمنة:
+  /// 1) كل الملفات تُنقل إلى أسماء مؤقتة أولاً (.srtmp_uuid)
+  /// 2) ثم من الاسم المؤقت إلى الاسم النهائي
+  /// هذا يمنع التعارضات إذا كان A يريد اسم B و B يريد اسم A (cycle).
+  static Future<BatchRenameResult> renameBatch(
+      List<RenamePreview> previews) async {
+    final toRename =
+        previews.where((p) => p.canRename).toList();
+    if (toRename.isEmpty) {
+      return const BatchRenameResult(success: 0, failed: 0, errors: []);
+    }
+
+    final errors = <String>[];
+    var success = 0;
+
+    // المرحلة 1: نقل إلى أسماء مؤقتة
+    final tempPaths = <String, String>{}; // originalPath → tempPath
+    for (var i = 0; i < toRename.length; i++) {
+      final p = toRename[i];
+      final tempName =
+          '${p.file.baseName}.srtmp_${DateTime.now().microsecondsSinceEpoch}_$i.${p.file.ext}';
+      final tempPath = '${p.file.parentDir}/$tempName';
+      try {
+        await File(p.file.path).rename(tempPath);
+        tempPaths[p.file.path] = tempPath;
+      } catch (e) {
+        errors.add('${p.file.name}: $e');
+      }
+    }
+
+    // المرحلة 2: من الاسم المؤقت إلى الاسم النهائي
+    for (final p in toRename) {
+      final tempPath = tempPaths[p.file.path];
+      if (tempPath == null) continue;
+      final finalPath = '${p.file.parentDir}/${p.newName}';
+      try {
+        await File(tempPath).rename(finalPath);
+        success++;
+      } catch (e) {
+        // محاولة الرجوع للاسم الأصلي
+        try {
+          await File(tempPath).rename(p.file.path);
+        } catch (_) {}
+        errors.add('${p.file.name} → ${p.newName}: $e');
+      }
+    }
+
+    return BatchRenameResult(
+      success: success,
+      failed: toRename.length - success,
+      errors: errors,
+    );
+  }
+
+  // ─────────────────────── ربط تلقائي ───────────────────────
+
+  /// يقترح إعادة تسمية للترجمات لتطابق أسماء فيديوهاتها المرتبطة.
+  /// مثال:
+  ///   video: "Episode 01.mkv"
+  ///   sub:   "sub_ar_01.ass"
+  ///   → sub يُعاد تسميته إلى "Episode 01.ass"
+  static List<RenamePreview> autoPairPreviews(
+      List<({FolderFile video, FolderFile subtitle})> pairs) {
+    final previews = <RenamePreview>[];
+    final willCreate = <String>{};
+
+    for (final pair in pairs) {
+      final newBase = pair.video.baseName;
+      final newName = '$newBase.${pair.subtitle.ext}';
+      final lower = newName.toLowerCase();
+
+      if (lower == pair.subtitle.name.toLowerCase()) {
+        // لا تغيير مطلوب
+        continue;
+      }
+
+      final conflict = willCreate.contains(lower);
+      willCreate.add(lower);
+
+      previews.add(RenamePreview(
+        file: pair.subtitle,
+        newBaseName: newBase,
+        newName: newName,
+        conflict: conflict,
+      ));
+    }
+
+    return previews;
+  }
+}
+
+// ───────── smart rename service ─────────
 
 enum RenameOperationType {
   addPrefix,
@@ -875,5 +1439,249 @@ class SmartRenameService {
   static String _parentPathOf(String path) {
     final idx = path.lastIndexOf('/');
     return idx > 0 ? path.substring(0, idx) : '';
+  }
+}
+
+// ───────── folder scan service ─────────
+
+class FolderScanService {
+  static const _videoExts = {
+    'mp4', 'mkv', 'avi', 'mov', 'webm', 'm4v', 'ts', 'flv', 'wmv',
+    'mpg', 'mpeg', '3gp', 'm2ts', 'mts', 'ogv',
+  };
+  static const _subExts = {
+    'srt', 'ass', 'ssa', 'vtt', 'sub', 'idx', 'smi',
+  };
+
+  /// يمسح مجلداً ويعيد كل الفيديوهات + الترجمات (والملفات الأخرى اختيارياً).
+  static Future<List<FolderFile>> scan(
+    String folderPath, {
+    bool includeOtherFiles = false,
+  }) async {
+    try {
+      final dir = Directory(folderPath);
+      if (!await dir.exists()) return [];
+
+      final result = <FolderFile>[];
+      await for (final entity in dir.list(followLinks: false)) {
+        if (entity is! File) continue;
+        final name = entity.path.split('/').last;
+        final dot = name.lastIndexOf('.');
+        final baseName = dot > 0 ? name.substring(0, dot) : name;
+        final ext = dot > 0 ? name.substring(dot + 1).toLowerCase() : '';
+
+        FolderFileKind kind;
+        if (_videoExts.contains(ext)) {
+          kind = FolderFileKind.video;
+        } else if (_subExts.contains(ext)) {
+          kind = FolderFileKind.subtitle;
+        } else if (includeOtherFiles) {
+          kind = FolderFileKind.other;
+        } else {
+          continue;
+        }
+
+        try {
+          final stat = await entity.stat();
+          result.add(FolderFile(
+            path: entity.path,
+            name: name,
+            baseName: baseName,
+            ext: ext,
+            kind: kind,
+            size: stat.size,
+            modified: stat.modified,
+          ));
+        } catch (e) {
+          // ✅ تم إضافة طباعة الخطأ هنا لمساعدتك إذا استمرت المشكلة في الصلاحيات
+          print('خطأ في قراءة الملف: ${entity.path}');
+          print('السبب: $e');
+        }
+      }
+
+      result.sort((a, b) {
+        // فيديوهات أولاً، ثم ترجمات، ثم أخرى. داخل كل نوع: أبجدياً.
+        final kindCmp = a.kind.index.compareTo(b.kind.index);
+        if (kindCmp != 0) return kindCmp;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+
+      return result;
+    } catch (e) {
+      print('خطأ في مسح المجلد: $e');
+      return [];
+    }
+  }
+
+  /// يبني خريطة {baseName → subtitleFile} لمساعدة "الربط التلقائي".
+  static Map<String, FolderFile> subtitleByBaseName(List<FolderFile> files) {
+    final map = <String, FolderFile>{};
+    for (final f in files) {
+      if (f.isSubtitle) {
+        map.putIfAbsent(f.baseName.toLowerCase(), () => f);
+      }
+    }
+    return map;
+  }
+
+  /// يقترح أزواج (فيديو ↔ ترجمة) بناءً على:
+  /// 1) تطابق الاسم الدقيق
+  /// 2) تطابق بعد إزالة الرموز الخاصة
+  /// 3) ترتيب متطابق (إذا الأعداد متساوية)
+  static List<VideoSubtitlePair> pairVideosAndSubtitles(
+      List<FolderFile> files, {bool allowOrderFallback = true}) {
+    final videos = files.where((f) => f.isVideo).toList();
+    final subs = files.where((f) => f.isSubtitle).toList();
+
+    final usedSubs = <String>{};
+    final pairs = <VideoSubtitlePair>[];
+
+    String normalize(String s) =>
+        s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]'), '');
+
+    // المرحلة 1: تطابق الاسم الدقيق
+    for (final v in videos) {
+      final match = subs.firstWhere(
+        (s) =>
+            s.baseName.toLowerCase() == v.baseName.toLowerCase() &&
+            !usedSubs.contains(s.path),
+        orElse: () => FolderFile(
+          path: '', name: '', baseName: '', ext: '',
+          kind: FolderFileKind.subtitle, size: 0,
+          modified: DateTime.fromMillisecondsSinceEpoch(0),
+        ),
+      );
+      if (match.path.isNotEmpty) {
+        usedSubs.add(match.path);
+        pairs.add(VideoSubtitlePair(video: v, subtitle: match));
+      }
+    }
+
+    // المرحلة 2: تطابق بعد التطبيع
+    for (final v in videos) {
+      if (pairs.any((p) => p.video.path == v.path)) continue;
+      final nv = normalize(v.baseName);
+      final match = subs.firstWhere(
+        (s) => normalize(s.baseName) == nv && !usedSubs.contains(s.path),
+        orElse: () => FolderFile(
+          path: '', name: '', baseName: '', ext: '',
+          kind: FolderFileKind.subtitle, size: 0,
+          modified: DateTime.fromMillisecondsSinceEpoch(0),
+        ),
+      );
+      if (match.path.isNotEmpty) {
+        usedSubs.add(match.path);
+        pairs.add(VideoSubtitlePair(video: v, subtitle: match));
+      }
+    }
+
+    // المرحلة 3: ترتيب متطابق (fallback) — فقط إذا الأعداد متساوية
+    final remainingVideos =
+        videos.where((v) => !pairs.any((p) => p.video.path == v.path)).toList();
+    final remainingSubs =
+        subs.where((s) => !usedSubs.contains(s.path)).toList();
+    if (allowOrderFallback &&
+        remainingVideos.length == remainingSubs.length &&
+        remainingVideos.isNotEmpty) {
+      for (var i = 0; i < remainingVideos.length; i++) {
+        pairs.add(VideoSubtitlePair(
+          video: remainingVideos[i],
+          subtitle: remainingSubs[i],
+        ));
+      }
+    }
+
+    return pairs;
+  }
+}
+
+class VideoSubtitlePair {
+  final FolderFile video;
+  final FolderFile subtitle;
+  const VideoSubtitlePair({required this.video, required this.subtitle});
+}
+
+// ───────── backup service ─────────
+
+/// Library data kept outside SettingsProvider, as stored in SharedPreferences.
+class BackupService {
+  static const _strings = ['playlists_v2', 'bookmarks_json', 'music_playlists'];
+  static const _lists = [
+    'favorite_paths',
+    'hidden_paths',
+    'recent_paths',
+    'music_favorites',
+  ];
+  static const _positionPrefix = 'pos_';
+
+  static Future<Map<String, dynamic>> collectLibrary() async {
+    final p = await SharedPreferences.getInstance();
+    return {
+      for (final k in _strings)
+        if (p.getString(k) != null) k: p.getString(k),
+      for (final k in _lists)
+        if (p.getStringList(k) != null) k: p.getStringList(k),
+      for (final k in p.getKeys())
+        if (k.startsWith(_positionPrefix)) k: p.getInt(k),
+    };
+  }
+
+  /// Replaces the keys present in [data]; anything absent is left as it is.
+  static Future<void> restoreLibrary(Map<String, dynamic> data) async {
+    // Convert everything first so a damaged file changes nothing.
+    final strings = <String, String>{};
+    final lists = <String, List<String>>{};
+    final positions = <String, int>{};
+    for (final e in data.entries) {
+      if (_strings.contains(e.key)) {
+        strings[e.key] = e.value as String;
+      } else if (_lists.contains(e.key)) {
+        lists[e.key] = List<String>.from(e.value as List);
+      } else if (e.key.startsWith(_positionPrefix)) {
+        positions[e.key] = (e.value as num).toInt();
+      }
+    }
+    final p = await SharedPreferences.getInstance();
+    for (final e in strings.entries) {
+      await p.setString(e.key, e.value);
+    }
+    for (final e in lists.entries) {
+      await p.setStringList(e.key, e.value);
+    }
+    for (final e in positions.entries) {
+      await p.setInt(e.key, e.value);
+    }
+  }
+}
+
+// ───────── pin hasher ─────────
+
+class PinHasher {
+  static String generateSalt() {
+    final r = Random.secure();
+    final bytes = List<int>.generate(16, (_) => r.nextInt(256));
+    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  static String hashPin(String pin, String salt) {
+    final input = '$salt:$pin:$salt';
+    var h1 = 0x811c9dc5;
+    var h2 = 0x01000193;
+    var h3 = 0x12345678;
+    var h4 = 0x9e3779b9;
+    for (final c in input.codeUnits) {
+      h1 = ((h1 ^ c) * 16777619) & 0xFFFFFFFF;
+      h2 = ((h2 + c) * 2654435761) & 0xFFFFFFFF;
+      h3 = ((h3 ^ (c << 3)) * 2166136261) & 0xFFFFFFFF;
+      h4 = ((h4 + (c << 7)) * 1103515245 + 12345) & 0xFFFFFFFF;
+    }
+    return '${h1.toRadixString(16).padLeft(8, '0')}'
+        '${h2.toRadixString(16).padLeft(8, '0')}'
+        '${h3.toRadixString(16).padLeft(8, '0')}'
+        '${h4.toRadixString(16).padLeft(8, '0')}';
+  }
+
+  static bool verify(String pin, String salt, String expectedHash) {
+    return hashPin(pin, salt) == expectedHash;
   }
 }

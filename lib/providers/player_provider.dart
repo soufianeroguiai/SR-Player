@@ -3,7 +3,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import '../models/video_item.dart';
+import '../models/models.dart';
 import '../services/player_services.dart';
 import 'music_provider.dart';
 

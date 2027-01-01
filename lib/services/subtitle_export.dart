@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
-import '../models/subtitle_settings.dart';
-import 'clip_export_service.dart';
+import '../models/models.dart';
+import 'media_services.dart';
 import 'subtitles.dart';
 
 // ───────── subtitle merge service ─────────

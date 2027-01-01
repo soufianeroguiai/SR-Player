@@ -8,10 +8,10 @@ import 'package:screen_brightness/screen_brightness.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/stream_strings.dart';
-import '../../models/video_item.dart';
+import '../../models/models.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/player_services.dart';
-import '../../services/video_info_service.dart';
+import '../../services/media_services.dart';
 import 'player_panels.dart';
 
 // ───────── player state ─────────
