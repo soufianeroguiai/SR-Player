@@ -700,7 +700,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // ==================== ACCORDION ====================
 
-  List<Widget> _buildAccordionList(BuildContext context, SettingsProvider s,
+  Widget _buildAccordionList(BuildContext context, SettingsProvider s,
       ColorScheme cs, AppLocalizations t) {
     final items = <
         ({
