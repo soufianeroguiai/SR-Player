@@ -2,9 +2,153 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import '../../services/pip_service.dart';
-import 'player_fit_mode.dart';
-import 'player_panel_kit.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:provider/provider.dart';
+import 'package:screen_brightness/screen_brightness.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../l10n/app_localizations.dart';
+import '../../l10n/stream_strings.dart';
+import '../../models/video_item.dart';
+import '../../providers/settings_provider.dart';
+import '../../services/player_services.dart';
+import '../../services/video_info_service.dart';
+import 'player_panels.dart';
+
+// ───────── player state ─────────
+
+class PlayerUIState extends ChangeNotifier {
+  bool initialized = false;
+  bool showControls = true;
+  bool isLocked = false;
+  bool audioOnly = false;
+  bool showQuickActions = false;
+  ActiveMenu currentMenu = ActiveMenu.none;
+
+  double volumeLevel = 1.0;
+  double audioBoost = 1.0;
+  double audioDelay = 0.0;
+  double speed = 1.0;
+  double subtitleSync = 0.0;
+
+  final ValueNotifier<Duration> positionNotifier =
+      ValueNotifier(Duration.zero);
+  final ValueNotifier<Duration> durationNotifier =
+      ValueNotifier(Duration.zero);
+
+  Duration _position = Duration.zero;
+  Duration get position => _position;
+  set position(Duration v) {
+    if (_position == v) return;
+    _position = v;
+    positionNotifier.value = v;
+  }
+
+  Duration _duration = Duration.zero;
+  Duration get duration => _duration;
+  set duration(Duration v) {
+    if (_duration == v) return;
+    _duration = v;
+    durationNotifier.value = v;
+  }
+
+  bool isPlaying = false;
+
+  bool showSubtitles = true;
+  List<SubtitleTrack> subtitleTracks = [];
+  List<AudioTrack> audioTracks = [];
+  List<({String title, Duration start})> chapters = [];
+
+  VideoFitMode fitMode = VideoFitMode.contain;
+  String? fitOverlayText;
+
+  bool showLockHint = false;
+  double lockIconOffset = 0.0;
+
+  bool showScreenshotFlash = false;
+  bool isNightMode = false;
+  PlaylistMode playlistMode = PlaylistMode.none;
+  bool isShuffle = false;
+
+  bool smartEnhance = false;
+  bool hdrEnabled = false;
+  bool hwEnabled = true;
+
+  bool showResumeDialog = false;
+  Duration? savedPosition;
+
+  bool isSpeedBoosted = false;
+  bool isLongPressRewinding = false;
+
+  double brightness = 0;
+  double contrast = 0;
+  double saturation = 0;
+  double hue = 0;
+  double gamma = 0;
+
+  bool autoSubtitleSelected = false;
+  bool autoAudioSelected = false;
+  List<dynamic>? lastSubtitleEntries;
+  bool hasExternalSubtitle = false;
+
+  double preNightBrightness = 0.7;
+  double preMuteVolume = 1.0;
+
+  List<VideoItem> playlistVideos = [];
+  int currentPlaylistIndex = -1;
+
+  final ValueNotifier<String?> currentSubtitleText =
+      ValueNotifier<String?>(null);
+
+  double zoomScale = 1.0;
+  Offset panOffset = Offset.zero;
+
+  Duration? repeatPointA;
+  Duration? repeatPointB;
+
+  bool showStatsOverlay = false;
+  VideoInfo? videoInfo;
+  VideoParams? videoParams;
+
+  void resetZoomPan() {
+    zoomScale = 1.0;
+    panOffset = Offset.zero;
+    notifyListeners();
+  }
+
+  void clearRepeatPoints() {
+    repeatPointA = null;
+    repeatPointB = null;
+    notifyListeners();
+  }
+
+  void resetMenu() {
+    currentMenu = ActiveMenu.none;
+    showQuickActions = false;
+    notifyListeners();
+  }
+
+  void updatePlaylistIndex(int index) {
+    currentPlaylistIndex = index;
+    notifyListeners();
+  }
+
+  void updateSubtitleText(String? text) {
+    currentSubtitleText.value = text;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    currentSubtitleText.dispose();
+    positionNotifier.dispose();
+    durationNotifier.dispose();
+    super.dispose();
+  }
+}
+
+enum ActiveMenu { none, subtitles, audio, settings }
+
+// ───────── player controls ─────────
 
 Widget _expressiveIcon(
   IconData icon, {
@@ -1090,4 +1234,844 @@ class _SeekBarPainter extends CustomPainter {
       old.inactiveColor != inactiveColor ||
       old.markColor != markColor ||
       old.chapterRatios != chapterRatios;
+}
+
+// ───────── player indicators ─────────
+
+/// مؤشرات بتصميم عمودي بسيط وهادئ مع أيقونة متغيرة.
+class PlayerIndicators {
+  static Widget buildFloatingIndicator({
+    required IconData icon,
+    required double displayValue, // 0.0 → 1.0
+    required String labelText,
+    required Color color,
+  }) {
+    return _VerticalPill(
+      icon: icon,
+      value: displayValue.clamp(0.0, 1.0),
+      label: labelText,
+      barColor: color,
+    );
+  }
+}
+
+/// شريط عمودي بسيط (Vertical Pill) مع أيقونة تتغير حسب القيمة.
+class _VerticalPill extends StatelessWidget {
+  final IconData icon;
+  final double value;
+  final String label;
+  final Color barColor;
+
+  const _VerticalPill({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.barColor,
+  });
+
+  // أيقونات الصوت حسب المستوى
+  IconData _volumeIcon(double vol) {
+    if (vol == 0) return Icons.volume_off_rounded;
+    if (vol < 0.33) return Icons.volume_mute_rounded;
+    if (vol < 0.66) return Icons.volume_down_rounded;
+    return Icons.volume_up_rounded;
+  }
+
+  // أيقونات السطوع حسب المستوى
+  IconData _brightnessIcon(double bright) {
+    if (bright < 0.25) return Icons.brightness_low_rounded;
+    if (bright < 0.6) return Icons.brightness_medium_rounded;
+    return Icons.brightness_high_rounded;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // معرفة هل المؤشر للصوت أم للسطوع
+    final bool isVolume = icon == Icons.volume_off_rounded ||
+        icon == Icons.volume_up_rounded ||
+        icon == Icons.volume_down_rounded ||
+        icon == Icons.volume_mute_rounded;
+
+    final bool isBrightness = icon == Icons.brightness_2_rounded ||
+        icon == Icons.brightness_5_rounded ||
+        icon == Icons.brightness_7_rounded;
+
+    IconData currentIcon = icon;
+    if (isVolume) {
+      currentIcon = _volumeIcon(value);
+    } else if (isBrightness) {
+      currentIcon = _brightnessIcon(value);
+    }
+
+    return Container(
+      width: 40,
+      height: 160,
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.black87,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // أيقونة متغيرة مع حركة سلسة
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            transitionBuilder: (Widget child, Animation<double> animation) {
+              return ScaleTransition(scale: animation, child: child);
+            },
+            child: Icon(
+              currentIcon,
+              color: Colors.white70,
+              size: 18,
+              key: ValueKey(currentIcon),
+            ),
+          ),
+          // شريط التقدم العمودي
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: LayoutBuilder(
+                  builder: (ctx, constraints) {
+                    final barHeight = constraints.maxHeight;
+                    return Stack(
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        // الخلفية
+                        Container(
+                          width: 4,
+                          height: barHeight,
+                          color: Colors.white24,
+                        ),
+                        // الممتلئ
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 100),
+                          width: 4,
+                          height: barHeight * value,
+                          decoration: BoxDecoration(
+                            color: barColor.withOpacity(0.8),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+          // النسبة
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ───────── player fit mode ─────────
+
+enum VideoFitMode { contain, cover, fill, stretch }
+
+BoxFit getBoxFit(VideoFitMode mode) {
+  switch (mode) {
+    case VideoFitMode.contain:
+      return BoxFit.contain;
+    case VideoFitMode.cover:
+      return BoxFit.cover;
+    case VideoFitMode.fill:
+      return BoxFit.fill;
+    case VideoFitMode.stretch:
+      return BoxFit.fill;
+  }
+}
+
+String modeName(VideoFitMode mode, AppLocalizations t) {
+  switch (mode) {
+    case VideoFitMode.contain:
+      return t.contain;
+    case VideoFitMode.cover:
+      return t.cover;
+    case VideoFitMode.fill:
+      return t.fill;
+    case VideoFitMode.stretch:
+      return t.stretch;
+  }
+}
+
+/// نفس التعيين المستعمل فقائمة اختيار وضع الملء فـ player_settings_panel.dart
+/// - مركزي هنا حتى يبقى زر شريط التحكم السفلي (PlayerBottomBar) متطابقاً
+/// دائماً مع نفس الأيقونة، بدل تكرار المنطق فمكانين قد ينفصلا لاحقاً.
+IconData modeIcon(VideoFitMode mode) {
+  switch (mode) {
+    case VideoFitMode.contain:
+      return Symbols.fit_screen_rounded;
+    case VideoFitMode.cover:
+      return Symbols.fullscreen_rounded;
+    case VideoFitMode.fill:
+      return Symbols.aspect_ratio_rounded;
+    case VideoFitMode.stretch:
+      return Symbols.zoom_out_map_rounded;
+  }
+}
+
+class VideoFitSettings {
+  static const _key = 'video_fit_mode';
+
+  static Future<void> save(VideoFitMode mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_key, mode.index);
+  }
+
+  static Future<VideoFitMode> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final index = prefs.getInt(_key) ?? 0;
+    if (index < 0 || index >= VideoFitMode.values.length) {
+      return VideoFitMode.contain;
+    }
+    return VideoFitMode.values[index];
+  }
+}
+
+// ───────── player audio only view ─────────
+
+/// خلفية تُعرض فوق الفيديو أثناء "وضع الصوت فقط".
+class PlayerAudioOnlyView extends StatelessWidget {
+  final String title;
+  const PlayerAudioOnlyView({super.key, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = StreamStrings.of(context);
+    return Container(
+      color: Colors.black,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Symbols.headphones_rounded, size: 88, color: Colors.white24),
+          const SizedBox(height: 16),
+          Text(title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 16)),
+          const SizedBox(height: 8),
+          Text(s.audioOnlyHint,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white38, fontSize: 13)),
+        ],
+      ),
+    );
+  }
+}
+
+// ───────── player gesture layer ─────────
+
+enum GestureType { none, seek, volume, brightness, subtitle, zoomPan, subtitleStep }
+
+class PlayerGestureLayer extends StatefulWidget {
+  final Player player;
+  final bool isLocked;
+  final double volumeLevel;
+  final ValueNotifier<double> brightnessNotifier;
+  final ValueNotifier<double> seekMsNotifier;
+  final ValueListenable<Duration> positionListenable;
+  final ValueListenable<Duration> durationListenable;
+  final bool isPlaying;
+  final bool isSpeedBoosted;
+  final bool isLongPressRewinding;
+  final VideoFitMode fitMode;
+  final double zoomScale;
+  final Offset panOffset;
+  final VoidCallback onToggleControls;
+  final void Function(double newVolume) onVolumeChanged;
+  final VoidCallback onPlayPause;
+  final VoidCallback? onLongPressSpeedStart;
+  final VoidCallback? onLongPressSpeedEnd;
+  final VoidCallback? onLongPressRewindStart;
+  final VoidCallback? onLongPressRewindEnd;
+  final void Function(double scale, Offset offset)? onZoomPanChanged;
+  final Widget child;
+  final GlobalKey subtitleBoundsKey;
+  /// -1 previous line, 0 repeat the current one, 1 next line.
+  final ValueChanged<int> onSubtitleStep;
+  /// Shifts subtitle timing and returns the new offset in seconds.
+  final double Function(double delta) onSubtitleSync;
+
+  const PlayerGestureLayer({
+    super.key,
+    required this.player,
+    required this.isLocked,
+    required this.volumeLevel,
+    required this.brightnessNotifier,
+    required this.seekMsNotifier,
+    required this.positionListenable,
+    required this.durationListenable,
+    required this.isPlaying,
+    this.isSpeedBoosted = false,
+    this.isLongPressRewinding = false,
+    this.fitMode = VideoFitMode.contain,
+    this.zoomScale = 1.0,
+    this.panOffset = Offset.zero,
+    required this.onToggleControls,
+    required this.onVolumeChanged,
+    required this.onPlayPause,
+    this.onLongPressSpeedStart,
+    this.onLongPressSpeedEnd,
+    this.onLongPressRewindStart,
+    this.onLongPressRewindEnd,
+    this.onZoomPanChanged,
+    required this.child,
+    required this.subtitleBoundsKey,
+    required this.onSubtitleStep,
+    required this.onSubtitleSync,
+  });
+
+  @override
+  State<PlayerGestureLayer> createState() => _PlayerGestureLayerState();
+}
+
+class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
+  double _startSubtitleSize = 24.0;
+  double _startSubtitleScale = 1.0;
+  double _startBottomPadding = 0.0;
+  Offset _startFocalPoint = Offset.zero;
+  bool _subtitleGestureActive = false;
+
+  final ValueNotifier<bool> _showVolNotifier = ValueNotifier(false);
+  final ValueNotifier<bool> _showBrightNotifier = ValueNotifier(false);
+  final ValueNotifier<bool> _showSeekNotifier = ValueNotifier(false);
+  Timer? _indicatorTimer;
+
+  int? _hintSeconds;
+  int _accumulatedSeekSeconds = 0;
+  Timer? _seekHintTimer;
+
+  GestureType _activeGesture = GestureType.none;
+  Offset _startPanOffset = Offset.zero;
+  bool _isPanLocked = false;
+
+  double _startZoomScale = 1.0;
+  Offset _startZoomPanOffset = Offset.zero;
+  bool _longPressIsRewind = false;
+
+  bool _onSubtitle = false;
+  double _stepDx = 0;
+  bool? _twoFingerSync; // null until a two-finger gesture picks its meaning
+  int _syncSteps = 0;
+  String? _subHint;
+  Timer? _subHintTimer;
+
+  /// True only while a subtitle line is on screen under [point].
+  bool _hitsSubtitle(Offset point) {
+    final box = widget.subtitleBoundsKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    return rect.inflate(24).contains(point);
+  }
+
+  void _showSubHint(String text) {
+    setState(() => _subHint = text);
+    _subHintTimer?.cancel();
+    _subHintTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _subHint = null);
+    });
+  }
+
+  Duration get _position => widget.positionListenable.value;
+  Duration get _duration => widget.durationListenable.value;
+
+  @override
+  void dispose() {
+    _showVolNotifier.dispose();
+    _showBrightNotifier.dispose();
+    _showSeekNotifier.dispose();
+    _indicatorTimer?.cancel();
+    _seekHintTimer?.cancel();
+    _subHintTimer?.cancel();
+    super.dispose();
+  }
+
+  void _resetIndicatorTimer() {
+    _indicatorTimer?.cancel();
+    _indicatorTimer = Timer(const Duration(seconds: 1), () {
+      _showVolNotifier.value = false;
+      _showBrightNotifier.value = false;
+    });
+  }
+
+  void _showSeekHint(int seconds) {
+    if (!context.read<SettingsProvider>().showSeekTime) return;
+    final sameDirection = _hintSeconds != null &&
+        ((_hintSeconds! > 0 && seconds > 0) ||
+            (_hintSeconds! < 0 && seconds < 0));
+    _accumulatedSeekSeconds =
+        sameDirection ? _accumulatedSeekSeconds + seconds : seconds;
+    setState(() => _hintSeconds = _accumulatedSeekSeconds);
+    _seekHintTimer?.cancel();
+    _seekHintTimer = Timer(const Duration(milliseconds: 700), () {
+      _accumulatedSeekSeconds = 0;
+      if (mounted) setState(() => _hintSeconds = null);
+    });
+  }
+
+  String _fmt(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return h > 0 ? '$h:$m:$s' : '$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final s = context.watch<SettingsProvider>();
+    final cs = Theme.of(context).colorScheme;
+
+    return Stack(
+      children: [
+        GestureDetector(
+          // Always available: without it the controls cannot be reached.
+          onTap: widget.onToggleControls,
+          onDoubleTapDown: widget.isLocked ||
+                  (!s.doubleTapSeek && !s.subGestureRepeat)
+              ? null
+              : (details) {
+                  if (s.subGestureRepeat &&
+                      _hitsSubtitle(details.globalPosition)) {
+                    widget.onSubtitleStep(0);
+                    return;
+                  }
+                  if (!s.doubleTapSeek) return;
+                  final seekSeconds = s.doubleTapSeekSeconds;
+                  final x = details.localPosition.dx;
+                  final pos = _position;
+                  final dur = _duration;
+                  if (x < screenWidth / 3) {
+                    final target =
+                        pos - Duration(seconds: seekSeconds);
+                    widget.player
+                        .seek(target.isNegative ? Duration.zero : target);
+                    _showSeekHint(-seekSeconds);
+                  } else if (x > screenWidth * 2 / 3) {
+                    final target =
+                        pos + Duration(seconds: seekSeconds);
+                    widget.player
+                        .seek(target > dur ? dur : target);
+                    _showSeekHint(seekSeconds);
+                  } else {
+                    widget.onPlayPause();
+                  }
+                },
+          onLongPressStart: widget.isLocked || !s.longPressSpeed
+              ? null
+              : (details) {
+                  _longPressIsRewind =
+                      details.localPosition.dx < screenWidth / 2;
+                  if (_longPressIsRewind) {
+                    widget.onLongPressRewindStart?.call();
+                  } else {
+                    widget.onLongPressSpeedStart?.call();
+                  }
+                },
+          onLongPressEnd: widget.isLocked || !s.longPressSpeed
+              ? null
+              : (_) => _longPressIsRewind
+                  ? widget.onLongPressRewindEnd?.call()
+                  : widget.onLongPressSpeedEnd?.call(),
+          onLongPressCancel: widget.isLocked || !s.longPressSpeed
+              ? null
+              : () => _longPressIsRewind
+                  ? widget.onLongPressRewindEnd?.call()
+                  : widget.onLongPressSpeedEnd?.call(),
+          onScaleStart: (details) {
+            if (widget.isLocked) return;
+            final sub = s.subtitleSettings;
+
+            _activeGesture = GestureType.none;
+            _isPanLocked = false;
+            _startPanOffset = details.focalPoint;
+
+            _twoFingerSync = null;
+            _syncSteps = 0;
+            _stepDx = 0;
+            _onSubtitle = details.pointerCount == 1 &&
+                s.subGestureSwipe &&
+                _hitsSubtitle(details.focalPoint);
+            if (details.pointerCount == 2 && widget.isPlaying) {
+              _startZoomScale = widget.zoomScale;
+              _startZoomPanOffset = widget.panOffset;
+              _activeGesture = GestureType.zoomPan;
+              return;
+            }
+            if (details.pointerCount == 2 &&
+                !widget.isPlaying &&
+                s.subGestureResize) {
+              _startSubtitleSize = sub.fontSize;
+              _startBottomPadding = sub.bottomMargin;
+              _startFocalPoint = details.focalPoint;
+              _activeGesture = GestureType.subtitle;
+              _subtitleGestureActive = true;
+            } else {
+              widget.seekMsNotifier.value =
+                  _position.inMilliseconds.toDouble();
+              _subtitleGestureActive = false;
+            }
+          },
+          onScaleUpdate: (details) {
+            if (widget.isLocked) return;
+            final sub = s.subtitleSettings;
+
+            if (details.pointerCount == 2 && s.subGestureSync) {
+              final d = details.focalPoint - _startPanOffset;
+              if (_twoFingerSync == null) {
+                if ((details.scale - 1).abs() > 0.08 || d.dy.abs() > 30) {
+                  _twoFingerSync = false;
+                } else if (d.dx.abs() > 40) {
+                  _twoFingerSync = true;
+                } else {
+                  return;
+                }
+              }
+              if (_twoFingerSync!) {
+                // 0.1 s for every 60 px of travel
+                final steps = (d.dx / 60).truncate();
+                if (steps != _syncSteps) {
+                  final value =
+                      widget.onSubtitleSync((steps - _syncSteps) * 0.1);
+                  _syncSteps = steps;
+                  _showSubHint(
+                      '${value > 0 ? '+' : ''}${value.toStringAsFixed(1)} s');
+                }
+                return;
+              }
+            }
+
+            if (details.pointerCount == 2 &&
+                _activeGesture == GestureType.zoomPan) {
+              final newScale =
+                  (_startZoomScale * details.scale).clamp(1.0, 6.0);
+              final panDelta = details.focalPoint - _startPanOffset;
+              final newOffset = _startZoomPanOffset + panDelta;
+              widget.onZoomPanChanged?.call(newScale, newOffset);
+              return;
+            }
+
+            if (details.pointerCount == 2 &&
+                _activeGesture == GestureType.subtitle &&
+                !widget.isPlaying) {
+              final newSize =
+                  (_startSubtitleSize * details.scale).clamp(10.0, 150.0);
+              final dy = details.focalPoint.dy - _startFocalPoint.dy;
+              final newPadding =
+                  (_startBottomPadding - dy).clamp(0.0, screenHeight * 0.85);
+              s.updateSubtitleSettings(sub.copyWith(
+                  fontSize: newSize, bottomMargin: newPadding));
+              return;
+            }
+
+            if (details.pointerCount != 1 ||
+                _activeGesture == GestureType.subtitle ||
+                _activeGesture == GestureType.zoomPan) {
+              return;
+            }
+            if (details.focalPointDelta.distance < 0.5) return;
+
+            if (!_isPanLocked) {
+              final totalDx =
+                  (details.focalPoint.dx - _startPanOffset.dx).abs();
+              final totalDy =
+                  (details.focalPoint.dy - _startPanOffset.dy).abs();
+
+              if (totalDx > 10 || totalDy > 10) {
+                _isPanLocked = true;
+                if (totalDx > totalDy && _onSubtitle) {
+                  _activeGesture = GestureType.subtitleStep;
+                } else if (totalDx > totalDy && s.gestureSeek) {
+                  _activeGesture = GestureType.seek;
+                } else if (totalDx <= totalDy) {
+                  _activeGesture = details.focalPoint.dx > screenWidth / 2
+                      ? (s.gestureVolume
+                          ? GestureType.volume
+                          : GestureType.none)
+                      : (s.gestureBrightness
+                          ? GestureType.brightness
+                          : GestureType.none);
+                }
+              }
+            }
+
+            if (_isPanLocked) {
+              if (_activeGesture == GestureType.subtitleStep) {
+                _stepDx = details.focalPoint.dx - _startPanOffset.dx;
+              } else if (_activeGesture == GestureType.seek) {
+                final seekFactor = (_duration.inMilliseconds * 0.25)
+                    .clamp(30000.0, 600000.0);
+                final change =
+                    (details.focalPointDelta.dx / screenWidth) * seekFactor;
+                widget.seekMsNotifier.value =
+                    (widget.seekMsNotifier.value + change)
+                        .clamp(0.0, _duration.inMilliseconds.toDouble());
+                _showSeekNotifier.value = true;
+                _showVolNotifier.value = false;
+                _showBrightNotifier.value = false;
+              } else if (_activeGesture == GestureType.volume) {
+                final delta = -details.focalPointDelta.dy /
+                    180.0 *
+                    s.gestureSensitivity;
+                widget.onVolumeChanged(widget.volumeLevel + delta);
+                _showVolNotifier.value = true;
+                _showBrightNotifier.value = false;
+                _showSeekNotifier.value = false;
+                _resetIndicatorTimer();
+              } else if (_activeGesture == GestureType.brightness) {
+                final delta = -details.focalPointDelta.dy /
+                    180.0 *
+                    s.gestureSensitivity;
+                final newBright =
+                    (widget.brightnessNotifier.value + delta)
+                        .clamp(0.05, 1.0);
+                widget.brightnessNotifier.value = newBright;
+                ScreenBrightness.instance
+                    .setApplicationScreenBrightness(newBright);
+                _showBrightNotifier.value = true;
+                _showVolNotifier.value = false;
+                _showSeekNotifier.value = false;
+                _resetIndicatorTimer();
+              }
+            }
+          },
+          onScaleEnd: (details) {
+            if (widget.isLocked) return;
+
+            if (_showSeekNotifier.value) {
+              widget.player.seek(
+                  Duration(milliseconds: widget.seekMsNotifier.value.toInt()));
+              _showSeekNotifier.value = false;
+            }
+
+            // Swipe right for the next line, like seeking forward. A second
+            // finger landing ends the gesture early, so require a full lift.
+            if (_activeGesture == GestureType.subtitleStep &&
+                details.pointerCount == 0 &&
+                _stepDx.abs() > 60) {
+              widget.onSubtitleStep(_stepDx > 0 ? 1 : -1);
+            }
+
+            _subtitleGestureActive = false;
+            _activeGesture = GestureType.none;
+            _isPanLocked = false;
+          },
+          child: widget.child,
+        ),
+        if (_subHint != null)
+          IgnorePointer(
+            child: Center(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                decoration: ShapeDecoration(
+                  color: Colors.black.withValues(alpha: 0.75),
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(_subHint!,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                        color: cs.primary,
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ),
+        ValueListenableBuilder<bool>(
+          valueListenable: _showSeekNotifier,
+          builder: (context, show, _) {
+            if (!show) return const SizedBox.shrink();
+            return ValueListenableBuilder<double>(
+              valueListenable: widget.seekMsNotifier,
+              builder: (context, seekMs, _) {
+                final isForward = seekMs > _position.inMilliseconds;
+                return Center(
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.75),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                          color: cs.primary.withValues(alpha: 0.4), width: 1.5),
+                    ),
+                    child:
+                        Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(
+                        isForward
+                            ? Icons.fast_forward_rounded
+                            : Icons.fast_rewind_rounded,
+                        color: cs.primary,
+                        size: 34,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _fmt(Duration(milliseconds: seekMs.toInt())),
+                        style: TextStyle(
+                            color: cs.primary,
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold),
+                      ),
+                    ]),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+        ValueListenableBuilder<bool>(
+          valueListenable: _showVolNotifier,
+          builder: (context, show, _) {
+            if (!show) return const SizedBox.shrink();
+            final isBoosted = widget.volumeLevel > 1.0;
+            return Positioned(
+              left: 20,
+              top: screenHeight * 0.22,
+              child: PlayerIndicators.buildFloatingIndicator(
+                icon: widget.volumeLevel == 0
+                    ? Icons.volume_off_rounded
+                    : isBoosted
+                        ? Icons.volume_up_rounded
+                        : Icons.volume_down_rounded,
+                displayValue: (widget.volumeLevel / 2.0).clamp(0.0, 1.0),
+                labelText: '${(widget.volumeLevel * 100).round()}%',
+                color:
+                    isBoosted ? const Color(0xFFFF8A65) : const Color(0xFF64B5F6),
+              ),
+            );
+          },
+        ),
+        ValueListenableBuilder<bool>(
+          valueListenable: _showBrightNotifier,
+          builder: (context, show, _) {
+            if (!show) return const SizedBox.shrink();
+            return ValueListenableBuilder<double>(
+              valueListenable: widget.brightnessNotifier,
+              builder: (context, brightness, _) {
+                return Positioned(
+                  right: 20,
+                  top: screenHeight * 0.22,
+                  child: PlayerIndicators.buildFloatingIndicator(
+                    icon: brightness < 0.15
+                        ? Icons.brightness_2_rounded
+                        : brightness < 0.5
+                            ? Icons.brightness_5_rounded
+                            : Icons.brightness_7_rounded,
+                    displayValue: brightness,
+                    labelText: '${(brightness * 100).round()}%',
+                    color: const Color(0xFFFFF176),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+        if (_hintSeconds != null)
+          Center(
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.8),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: cs.primary.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _hintSeconds! > 0
+                        ? Icons.fast_forward_rounded
+                        : Icons.fast_rewind_rounded,
+                    color: cs.primary,
+                    size: 28,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${_hintSeconds! > 0 ? "+" : ""}${_hintSeconds}s',
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (widget.isLongPressRewinding)
+          Positioned(
+            top: 60,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.8),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: cs.primary.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Symbols.fast_rewind_rounded,
+                        color: cs.primary, size: 18),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (widget.isSpeedBoosted)
+          Positioned(
+            top: 60,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.8),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: cs.primary.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Symbols.fast_forward_rounded,
+                        color: cs.primary, size: 18),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${s.longPressSpeedValue.toStringAsFixed(1)}x',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

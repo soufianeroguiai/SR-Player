@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
-import '../services/pip_service.dart';
+import '../services/player_services.dart';
 import '../services/subtitles.dart';
 import 'subtitle_view.dart';
 

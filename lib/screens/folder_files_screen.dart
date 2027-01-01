@@ -15,7 +15,7 @@ import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/batch_rename_service.dart';
 import '../services/folder_scan_service.dart';
-import '../services/player_control_service.dart';
+import '../services/player_services.dart';
 import '../services/trash_service.dart';
 import '../services/smart_rename_service.dart';
 import '../widgets/video_actions.dart';

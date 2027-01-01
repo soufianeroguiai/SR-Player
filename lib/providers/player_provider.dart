@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import '../models/video_item.dart';
-import '../services/pip_service.dart';
-import '../services/background_playback_service.dart';
+import '../services/player_services.dart';
 import 'music_provider.dart';
 
 class PlayerProvider extends ChangeNotifier {

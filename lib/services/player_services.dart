@@ -1,28 +1,32 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' hide Playlist;
 import 'package:media_kit/src/player/native/player/real.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:screen_brightness/screen_brightness.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
+import 'package:screen_brightness/screen_brightness.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import '../models/video_item.dart';
+import '../l10n/app_localizations.dart';
+import '../main.dart' show logGlobalError;
 import '../models/playlist.dart';
+import '../models/video_item.dart';
 import '../providers/library_provider.dart';
 import '../providers/settings_provider.dart';
-import 'subtitles.dart';
+import '../screens/player/player_controls.dart';
 import 'equalizer_service.dart';
-import 'smart_enhance_service.dart';
+import 'hdr_service.dart';
+import 'scaler_service.dart';
+import 'subtitles.dart';
 import 'video_info_service.dart';
-import '../screens/player/player_state.dart';
-import '../screens/player/player_fit_mode.dart';
-import '../l10n/app_localizations.dart';
+
+// ───────── player control service ─────────
 
 class PlayerControlService {
   final Player player;
@@ -1177,5 +1181,446 @@ class PlayerControlService {
       sub.cancel();
     }
     _playerSubscriptions.clear();
+  }
+}
+
+// ───────── pip service ─────────
+
+/// يدير الدخول إلى وضع "صورة داخل صورة" (PiP) على أندرويد، ويعكس
+/// الحالة الحقيقية القادمة من النظام (وليس قيمة محلية مفترَضة).
+///
+/// ملاحظة: هذه الفئة تملك المعالج الوحيد لقناة `com.splayer.app/pip`
+/// (MethodChannel يقبل معالجاً واحداً فقط)، لذلك أُضيفت إليها أيضاً
+/// أحداث أزرار الصوت، ومستوى البطارية، وفتح فيديو من تطبيق خارجي.
+class PipService {
+  static const _channel = MethodChannel('com.splayer.app/pip');
+  static bool _listenerAttached = false;
+
+  /// تعكس آخر حالة PiP أبلغ عنها أندرويد فعلياً عبر
+  /// onPictureInPictureModeChanged. يجب الاستماع إليها بدل افتراض
+  /// أن enter() نجحت دائماً، لأن أندرويد قد يرفض الطلب (مثلاً إذا
+  /// كانت الميزة معطّلة في إعدادات النظام).
+  static final ValueNotifier<bool> isInPipMode = ValueNotifier(false);
+
+  /// أحداث أزرار الصوت (+1 رفع، -1 خفض) عندما يكون الاعتراض مفعّلاً.
+  static final StreamController<int> volumeKeyEvents =
+      StreamController<int>.broadcast();
+
+  /// يُستدعى عندما يصل فيديو جديد من تطبيق خارجي (مدير الملفات مثلاً)
+  /// والتطبيق مفتوح مسبقاً. المعامل: {path, name}.
+  static void Function(Map<String, String> video)? onExternalVideo;
+
+  /// أوامر الوسائط القادمة من إشعار الموسيقى وشاشة القفل وسماعات
+  /// البلوتوث: play / pause / playPause / next / previous / stop / seek.
+  /// المعامل الثاني: موضع seek بالميلي ثانية (أو -1).
+  static void Function(String action, int positionMs)? onMediaAction;
+
+  /// نفس الأوامر لكن لإشعار الفيديو (يملكها PlayerProvider). يُختار الوجهة
+  /// حسب صاحب الإشعار الحالي: الفيديو أو الموسيقى.
+  static void Function(String action, int positionMs)? onVideoMediaAction;
+
+  static void _ensureListener() {
+    if (_listenerAttached) return;
+    _listenerAttached = true;
+    _channel.setMethodCallHandler((call) async {
+      switch (call.method) {
+        case 'onPipModeChanged':
+          isInPipMode.value = call.arguments as bool? ?? false;
+          break;
+        case 'onVolumeKey':
+          volumeKeyEvents.add(call.arguments as int? ?? 0);
+          break;
+        case 'onMediaAction':
+          final m = call.arguments;
+          if (m is Map) {
+            final pos = m['position'];
+            final action = m['action']?.toString() ?? '';
+            final posMs = pos is num ? pos.toInt() : -1;
+            if (BackgroundPlaybackService.mode == 'video') {
+              onVideoMediaAction?.call(action, posMs);
+            } else {
+              onMediaAction?.call(action, posMs);
+            }
+          }
+          break;
+        case 'onOpenVideo':
+          final args = call.arguments;
+          if (args is Map) {
+            onExternalVideo?.call(
+                args.map((k, v) => MapEntry(k.toString(), v.toString())));
+          }
+          break;
+      }
+    });
+  }
+
+  /// يجب استدعاؤها مبكراً (عند بدء التطبيق) حتى لا تضيع أحداث PiP أو
+  /// فتح الفيديوهات الخارجية قبل ربط المعالج.
+  static void init() => _ensureListener();
+
+  static Future<void> enter() async {
+    _ensureListener();
+    try {
+      await _channel.invokeMethod('enterPip');
+      // لا نُحدِّث isInPipMode هنا يدوياً؛ الحالة الموثوقة تصل عبر
+      // onPipModeChanged من Android بعد لحظات قصيرة من نجاح الطلب.
+    } catch (e) {
+      debugPrint('فشل الدخول إلى وضع PiP: $e');
+    }
+  }
+
+  /// نُبلِغ الجانب الأصلي (Kotlin) هل يوجد فيديو قيد التشغيل حالياً أم لا.
+  /// أندرويد يستدعي onUserLeaveHint() فور خروج المستخدم من التطبيق مباشرة
+  /// (بدون أي تأخير)، ولا يقدر ينتظر رد من Dart فتلك اللحظة بالذات - لذلك
+  /// لازم نُحدِّث هاذ العلَم على الجانب الأصلي مسبقاً فـ كل مرة تتغيّر فيها
+  /// حالة التشغيل، حتى يكون جاهزاً وقت الحاجة.
+  static Future<void> setEligible(bool eligible) async {
+    _ensureListener();
+    try {
+      await _channel.invokeMethod('setPipEligible', eligible);
+    } catch (e) {
+      debugPrint('فشل تحديث أهلية PiP: $e');
+    }
+  }
+
+  /// يفعّل/يعطّل اعتراض أزرار الصوت على الجانب الأصلي (للتقديم/الترجيع).
+  static Future<void> setInterceptVolumeKeys(bool intercept) async {
+    _ensureListener();
+    try {
+      await _channel.invokeMethod('setInterceptVolumeKeys', intercept);
+    } catch (e) {
+      debugPrint('فشل تغيير اعتراض أزرار الصوت: $e');
+    }
+  }
+
+  /// مستوى البطارية 0-100، أو -1 إن تعذّر القراءة.
+  static Future<int> getBatteryLevel() async {
+    try {
+      return await _channel.invokeMethod<int>('getBatteryLevel') ?? -1;
+    } catch (_) {
+      return -1;
+    }
+  }
+
+  /// الفيديو الذي فُتح به التطبيق من تطبيق خارجي (إن وُجد) - يُرجَع مرة واحدة.
+  static Future<Map<String, String>?> getInitialVideo() async {
+    _ensureListener();
+    try {
+      final r = await _channel.invokeMethod<Map>('getInitialVideo');
+      if (r == null) return null;
+      return r.map((k, v) => MapEntry(k.toString(), v.toString()));
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+// ───────── background playback service ─────────
+
+/// يتحكم بخدمة أمامية (Foreground Service) على أندرويد، دورها إبقاء الصوت
+/// شغّالاً بعد قفل الشاشة. بدون خدمة أمامية، أندرويد (خصوصاً فوضع Doze
+/// الحديث) يوقف تنفيذ التطبيق فالخلفية بعد مدة قصيرة من قفل الشاشة.
+///
+/// للفيديو: إشعار بسيط ([start]). للموسيقى: MediaSession كاملة مع أزرار
+/// وغلاف الأغنية ([updateMedia])، وتصل أوامرها عبر
+/// `PipService.onMediaAction`.
+class BackgroundPlaybackService {
+  // نفس قناة PiP بالضبط (com.splayer.app/pip) - مُعرَّفة ومُتحكَّم بها من
+  // نفس MainActivity.kt، فلا داعي لقناة منفصلة.
+  static const _channel = MethodChannel('com.splayer.app/pip');
+
+  static bool _isRunning = false;
+
+  /// 'video' أو 'music' أو '' — لأن الخدمة مشتركة بين المشغّلين، ولازم
+  /// يقدر الفيديو يأخذ الإشعار من الموسيقى (والعكس).
+  static String _mode = '';
+
+  /// 'video' أو 'music' أو '' (لا خدمة): يحدّد من يملك الإشعار الآن.
+  static String get mode => _mode;
+
+  /// يبدأ الخدمة الأمامية مع عنوان الفيديو الحالي (يظهر فالإشعار).
+  /// إشعار الخدمة إلزامي من طرف أندرويد لأي خدمة أمامية من نوع
+  /// mediaPlayback، ولا يمكن إخفاؤه بالكامل.
+  static Future<void> start(String title) async {
+    if (_isRunning && _mode == 'video') return;
+    _isRunning = true;
+    _mode = 'video';
+    try {
+      await _channel.invokeMethod('startPlaybackService', title);
+    } catch (e, st) {
+      debugPrint('فشل بدء خدمة التشغيل الأمامية: $e');
+      logGlobalError(
+          'فشل بدء خدمة التشغيل الأمامية (البقاء شغّالاً بعد قفل الشاشة): $e',
+          st);
+      _isRunning = false;
+      _mode = '';
+    }
+  }
+
+  /// يبدأ الخدمة أو يحدّث عنوان إشعارها إن كانت تعمل (وضع الفيديو).
+  static Future<void> update(String title) async {
+    _isRunning = true;
+    _mode = 'video';
+    try {
+      await _channel.invokeMethod('startPlaybackService', title);
+    } catch (e) {
+      debugPrint('فشل تحديث خدمة التشغيل الأمامية: $e');
+    }
+  }
+
+  /// يحدّث MediaSession وإشعار الموسيقى (عنوان، فنان، غلاف، حالة التشغيل،
+  /// الموضع). يُبقي الخدمة تعمل حتى أثناء الإيقاف المؤقت ليبقى الإشعار
+  /// وأزرار شاشة القفل متاحة.
+  static Future<void> updateMedia({
+    required String title,
+    String artist = '',
+    String album = '',
+    required bool playing,
+    required int positionMs,
+    required int durationMs,
+    double speed = 1.0,
+    String? artPath,
+    bool hasNext = true,
+    bool hasPrev = true,
+  }) async {
+    _isRunning = true;
+    _mode = 'music';
+    try {
+      await _channel.invokeMethod('updateMediaSession', {
+        'title': title,
+        'artist': artist,
+        'album': album,
+        'playing': playing,
+        'position': positionMs,
+        'duration': durationMs,
+        'speed': speed,
+        'art': artPath,
+        'hasNext': hasNext,
+        'hasPrev': hasPrev,
+      });
+    } catch (e, st) {
+      debugPrint('فشل تحديث جلسة الوسائط: $e');
+      logGlobalError('فشل تحديث إشعار الموسيقى: $e', st);
+    }
+  }
+
+  static Future<void> stop() async {
+    if (!_isRunning) return;
+    _isRunning = false;
+    _mode = '';
+    try {
+      await _channel.invokeMethod('stopPlaybackService');
+    } catch (e) {
+      debugPrint('فشل إيقاف خدمة التشغيل الأمامية: $e');
+    }
+  }
+}
+
+// ───────── smart enhance service ─────────
+
+class SmartEnhanceService {
+  SmartEnhanceService._();
+
+  static bool _enabled = false;
+  static bool get isEnabled => _enabled;
+
+  // قيم Smart Enhance المُطبَّقة — نحتاجها لاستعادتها عند الإيقاف
+  // بدون المساس بقيم color settings المستخدم
+  static double _appliedContrast   = 0;
+  static double _appliedSaturation = 0;
+
+  static Future<bool> _waitForVO(NativePlayer native) async {
+    for (int i = 0; i < 20; i++) {
+      try {
+        final vo = (await native.getProperty('current-vo')).trim();
+        if (vo.isNotEmpty) return true;
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 150));
+    }
+    return false;
+  }
+
+  static Future<Map<String, String>> _readProps(NativePlayer native) async {
+    final map = <String, String>{};
+    await Future.wait([
+      native.getProperty('video-codec').then((v) => map['codec'] = v.trim()).catchError((_) => map['codec'] = ''),
+      native.getProperty('video-params/pixelformat').then((v) => map['pixel'] = v.trim()).catchError((_) => map['pixel'] = ''),
+      native.getProperty('video-params/w').then((v) => map['w'] = v.trim()).catchError((_) => map['w'] = ''),
+      native.getProperty('video-params/h').then((v) => map['h'] = v.trim()).catchError((_) => map['h'] = ''),
+      native.getProperty('container-fps').then((v) => map['fps'] = v.trim()).catchError((_) => map['fps'] = ''),
+      native.getProperty('video-params/gamma').then((v) => map['trc'] = v.trim()).catchError((_) => map['trc'] = ''),
+      native.getProperty('video-params/primaries').then((v) => map['primaries'] = v.trim()).catchError((_) => map['primaries'] = ''),
+    ]);
+    return map;
+  }
+
+  static Future<void> enable(
+    Player player, {
+    // ✅ نستقبل قيم color settings الحالية لنضيف عليها بدل الكتابة فوقها
+    double userContrast   = 0,
+    double userSaturation = 0,
+    double userBrightness = 0,
+    double userGamma      = 0,
+  }) async {
+    if (_enabled) return;
+    final native = player.platform as NativePlayer;
+
+    final voReady = await _waitForVO(native);
+    if (!voReady) return;
+
+    final props = await _readProps(native);
+    final codec     = props['codec'] ?? '';
+    final pixel     = props['pixel'] ?? '';
+    final w         = int.tryParse(props['w'] ?? '') ?? 0;
+    final h         = int.tryParse(props['h'] ?? '') ?? 0;
+    final fps       = double.tryParse(props['fps'] ?? '') ?? 0;
+    final trc       = props['trc'] ?? '';
+    final primaries = props['primaries'] ?? '';
+
+    final maxSide = w > h ? w : h;
+    final is10bit = pixel.contains('p10') || pixel.contains('10');
+    final isHEVC  = codec.toLowerCase().contains('hevc');
+    final isHDR   = (trc.contains('pq') || trc.contains('hlg')) &&
+                    !primaries.contains('709');
+
+    // ─── تكبير ذكي ───────────────────────────────────────────
+    await ScalerService.applyBalanced(player);
+    await native.setProperty('sigmoid-upscaling', 'yes');
+    await native.setProperty('correct-downscaling', 'yes');
+    await native.setProperty('linear-downscaling', 'yes');
+
+    // ─── تحسينات بصرية ───────────────────────────────────────
+    if (isHDR) {
+      _appliedContrast   = 5;
+      _appliedSaturation = 8;
+      // ✅ نضيف على قيم المستخدم بدل الكتابة فوقها
+      await native.setProperty('contrast',   (userContrast + _appliedContrast).toString());
+      await native.setProperty('saturation', (userSaturation + _appliedSaturation).toString());
+      await native.setProperty('brightness', userBrightness.toString());
+      await native.setProperty('gamma',      userGamma.toString()); // ✅ بدون تعديل gamma
+      await native.setProperty('deband', 'yes');
+      await HDRService.enable(player);
+
+    } else if (is10bit && isHEVC && maxSide >= 1080) {
+      // ✅ أنمي HEVC 10-bit — القيم المختبرة من اختباراتك
+      _appliedContrast   = 15;
+      _appliedSaturation = 18;
+      await native.setProperty('contrast',   (userContrast + _appliedContrast).toString());
+      await native.setProperty('saturation', (userSaturation + _appliedSaturation).toString());
+      await native.setProperty('brightness', userBrightness.toString()); // ✅ لا نغير brightness
+      await native.setProperty('gamma',      userGamma.toString());       // ✅ لا نغير gamma
+
+      // ✅ target-prim فقط بدون target-trc (سبب الباهتة)
+      await native.setProperty('target-prim', 'bt.709');
+
+      await native.setProperty('deband', 'yes');
+      await native.setProperty('deband-iterations', '4');
+      await native.setProperty('deband-threshold', '64');
+      await native.setProperty('deband-range', '20');
+      await native.setProperty('deband-grain', '8');
+
+      await native.command([
+        'vf', 'add',
+        '@smart:unsharp=luma_msize_x=5:luma_msize_y=5:luma_amount=0.60'
+      ]);
+
+    } else if (maxSide <= 640) {
+      _appliedContrast   = 20;
+      _appliedSaturation = 22;
+      await native.setProperty('contrast',   (userContrast + _appliedContrast).toString());
+      await native.setProperty('saturation', (userSaturation + _appliedSaturation).toString());
+      await native.setProperty('brightness', userBrightness.toString());
+      await native.setProperty('gamma',      userGamma.toString());
+      await native.command([
+        'vf', 'add',
+        '@smart:unsharp=luma_msize_x=5:luma_msize_y=5:luma_amount=1.0'
+      ]);
+
+    } else {
+      _appliedContrast   = 12;
+      _appliedSaturation = 15;
+      await native.setProperty('contrast',   (userContrast + _appliedContrast).toString());
+      await native.setProperty('saturation', (userSaturation + _appliedSaturation).toString());
+      await native.setProperty('brightness', userBrightness.toString());
+      await native.setProperty('gamma',      userGamma.toString());
+      await native.setProperty('deband', 'yes');
+      await native.command([
+        'vf', 'add',
+        '@smart:unsharp=luma_msize_x=3:luma_msize_y=3:luma_amount=0.45'
+      ]);
+    }
+
+    await native.setProperty('temporal-dither', 'yes');
+    await native.setProperty('dither', 'ordered');
+
+    if (fps > 0 && fps < 25) {
+      await native.setProperty('interpolation', 'yes');
+      await native.setProperty('tscale', 'oversample');
+    }
+
+    _enabled = true;
+  }
+
+  static Future<void> disable(
+    Player player, {
+    // ✅ نستعيد قيم المستخدم بعد الإيقاف بدل الرجوع لـ 0
+    double userContrast   = 0,
+    double userSaturation = 0,
+    double userBrightness = 0,
+    double userGamma      = 0,
+    double userHue        = 0,
+  }) async {
+    if (!_enabled) return;
+    final native = player.platform as NativePlayer;
+
+    await HDRService.disable(player);
+    await ScalerService.reset(player);
+    try { await native.command(['vf', 'del', '@smart']); } catch (_) {}
+
+    // ✅ نستعيد قيم المستخدم بدل الإعادة لـ 0
+    await Future.wait([
+      native.setProperty('contrast',   userContrast.toString()),
+      native.setProperty('brightness', userBrightness.toString()),
+      native.setProperty('saturation', userSaturation.toString()),
+      native.setProperty('gamma',      userGamma.toString()),
+      native.setProperty('hue',        userHue.toString()),
+      native.setProperty('deband', 'no'),
+      native.setProperty('deband-iterations', '1'),
+      native.setProperty('deband-threshold', '32'),
+      native.setProperty('deband-range', '16'),
+      native.setProperty('deband-grain', '0'),
+      native.setProperty('temporal-dither', 'no'),
+      native.setProperty('dither', 'fruit'),
+      native.setProperty('sigmoid-upscaling', 'no'),
+      native.setProperty('correct-downscaling', 'no'),
+      native.setProperty('linear-downscaling', 'no'),
+      native.setProperty('target-prim', 'auto'),
+      native.setProperty('target-trc', 'auto'),
+      native.setProperty('video-output-levels', 'auto'),
+    ]);
+
+    _appliedContrast   = 0;
+    _appliedSaturation = 0;
+    _enabled = false;
+  }
+
+  static Future<void> toggle(Player player,
+      {double userContrast = 0, double userSaturation = 0,
+       double userBrightness = 0, double userGamma = 0, double userHue = 0}) async {
+    if (_enabled) {
+      await disable(player,
+          userContrast: userContrast, userSaturation: userSaturation,
+          userBrightness: userBrightness, userGamma: userGamma, userHue: userHue);
+    } else {
+      await enable(player,
+          userContrast: userContrast, userSaturation: userSaturation,
+          userBrightness: userBrightness, userGamma: userGamma);
+    }
+  }
+
+  static void reset() {
+    _enabled = false;
+    _appliedContrast   = 0;
+    _appliedSaturation = 0;
   }
 }

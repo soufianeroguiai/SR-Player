@@ -3,20 +3,407 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:audio_session/audio_session.dart';
+import 'package:ffmpeg_kit_extended_flutter/ffmpeg_kit_extended_flutter.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart'
-    show WidgetsBinding, WidgetsBindingObserver, AppLifecycleState;
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit/src/player/native/player/real.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/natural_sort.dart';
-import '../models/audio_item.dart';
-import '../services/background_playback_service.dart';
-import '../services/music_meta_service.dart';
-import '../services/pip_service.dart';
 import '../services/equalizer_service.dart';
+import '../services/natural_sort.dart';
+import '../services/player_services.dart';
+
+// ───────── audio item ─────────
+
+/// أغنية على الجهاز. الفنان والألبوم والغلاف تُستخرج لاحقاً في الخلفية
+/// (ffmpeg) وتُحفظ في كاش المكتبة؛ [metaDone] يعني أن المحاولة تمت.
+class AudioItem {
+  final String path;
+  final String title;
+  final String folder;
+  final Duration duration;
+  final DateTime modified;
+
+  /// معرّف الأصل في photo_manager (يُستعمل لتخطي إعادة تحليل الملفات
+  /// التي لم تتغيّر عند إعادة مسح المكتبة).
+  final String? id;
+  final String artist;
+  final String album;
+  final bool metaDone;
+  final bool hasArt;
+
+  const AudioItem({
+    required this.path,
+    required this.title,
+    required this.folder,
+    required this.duration,
+    required this.modified,
+    this.id,
+    this.artist = '',
+    this.album = '',
+    this.metaDone = false,
+    this.hasArt = false,
+  });
+
+  AudioItem copyWith({
+    String? title,
+    String? artist,
+    String? album,
+    bool? metaDone,
+    bool? hasArt,
+  }) =>
+      AudioItem(
+        path: path,
+        title: title ?? this.title,
+        folder: folder,
+        duration: duration,
+        modified: modified,
+        id: id,
+        artist: artist ?? this.artist,
+        album: album ?? this.album,
+        metaDone: metaDone ?? this.metaDone,
+        hasArt: hasArt ?? this.hasArt,
+      );
+
+  /// الفنان إن وُجد وإلا اسم المجلد (للسطر الثاني في القوائم).
+  String get subtitleOwner => artist.isNotEmpty ? artist : folder;
+
+  Map<String, dynamic> toJson() => {
+        'p': path,
+        't': title,
+        'f': folder,
+        'd': duration.inSeconds,
+        'm': modified.millisecondsSinceEpoch,
+        if (id != null) 'i': id,
+        if (artist.isNotEmpty) 'a': artist,
+        if (album.isNotEmpty) 'al': album,
+        if (metaDone) 'md': 1,
+        if (hasArt) 'ha': 1,
+      };
+
+  factory AudioItem.fromJson(Map<String, dynamic> j) => AudioItem(
+        path: j['p'] as String,
+        title: (j['t'] as String?) ?? '',
+        folder: (j['f'] as String?) ?? '',
+        duration: Duration(seconds: (j['d'] as int?) ?? 0),
+        modified: DateTime.fromMillisecondsSinceEpoch((j['m'] as int?) ?? 0),
+        id: j['i'] as String?,
+        artist: (j['a'] as String?) ?? '',
+        album: (j['al'] as String?) ?? '',
+        metaDone: j['md'] == 1,
+        hasArt: j['ha'] == 1,
+      );
+
+  @override
+  bool operator ==(Object other) => other is AudioItem && other.path == path;
+
+  @override
+  int get hashCode => path.hashCode;
+}
+
+/// قائمة تشغيل يُنشئها المستخدم (تخزّن مسارات الأغاني).
+class MusicPlaylist {
+  final String id;
+  String name;
+  final List<String> paths;
+
+  MusicPlaylist({required this.id, required this.name, List<String>? paths})
+      : paths = paths ?? [];
+
+  Map<String, dynamic> toJson() => {'id': id, 'n': name, 'p': paths};
+
+  factory MusicPlaylist.fromJson(Map<String, dynamic> j) => MusicPlaylist(
+        id: j['id'] as String,
+        name: (j['n'] as String?) ?? '',
+        paths: ((j['p'] as List?) ?? const []).map((e) => e.toString()).toList(),
+      );
+}
+
+// ───────── lrc parser ─────────
+
+class LrcLine {
+  final Duration time;
+  final String text;
+  const LrcLine(this.time, this.text);
+}
+
+/// كلمات أغنية: [synced] = true إذا كانت الأسطر مؤرَّخة بالوقت (LRC).
+class Lyrics {
+  final List<LrcLine> lines;
+  final bool synced;
+  const Lyrics(this.lines, this.synced);
+
+  /// فهرس السطر الحالي عند الموضع [pos] (-1 قبل أول سطر).
+  int indexAt(Duration pos) {
+    if (!synced || lines.isEmpty) return -1;
+    var lo = 0;
+    var hi = lines.length - 1;
+    var ans = -1;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      if (lines[mid].time <= pos) {
+        ans = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return ans;
+  }
+}
+
+/// يقرأ ملف `.lrc` الموضوع بجانب الأغنية (بنفس الاسم) ويحلّله.
+class LrcParser {
+  static final _stamp = RegExp(r'\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]');
+  static final _offset =
+      RegExp(r'^\[offset:\s*(-?\d+)\s*\]', caseSensitive: false);
+  static final _metaTag = RegExp(r'^\[[A-Za-z#]+:.*\]$');
+
+  static Future<Lyrics?> loadFor(String songPath) async {
+    final dot = songPath.lastIndexOf('.');
+    final slash = songPath.lastIndexOf('/');
+    final base = dot > slash ? songPath.substring(0, dot) : songPath;
+    for (final ext in const ['.lrc', '.LRC', '.Lrc']) {
+      final f = File('$base$ext');
+      try {
+        if (await f.exists()) {
+          var text = utf8.decode(await f.readAsBytes(), allowMalformed: true);
+          if (text.startsWith('\uFEFF')) text = text.substring(1);
+          final r = parse(text);
+          if (r != null) return r;
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  static Lyrics? parse(String content) {
+    var offsetMs = 0;
+    final timed = <({int ms, String text})>[];
+    final plain = <String>[];
+
+    for (final raw in content.split(RegExp(r'\r?\n'))) {
+      final line = raw.trim();
+      if (line.isEmpty) continue;
+
+      final off = _offset.firstMatch(line);
+      if (off != null) {
+        offsetMs = int.tryParse(off.group(1)!) ?? 0;
+        continue;
+      }
+
+      final stamps = _stamp.allMatches(line).toList();
+      if (stamps.isEmpty) {
+        if (_metaTag.hasMatch(line)) continue; // [ti:..] [ar:..] ...
+        plain.add(line);
+        continue;
+      }
+
+      final text = line.substring(stamps.last.end).trim();
+      for (final m in stamps) {
+        final mm = int.parse(m.group(1)!);
+        final ss = int.parse(m.group(2)!);
+        final frac = m.group(3);
+        var ms = 0;
+        if (frac != null) {
+          final v = int.parse(frac);
+          ms = frac.length == 1 ? v * 100 : (frac.length == 2 ? v * 10 : v);
+        }
+        timed.add((ms: (mm * 60 + ss) * 1000 + ms, text: text));
+      }
+    }
+
+    if (timed.isNotEmpty) {
+      timed.sort((a, b) => a.ms.compareTo(b.ms));
+      return Lyrics([
+        for (final t in timed)
+          LrcLine(
+            Duration(
+                milliseconds: (t.ms - offsetMs).clamp(0, 1 << 31).toInt()),
+            t.text,
+          ),
+      ], true);
+    }
+    if (plain.isNotEmpty) {
+      return Lyrics([for (final p in plain) LrcLine(Duration.zero, p)], false);
+    }
+    return null;
+  }
+}
+
+// ───────── music meta service ─────────
+
+/// نتيجة قراءة وسوم أغنية.
+class SongMeta {
+  final String title;
+  final String artist;
+  final String album;
+  final bool hasArt;
+  const SongMeta({
+    this.title = '',
+    this.artist = '',
+    this.album = '',
+    this.hasArt = false,
+  });
+}
+
+/// يقرأ وسوم الأغاني (العنوان/الفنان/الألبوم) ويستخرج الغلاف المدمج بواسطة
+/// ffmpeg (نفس الحزمة المستعملة للصور المصغّرة). الأغلفة تُحفظ كملفات jpg
+/// صغيرة في مجلد التطبيق ويُشار إليها من [artPathFor].
+class MusicMetaService {
+  MusicMetaService._();
+
+  static String? _artDir;
+  static String? _tmpDir;
+  static Future<void>? _initFuture;
+
+  /// جاهزة للاستعمال (مسار الأغلفة معروف).
+  static bool get ready => _artDir != null;
+
+  static Future<void> init() => _initFuture ??= _init();
+
+  static Future<void> _init() async {
+    try {
+      final base = await getApplicationSupportDirectory();
+      final d = Directory('${base.path}/music_art');
+      if (!await d.exists()) await d.create(recursive: true);
+      _artDir = d.path;
+      _tmpDir = (await getTemporaryDirectory()).path;
+    } catch (e) {
+      debugPrint('MusicMetaService.init: $e');
+      _initFuture = null;
+    }
+  }
+
+  /// مسار ملف الغلاف المتوقّع للأغنية (قد لا يكون الملف موجوداً).
+  static String? artPathFor(String songPath) {
+    final d = _artDir;
+    if (d == null) return null;
+    return '$d/${_hash(songPath)}.jpg';
+  }
+
+  // دمج djb2 و sdbm (62 بت تقريباً) لتفادي تصادم أسماء الأغلفة.
+  static String _hash(String s) {
+    var a = 5381;
+    var b = 0;
+    for (final c in s.codeUnits) {
+      a = ((a << 5) + a + c) & 0x7fffffff;
+      b = (c + (b << 6) + (b << 16) - b) & 0x7fffffff;
+    }
+    return '${a.toRadixString(16)}${b.toRadixString(16)}';
+  }
+
+  /// يقرأ الوسوم ويستخرج الغلاف. يعيد null فقط إذا لم تكن الخدمة جاهزة
+  /// (ليُعاد المحاولة لاحقاً)؛ أي فشل آخر يعني "لا وسوم" ولا يُعاد.
+  static Future<SongMeta?> extract(String songPath, {bool art = true}) async {
+    await init();
+    final dir = _artDir;
+    final tmp = _tmpDir;
+    if (dir == null || tmp == null) return null;
+
+    final input = songPath.replaceAll('"', r'\"');
+    final h = _hash(songPath);
+
+    var title = '';
+    var artist = '';
+    var album = '';
+
+    final tagFile = File('$tmp/sr_meta_$h.txt');
+    try {
+      final ok = await _run('-y -i "$input" -f ffmetadata "${tagFile.path}"');
+      if (ok && await tagFile.exists()) {
+        final tags = _parseFfmetadata(await tagFile.readAsString());
+        title = tags['title'] ?? '';
+        artist = (tags['artist'] ?? tags['album_artist'] ?? '').trim();
+        album = tags['album'] ?? '';
+      }
+    } catch (e) {
+      debugPrint('MusicMetaService tags: $e');
+    } finally {
+      try {
+        if (await tagFile.exists()) await tagFile.delete();
+      } catch (_) {}
+    }
+
+    var hasArt = false;
+    if (art) {
+      final out = File(artPathFor(songPath)!);
+      try {
+        if (await out.exists() && await out.length() > 0) {
+          hasArt = true;
+        } else {
+          final ok = await _run(
+              '-y -i "$input" -an -vframes 1 -vf "scale=400:-2" -q:v 5 "${out.path}"');
+          hasArt = ok && await out.exists() && await out.length() > 0;
+          if (!hasArt && await out.exists()) await out.delete();
+        }
+      } catch (e) {
+        debugPrint('MusicMetaService art: $e');
+      }
+    }
+
+    return SongMeta(
+      title: title.trim(),
+      artist: artist.trim(),
+      album: album.trim(),
+      hasArt: hasArt,
+    );
+  }
+
+  static Future<bool> _run(String cmd) async {
+    final c = Completer<bool>();
+    try {
+      await FFmpegKit.executeAsync(
+        cmd,
+        onComplete: (session) async {
+          try {
+            final rc = await session.getReturnCode();
+            if (!c.isCompleted) c.complete(ReturnCode.isSuccess(rc));
+          } catch (_) {
+            if (!c.isCompleted) c.complete(false);
+          }
+        },
+      );
+    } catch (e) {
+      debugPrint('MusicMetaService ffmpeg: $e');
+      return false;
+    }
+    return c.future.timeout(const Duration(seconds: 12), onTimeout: () => false);
+  }
+
+  /// يحلّل مخرجات `-f ffmetadata`: أسطر key=value (المفتاح بحروف صغيرة)،
+  /// ويتوقف عند أول قسم [STREAM]/[CHAPTER].
+  static Map<String, String> _parseFfmetadata(String text) {
+    final map = <String, String>{};
+    for (final raw in const LineSplitter().convert(text)) {
+      if (raw.isEmpty || raw.startsWith(';') || raw.startsWith('#')) continue;
+      if (raw.startsWith('[')) break;
+      var eq = -1;
+      for (var i = 0; i < raw.length; i++) {
+        if (raw[i] == r'\') {
+          i++;
+          continue;
+        }
+        if (raw[i] == '=') {
+          eq = i;
+          break;
+        }
+      }
+      if (eq <= 0) continue;
+      final key = _unescape(raw.substring(0, eq)).toLowerCase();
+      final value = _unescape(raw.substring(eq + 1));
+      map.putIfAbsent(key, () => value);
+    }
+    return map;
+  }
+
+  static String _unescape(String s) =>
+      s.replaceAllMapped(RegExp(r'\\(.)'), (m) => m.group(1)!);
+}
+
+// ───────── music provider ─────────
 
 enum MusicRepeat { off, all, one }
 

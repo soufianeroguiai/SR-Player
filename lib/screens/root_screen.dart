@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/video_item.dart';
 import '../providers/player_provider.dart';
-import '../services/pip_service.dart';
+import '../services/player_services.dart';
 import 'home/home_screen.dart';
 import 'player/player_screen.dart';
 

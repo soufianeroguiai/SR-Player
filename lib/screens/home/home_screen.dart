@@ -30,8 +30,7 @@ import '../smart_rename_sheet.dart';
 import '../batch_rename_screen.dart';
 import 'home_tabs.dart';
 import '../../providers/music_provider.dart';
-import '../music/music_tab.dart';
-import '../music/music_mini_player.dart';
+import '../music/music_screens.dart';
 import 'home_search_delegate.dart';
 
 enum _LibrarySubFilter {

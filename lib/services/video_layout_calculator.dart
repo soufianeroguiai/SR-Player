@@ -1,5 +1,5 @@
 import 'dart:ui';
-import '../screens/player/player_fit_mode.dart';
+import '../screens/player/player_controls.dart';
 
 class VideoLayoutCalculator {
   static Rect calculate({
