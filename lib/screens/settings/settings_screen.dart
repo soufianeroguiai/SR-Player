@@ -17,6 +17,8 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/stream_strings.dart';
 import '../../widgets/subtitle_preview.dart';
 import '../../theme/app_theme.dart';
+import '../../services/backup_service.dart';
+import '../../providers/library_provider.dart';
 import 'settings_widgets.dart';
 import 'settings_dialogs.dart';
 import 'hidden_files_screen.dart';
@@ -148,8 +150,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return '${s.defaultAudioBoost.round()}%';
       case 3:
         return s.subtitleSettings.autoLanguage.toUpperCase();
-      case 5:
-        return _cacheSizeBytes == null ? null : _formatBytes(_cacheSizeBytes!);
       default:
         return null;
     }
@@ -660,8 +660,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     }
 
-    final groupColors = _groupColors(cs, inGroup ? _group : 0);
-    final headerSubtitle = inGroup ? _groupSubtitle(_group, s, t) : null;
 
     return PopScope(
       canPop: !inGroup,
@@ -680,19 +678,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     _roundBtn(cs, Symbols.arrow_back_rounded, back),
                     const SizedBox(width: 14),
-                    if (inGroup) ...[
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: groupColors.bg,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Icon(_groupIcons[_group],
-                            size: 26, color: groupColors.fg),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -709,15 +694,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               height: 1.15,
                             ),
                           ),
-                          if (headerSubtitle != null &&
-                              headerSubtitle.isNotEmpty)
-                            Text(
-                              headerSubtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: cs.onSurfaceVariant, fontSize: 13),
-                            ),
                         ],
                       ),
                     ),
@@ -1730,6 +1706,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<Widget> _groupBody5(BuildContext context, SettingsProvider s,
       ColorScheme cs, AppLocalizations t) {
     return [
+      _storageSummary(cs, t),
+      const SizedBox(height: 12),
       _card(context, [
         ListTile(
           leading: Container(
@@ -1810,14 +1788,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   List<Widget> _groupBody6(BuildContext context, SettingsProvider s, ColorScheme cs, AppLocalizations t) {
+    Widget big(IconData icon, String title, String body, Color bg, Color fg,
+            VoidCallback onTap) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Material(
+            color: bg,
+            borderRadius: BorderRadius.circular(32),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(children: [
+                  Icon(icon, size: 40, color: fg),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title,
+                            style: TextStyle(
+                                color: fg,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700)),
+                        Text(body, style: TextStyle(color: fg, fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        );
+
     return [
-      _card(context, [
-        _choiceTile(context, Symbols.upload_rounded, t.exportSettingsOption,
-            '', _exportSettings),
-        _divider(),
-        _choiceTile(context, Symbols.download_rounded, t.importSettingsOption,
-            '', _importSettings),
-      ]),
+      big(
+          Symbols.upload_rounded,
+          t.exportSettingsOption,
+          _subLabel(context, 'الإعدادات، وبيانات المكتبة إن اخترت. دون رمز PIN.',
+              'Settings, plus library data if chosen. No PIN.',
+              'Réglages, et bibliothèque au choix. Sans code PIN.'),
+          cs.primaryContainer,
+          cs.onPrimaryContainer,
+          _exportSettings),
+      big(
+          Symbols.download_rounded,
+          t.importSettingsOption,
+          _subLabel(context, 'يستبدل الحالي بعد تأكيدك.',
+              'Replaces current data after you confirm.',
+              'Remplace les données après confirmation.'),
+          cs.secondaryContainer,
+          cs.onSecondaryContainer,
+          _importSettings),
     ];
   }
 
@@ -1874,12 +1897,139 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _storageSummary(ColorScheme cs, AppLocalizations t) {
+    final cache = _cacheSizeBytes ?? 0;
+    final trash = TrashService.instance.totalSize;
+    Widget bar(int bytes, Color color) => Expanded(
+          // A small floor keeps a tiny value visible.
+          flex: (bytes * 100 ~/ (cache + trash)).clamp(3, 100),
+          child: Container(height: 16, color: color),
+        );
+    Widget legend(String name, int bytes, Color color) => Row(children: [
+          Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(name)),
+          Text(_formatBytes(bytes), textDirection: TextDirection.ltr),
+        ]);
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(32),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(_formatBytes(cache + trash),
+              textDirection: TextDirection.ltr,
+              style:
+                  const TextStyle(fontSize: 32, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          if (cache + trash > 0)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Row(children: [
+                if (cache > 0) bar(cache, cs.primary),
+                if (trash > 0) bar(trash, cs.tertiary),
+              ]),
+            ),
+          const SizedBox(height: 12),
+          legend(
+              _subLabel(context, 'الصور المصغرة', 'Thumbnails', 'Miniatures'),
+              cache,
+              cs.primary),
+          legend(_subLabel(context, 'سلة المحذوفات', 'Trash', 'Corbeille'),
+              trash, cs.tertiary),
+          const SizedBox(height: 8),
+          Text(
+              _subLabel(
+                  context,
+                  'حذف التطبيق يمحو محتوى السلة نهائياً.',
+                  'Uninstalling the app erases the trash for good.',
+                  'Désinstaller l’application vide la corbeille.'),
+              style: TextStyle(color: cs.error, fontSize: 12.5)),
+        ],
+      ),
+    );
+  }
+
+  /// Null when cancelled, otherwise whether to include library data.
+  Future<bool?> _askBackupContent() {
+    var withLibrary = true;
+    final t = AppLocalizations.of(context)!;
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(t.exportSettingsOption),
+          content: CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: withLibrary,
+            onChanged: (v) => setDialogState(() => withLibrary = v ?? false),
+            title: Text(_subLabel(context, 'تضمين بيانات المكتبة',
+                'Include library data', 'Inclure la bibliothèque')),
+            subtitle: Text(_subLabel(
+                context,
+                'المفضلة والقوائم والعلامات ومواضع المشاهدة والملفات المخفية',
+                'Favorites, playlists, bookmarks, positions, hidden files',
+                'Favoris, listes, signets, positions, fichiers masqués')),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(t.cancelButton)),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, withLibrary),
+                child: Text(t.okButton)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<bool> _confirmImport(bool hasLibrary) async {
+    final t = AppLocalizations.of(context)!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.importSettingsOption),
+        content: Text(hasLibrary
+            ? _subLabel(
+                context,
+                'ستُستبدل إعداداتك وبيانات مكتبتك الحالية.',
+                'Your current settings and library data will be replaced.',
+                'Vos réglages et votre bibliothèque seront remplacés.')
+            : _subLabel(
+                context,
+                'ستُستبدل إعداداتك الحالية.',
+                'Your current settings will be replaced.',
+                'Vos réglages actuels seront remplacés.')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t.cancelButton)),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t.okButton)),
+        ],
+      ),
+    );
+    return ok ?? false;
+  }
+
   Future<void> _exportSettings() async {
     final s = context.read<SettingsProvider>();
     final t = AppLocalizations.of(context)!;
+    final withLibrary = await _askBackupContent();
+    if (withLibrary == null || !mounted) return;
     try {
-      final jsonStr =
-          const JsonEncoder.withIndent('  ').convert(s.exportToJson());
+      final data = s.exportToJson();
+      if (withLibrary) data['library'] = await BackupService.collectLibrary();
+      final jsonStr = const JsonEncoder.withIndent('  ').convert(data);
       final bytes = Uint8List.fromList(utf8.encode(jsonStr));
 
       final uri = await FilePicker.saveFile(
@@ -1916,11 +2066,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final content = await File(path).readAsString();
       final Map<String, dynamic> jsonMap =
           json.decode(content) as Map<String, dynamic>;
+      if (!jsonMap.containsKey('themeMode')) {
+        throw const FormatException('SR Player backup expected');
+      }
+      final library = jsonMap['library'] as Map<String, dynamic>?;
+      if (!mounted || !await _confirmImport(library != null)) return;
+
       await s.importFromJson(jsonMap);
+      if (library != null) {
+        await BackupService.restoreLibrary(library);
+        if (mounted) {
+          final lib = context.read<LibraryProvider>();
+          await lib.loadCachedVideos();
+          await lib.loadBookmarks();
+        }
+      }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.importSuccessMessage)));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(library == null
+                ? t.importSuccessMessage
+                : '${t.importSuccessMessage} ${_subLabel(context, 'أعد تشغيل التطبيق.', 'Restart the app.', 'Redémarrez l’application.')}')));
       }
     } catch (e) {
       if (mounted) {

@@ -916,8 +916,6 @@ class SettingsProvider extends ChangeNotifier {
       'longPressSpeedValue': _longPressSpeedValue,
       'gestureSensitivity': _gestureSensitivity,
       'colorFormat': _colorFormat,
-      'privateFilesPinHash': _privateFilesPinHash,
-      'privateFilesPinSalt': _privateFilesPinSalt,
     };
   }
 
@@ -1053,10 +1051,7 @@ class SettingsProvider extends ChangeNotifier {
         read('longPressSpeedValue', _longPressSpeedValue);
     _gestureSensitivity = read('gestureSensitivity', _gestureSensitivity);
     _colorFormat = read('colorFormat', _colorFormat);
-    _privateFilesPinHash =
-        jsonSettings['privateFilesPinHash'] as String?;
-    _privateFilesPinSalt =
-        jsonSettings['privateFilesPinSalt'] as String?;
+    // The private-files PIN is deliberately neither exported nor imported.
 
     notifyListeners();
     await _saveNow();

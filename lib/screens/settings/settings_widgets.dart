@@ -110,6 +110,7 @@ String sortName(String s, AppLocalizations t) => switch (s) {
 class SheetHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
+  /// Not drawn: sheet headers are title-only.
   final IconData? icon;
 
   const SheetHeader({super.key, required this.title, this.subtitle, this.icon});
@@ -121,18 +122,6 @@ class SheetHeader extends StatelessWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(24, 4, 24, 16),
       child: Row(
         children: [
-          if (icon != null) ...[
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: cs.primaryContainer,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(icon, size: 24, color: cs.onPrimaryContainer),
-            ),
-            const SizedBox(width: 14),
-          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

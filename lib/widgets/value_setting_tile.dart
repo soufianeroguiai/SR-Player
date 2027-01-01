@@ -31,35 +31,41 @@ class ValueSettingTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    // Same look as the other settings rows (leading box and value pill).
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       onTap: () => _open(context),
       leading: Container(
-        width: 44,
-        height: 44,
-        decoration: ShapeDecoration(
-          color: cs.primaryContainer,
-          shape: const StarBorder(
-            points: 9,
-            innerRadiusRatio: 0.82,
-            pointRounding: 0.5,
-            valleyRounding: 0.3,
-          ),
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(14),
         ),
-        child: Icon(icon, size: 22, color: cs.onPrimaryContainer),
+        child: Icon(icon, size: 21, color: cs.onSurfaceVariant),
       ),
       title: Text(title),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            format(value),
-            textDirection: TextDirection.ltr,
-            style: TextStyle(
-                color: cs.primary, fontSize: 14, fontWeight: FontWeight.w600),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+            decoration: BoxDecoration(
+              color: cs.secondaryContainer.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              format(value),
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: cs.onSecondaryContainer,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
           const SizedBox(width: 4),
-          Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
+          Icon(Icons.chevron_right_rounded,
+              color: cs.onSurfaceVariant, size: 22),
         ],
       ),
     );
