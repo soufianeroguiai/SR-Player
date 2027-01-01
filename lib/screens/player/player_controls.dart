@@ -809,11 +809,11 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 10),
+              // 1. التوقيتات العائمة فوق شريط التقدم مباشرة
               ValueListenableBuilder<Duration>(
                 valueListenable: widget.durationListenable,
                 builder: (context, duration, _) {
@@ -829,76 +829,46 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                       final shown = _tempSliderValue ?? progress;
                       final dragPosition = Duration(
                           milliseconds: (shown * totalMs).round());
-                      final chapterRatios = totalMs > 0
-                          ? widget.chapters
-                              .map((c) =>
-                                  c.start.inMilliseconds / totalMs)
-                              .where((r) => r > 0 && r < 1)
-                              .toList()
-                          : <double>[];
-                      final highlightTime =
-                          _isSliding && widget.showSeekPreview;
 
-                      return Row(
-                        children: [
-                          if (widget.showElapsedTime)
-                            _TimeLabel(
-                              text: _fmt(_isSliding
-                                  ? dragPosition
-                                  : position),
-                              highlighted: highlightTime,
-                              cs: cs,
-                            ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: ExpressiveSeekBar(
-                              value: shown,
-                              dragging: _isSliding,
-                              isPlaying: widget.isPlaying,
-                              chapterRatios: chapterRatios,
-                              activeColor: cs.primary,
-                              inactiveColor:
-                                  Colors.white.withValues(alpha: 0.30),
-                              markColor:
-                                  Colors.white.withValues(alpha: 0.9),
-                              onSeekStart: (v) {
-                                _seekToken++;
-                                setState(() {
-                                  _isSliding = true;
-                                  _tempSliderValue = v;
-                                });
-                              },
-                              onSeekUpdate: (v) =>
-                                  setState(() => _tempSliderValue = v),
-                              onSeekEnd: _finishSeek,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          if (widget.showRemainingTime)
-                            Text(
-                              _fmt(duration),
-                              style: TextStyle(
-                                color:
-                                    Colors.white.withValues(alpha: 0.85),
-                                fontSize: 12,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures()
-                                ],
-                                shadows: const [
-                                  Shadow(
-                                      color: Colors.black87, blurRadius: 6)
-                                ],
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 140.0), // محاذاة مع شريط التقدم بين الأيقونات
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            if (widget.showElapsedTime)
+                              _TimeLabel(
+                                text: _fmt(_isSliding ? dragPosition : position),
+                                highlighted: _isSliding && widget.showSeekPreview,
+                                cs: cs,
                               ),
-                            ),
-                        ],
+                            if (widget.showRemainingTime)
+                              Text(
+                                _fmt(duration),
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w400,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                  shadows: const [
+                                    Shadow(color: Colors.black87, blurRadius: 6)
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
                       );
                     },
                   );
                 },
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 2),
+              // 2. السطر الموحد: 3 أيقونات على اليسار + شريط التقدم في المنتصف ممتد بالكامل + 3 أيقونات على اليمين
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  // الأيقونات الثلاثة على اليسار
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -910,7 +880,7 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                         iconSize: 21,
                         onTap: widget.onToggleLock,
                       ),
-                      const SizedBox(width: 2),
+                      const SizedBox(width: 4),
                       _ExpressiveBtn(
                         icon: Symbols.volume_off_rounded,
                         activeIcon: Symbols.volume_off_rounded,
@@ -919,47 +889,7 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                         iconSize: 21,
                         onTap: widget.onToggleMute,
                       ),
-                      const SizedBox(width: 2),
-                      _ExpressiveBtn(
-                        icon: Symbols.speed_rounded,
-                        activeIcon: Symbols.speed_rounded,
-                        active: (widget.speed - 1.0).abs() > 0.001,
-                        size: 38,
-                        iconSize: 21,
-                        onTap: widget.onShowSpeed,
-                      ),
-                    ],
-                  ),
-                  Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (widget.onPrevious != null)
-                          _ExpressiveBtn(
-                            icon: Symbols.skip_previous_rounded,
-                            alwaysFilled: true,
-                            iconSize: 29,
-                            onTap: widget.onPrevious!,
-                          ),
-                        const SizedBox(width: 16),
-                        _PlayButton(
-                          isPlaying: widget.isPlaying,
-                          onTap: widget.onPlayPause,
-                        ),
-                        const SizedBox(width: 16),
-                        if (widget.onNext != null)
-                          _ExpressiveBtn(
-                            icon: Symbols.skip_next_rounded,
-                            alwaysFilled: true,
-                            iconSize: 29,
-                            onTap: widget.onNext!,
-                          ),
-                      ],
-                    ),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                      const SizedBox(width: 4),
                       _ExpressiveBtn(
                         icon: Symbols.screen_rotation_rounded,
                         activeIcon: Symbols.screen_rotation_rounded,
@@ -967,7 +897,69 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                         iconSize: 21,
                         onTap: widget.onRotate,
                       ),
-                      const SizedBox(width: 2),
+                    ],
+                  ),
+                  const SizedBox(width: 8),
+                  // شريط التقدم الممتد بالكامل في المنتصف
+                  Expanded(
+                    child: ValueListenableBuilder<Duration>(
+                      valueListenable: widget.durationListenable,
+                      builder: (context, duration, _) {
+                        return ValueListenableBuilder<Duration>(
+                          valueListenable: widget.positionListenable,
+                          builder: (context, position, _) {
+                            final totalMs = duration.inMilliseconds;
+                            final progress = totalMs > 0
+                                ? (position.inMilliseconds / totalMs)
+                                    .clamp(0.0, 1.0)
+                                    .toDouble()
+                                : 0.0;
+                            final shown = _tempSliderValue ?? progress;
+                            final chapterRatios = totalMs > 0
+                                ? widget.chapters
+                                    .map((c) =>
+                                        c.start.inMilliseconds / totalMs)
+                                    .where((r) => r > 0 && r < 1)
+                                    .toList()
+                                : <double>[];
+
+                            return ExpressiveSeekBar(
+                              value: shown,
+                              dragging: _isSliding,
+                              isPlaying: widget.isPlaying,
+                              chapterRatios: chapterRatios,
+                              activeColor: cs.primary,
+                              inactiveColor: Colors.white.withValues(alpha: 0.30),
+                              markColor: Colors.white.withValues(alpha: 0.9),
+                              onSeekStart: (v) {
+                                _seekToken++;
+                                setState(() {
+                                  _isSliding = true;
+                                  _tempSliderValue = v;
+                                });
+                              },
+                              onSeekUpdate: (v) =>
+                                  setState(() => _tempSliderValue = v),
+                              onSeekEnd: _finishSeek,
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // الأيقونات الثلاثة على اليمين
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ExpressiveBtn(
+                        icon: Symbols.subtitles_rounded,
+                        activeIcon: Symbols.subtitles_rounded,
+                        size: 38,
+                        iconSize: 21,
+                        onTap: widget.onFit, // أو widget.onSubtitle
+                      ),
+                      const SizedBox(width: 4),
                       _ExpressiveBtn(
                         icon: Symbols.picture_in_picture_alt_rounded,
                         activeIcon: Symbols.picture_in_picture_alt_rounded,
@@ -975,9 +967,9 @@ class _PlayerBottomBarState extends State<PlayerBottomBar> {
                         iconSize: 21,
                         onTap: widget.onPip,
                       ),
-                      const SizedBox(width: 2),
+                      const SizedBox(width: 4),
                       _ExpressiveBtn(
-                        icon: modeIcon(widget.fitMode),
+                        icon: Symbols.zoom_out_map_rounded,
                         alwaysFilled: widget.fitMode != VideoFitMode.contain,
                         active: widget.fitMode != VideoFitMode.contain,
                         size: 38,
@@ -1011,7 +1003,7 @@ class _TimeLabel extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 160),
       curve: Curves.easeOutBack,
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
         color: highlighted ? cs.primary : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
@@ -1021,7 +1013,7 @@ class _TimeLabel extends StatelessWidget {
         style: TextStyle(
           color:
               highlighted ? cs.onPrimary : Colors.white.withValues(alpha: 0.85),
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: highlighted ? FontWeight.w700 : FontWeight.w400,
           fontFeatures: const [FontFeature.tabularFigures()],
           shadows: highlighted
@@ -1407,9 +1399,6 @@ String modeName(VideoFitMode mode, AppLocalizations t) {
   }
 }
 
-/// نفس التعيين المستعمل فقائمة اختيار وضع الملء فـ player_settings_panel.dart
-/// - مركزي هنا حتى يبقى زر شريط التحكم السفلي (PlayerBottomBar) متطابقاً
-/// دائماً مع نفس الأيقونة، بدل تكرار المنطق فمكانين قد ينفصلا لاحقاً.
 IconData modeIcon(VideoFitMode mode) {
   switch (mode) {
     case VideoFitMode.contain:
@@ -1443,7 +1432,6 @@ class VideoFitSettings {
 
 // ───────── player audio only view ─────────
 
-/// خلفية تُعرض فوق الفيديو أثناء "وضع الصوت فقط".
 class PlayerAudioOnlyView extends StatelessWidget {
   final String title;
   const PlayerAudioOnlyView({super.key, required this.title});
@@ -1503,9 +1491,7 @@ class PlayerGestureLayer extends StatefulWidget {
   final void Function(double scale, Offset offset)? onZoomPanChanged;
   final Widget child;
   final GlobalKey subtitleBoundsKey;
-  /// -1 previous line, 0 repeat the current one, 1 next line.
   final ValueChanged<int> onSubtitleStep;
-  /// Shifts subtitle timing and returns the new offset in seconds.
   final double Function(double delta) onSubtitleSync;
 
   const PlayerGestureLayer({
@@ -1567,12 +1553,11 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
 
   bool _onSubtitle = false;
   double _stepDx = 0;
-  bool? _twoFingerSync; // null until a two-finger gesture picks its meaning
+  bool? _twoFingerSync;
   int _syncSteps = 0;
   String? _subHint;
   Timer? _subHintTimer;
 
-  /// True only while a subtitle line is on screen under [point].
   bool _hitsSubtitle(Offset point) {
     final box = widget.subtitleBoundsKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return false;
@@ -1642,7 +1627,6 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
     return Stack(
       children: [
         GestureDetector(
-          // Always available: without it the controls cannot be reached.
           onTap: widget.onToggleControls,
           onDoubleTapDown: widget.isLocked ||
                   (!s.doubleTapSeek && !s.subGestureRepeat)
@@ -1745,7 +1729,6 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                 }
               }
               if (_twoFingerSync!) {
-                // 0.1 s for every 60 px of travel
                 final steps = (d.dx / 60).truncate();
                 if (steps != _syncSteps) {
                   final value =
@@ -1861,8 +1844,6 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
               _showSeekNotifier.value = false;
             }
 
-            // Swipe right for the next line, like seeking forward. A second
-            // finger landing ends the gesture early, so require a full lift.
             if (_activeGesture == GestureType.subtitleStep &&
                 details.pointerCount == 0 &&
                 _stepDx.abs() > 60) {
