@@ -15,7 +15,7 @@ import '../../services/thumbnail_service.dart';
 import '../../services/trash_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/stream_strings.dart';
-import '../../widgets/subtitle_preview.dart';
+import '../../widgets/subtitle_view.dart';
 import '../../theme/app_theme.dart';
 import '../../services/backup_service.dart';
 import '../../providers/library_provider.dart';

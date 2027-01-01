@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../l10n/stream_strings.dart';
 import '../models/video_item.dart';
 import '../screens/clip_editor_screen.dart';
-import '../screens/subtitle_studio_screen.dart';
+import '../screens/subtitle_tools.dart';
 
 /// خيارات "قص الفيديو" و"استخراج GIF" و"تحويل إلى موسيقى" لإدراجهما داخل أي قائمة منبثقة.
 /// [screenContext] لفتح الشاشة، و[sheetContext] لإغلاق النافذة المنبثقة.

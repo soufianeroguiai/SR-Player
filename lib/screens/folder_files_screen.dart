@@ -22,8 +22,7 @@ import '../widgets/video_actions.dart';
 import '../widgets/video_card.dart';
 import 'batch_rename_screen.dart';
 import 'info_screen.dart';
-import 'subtitle_studio_screen.dart';
-import 'subtitle_editor_screen.dart';
+import 'subtitle_tools.dart';
 
 class FolderFilesScreen extends StatefulWidget {
   final String folderPath;

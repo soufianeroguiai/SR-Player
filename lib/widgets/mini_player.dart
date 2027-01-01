@@ -4,9 +4,8 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/pip_service.dart';
-import '../services/subtitle_parser.dart';
-import '../services/subtitle_service.dart';
-import '../widgets/subtitle_renderer.dart';
+import '../services/subtitles.dart';
+import 'subtitle_view.dart';
 
 class MiniPlayer extends StatefulWidget {
   final VoidCallback onTap;

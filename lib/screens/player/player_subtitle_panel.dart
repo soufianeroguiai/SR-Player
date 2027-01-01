@@ -6,7 +6,7 @@ import 'package:media_kit/media_kit.dart';
 import '../../providers/settings_provider.dart';
 import '../../models/subtitle_settings.dart';
 import '../../l10n/app_localizations.dart';
-import '../../services/online_subtitle_service.dart';
+import '../../services/subtitles.dart';
 import 'player_panel_kit.dart';
 
 class SubtitleAppearancePanel extends StatefulWidget {

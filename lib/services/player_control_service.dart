@@ -16,7 +16,7 @@ import '../models/video_item.dart';
 import '../models/playlist.dart';
 import '../providers/library_provider.dart';
 import '../providers/settings_provider.dart';
-import 'subtitle_service.dart';
+import 'subtitles.dart';
 import 'equalizer_service.dart';
 import 'smart_enhance_service.dart';
 import 'video_info_service.dart';

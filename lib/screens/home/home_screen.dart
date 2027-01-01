@@ -21,7 +21,7 @@ import '../../widgets/view_options_sheet.dart';
 import '../../l10n/view_strings.dart';
 import '../../widgets/stream_url_dialog.dart';
 import '../clip_editor_screen.dart';
-import '../subtitle_studio_screen.dart';
+import '../subtitle_tools.dart';
 import '../folder_files_screen.dart';
 import '../settings/settings_screen.dart';
 import '../info_screen.dart';
